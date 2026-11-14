@@ -1,6 +1,10 @@
 <?php
 
 use App\Events\ResepDiterbitkan;
+use App\Models\Apotek\StokBatch;
+use App\Models\Erm\Pemeriksaan;
+use App\Models\Erm\Resep;
+use App\Models\Erm\ResepItem;
 use App\Models\Master\Dokter;
 use App\Models\Master\KategoriObat;
 use App\Models\Master\Obat;
@@ -9,11 +13,13 @@ use App\Models\Master\Poli;
 use App\Models\Master\Racikan;
 use App\Models\Master\RacikanBahan;
 use App\Models\Master\Satuan;
+use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\ResepService;
 use App\Services\Registrasi\AntreanService;
 use App\Services\Registrasi\KunjunganService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 
@@ -151,4 +157,117 @@ test('jumlah <= 0 ditolak', function () {
         'obat_id' => $obat->id,
         'jumlah' => 0,
     ], $user))->toThrow(InvalidArgumentException::class);
+});
+
+test('buatDenganItem menyimpan semua item dalam satu resep', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    Event::fake([ResepDiterbitkan::class]);
+
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [
+        [
+            'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+            'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+            'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+        ],
+        [
+            'jenis' => 'racikan', 'nama_racikan' => 'Puyer', 'jumlah' => 3,
+            'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 2,
+            'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+            'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 1, 'satuan_id' => $obat->satuan_id]],
+        ],
+    ], $user);
+
+    expect($resep->resepItem)->toHaveCount(2)
+        ->and($resep->resepItem->firstWhere('jenis', 'racikan')->resepRacikanBahan)->toHaveCount(1);
+    Event::assertDispatched(ResepDiterbitkan::class);
+});
+
+test('buatDenganItem rollback total jika satu item gagal', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    Event::fake([ResepDiterbitkan::class]);
+
+    expect(fn () => app(ResepService::class)->buatDenganItem($pemeriksaan, [
+        ['jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 1],
+        ['jenis' => 'reguler', 'obat_id' => 999999, 'jumlah' => 1],
+    ], $user))->toThrow(ModelNotFoundException::class);
+
+    expect(Resep::count())->toBe(0)
+        ->and(ResepItem::count())->toBe(0);
+    Event::assertNotDispatched(ResepDiterbitkan::class);
+});
+
+test('stokTersedia hanya menjumlahkan batch belum kedaluwarsa', function () {
+    $obat = buatObatUji();
+    StokBatch::create([
+        'obat_id' => $obat->id, 'nomor_bets' => 'EXPIRED',
+        'tanggal_kedaluwarsa' => today()->subDay(), 'jumlah_masuk' => 10, 'jumlah_sisa' => 10,
+    ]);
+    StokBatch::create([
+        'obat_id' => $obat->id, 'nomor_bets' => 'VALID',
+        'tanggal_kedaluwarsa' => today()->addMonth(), 'jumlah_masuk' => 7, 'jumlah_sisa' => 7,
+    ]);
+
+    expect(app(ResepService::class)->stokTersedia()[$obat->id])->toBe(7.0);
+});
+
+test('riwayatSebelumnya mengambil resep terakhir pasien dari kunjungan lain', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $pasien = $pemeriksaan->kunjungan->pasien;
+    $obat = buatObatUji();
+
+    $kunjunganLama = Kunjungan::factory()->create(['pasien_id' => $pasien->id]);
+    $pemeriksaanLama = Pemeriksaan::factory()->create([
+        'kunjungan_id' => $kunjunganLama->id,
+        'poli_id' => $pemeriksaan->poli_id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+    ]);
+    $resepLama = Resep::factory()->create([
+        'pemeriksaan_id' => $pemeriksaanLama->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+    ]);
+    app(ResepService::class)->tambahItem($resepLama, [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ], $user);
+
+    $riwayat = app(ResepService::class)->riwayatSebelumnya($pemeriksaan);
+
+    expect($riwayat?->id)->toBe($resepLama->id);
+});
+
+test('payloadRiwayat memuat dosis dan bahan tanpa harga', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ], $user);
+
+    $payload = app(ResepService::class)->payloadRiwayat($resep->fresh(['resepItem.resepRacikanBahan']));
+
+    expect($payload[0])->toHaveKeys([
+        'jenis', 'obat_id', 'jumlah', 'dosis', 'satuan_dosis', 'frekuensi', 'periode',
+        'satuan_periode', 'kode_rute', 'lama_hari', 'aturan_tambahan', 'nama_racikan', 'bahan',
+    ])->not->toHaveKey('harga_satuan')
+        ->not->toHaveKey('biaya_jasa_racik')
+        ->and($payload[0]['jumlah'])->toBe(10.0)
+        ->and($payload[0]['kode_rute'])->toBe('PO');
+});
+
+test('nama rute diisi otomatis dari kode rute', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+
+    $item = app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 1,
+        'kode_rute' => 'PO',
+    ], $user);
+
+    expect($item->nama_rute)->toBe('Oral');
 });

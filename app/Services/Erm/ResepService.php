@@ -3,6 +3,7 @@
 namespace App\Services\Erm;
 
 use App\Events\ResepDiterbitkan;
+use App\Models\Apotek\StokBatch;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
@@ -16,6 +17,18 @@ use Illuminate\Support\Facades\DB;
 
 class ResepService
 {
+    /** Label rute pemberian obat (kode FHIR/terminologi -> nama Indonesia). */
+    public const RUTE = [
+        'PO' => 'Oral',
+        'SL' => 'Sublingual',
+        'PR' => 'Rektal',
+        'TOP' => 'Topikal',
+        'INH' => 'Inhalasi',
+        'IM' => 'Intramuskular',
+        'IV' => 'Intravena',
+        'SC' => 'Subkutan',
+    ];
+
     public function buatResep(Pemeriksaan $pemeriksaan, User $oleh): Resep
     {
         return DB::transaction(function () use ($pemeriksaan, $oleh) {
@@ -65,7 +78,7 @@ class ResepService
             $periode = $data['periode'] ?? null;
             $satuanPeriode = $data['satuan_periode'] ?? null;
             $kodeRute = $data['kode_rute'] ?? null;
-            $namaRute = $data['nama_rute'] ?? null;
+            $namaRute = $data['nama_rute'] ?? (self::RUTE[$kodeRute] ?? null);
             $lamaHari = $data['lama_hari'] ?? null;
             $aturanTambahan = $data['aturan_tambahan'] ?? null;
 
@@ -156,6 +169,80 @@ class ResepService
         }
 
         return implode(', ', $bagian);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    public function buatDenganItem(Pemeriksaan $pemeriksaan, array $items, User $oleh): Resep
+    {
+        return DB::transaction(function () use ($pemeriksaan, $items, $oleh) {
+            $resep = $this->buatResep($pemeriksaan, $oleh);
+
+            foreach ($items as $item) {
+                $this->tambahItem($resep, $item, $oleh);
+            }
+
+            return $resep->fresh(['resepItem.resepRacikanBahan']);
+        });
+    }
+
+    /**
+     * @return array<int, float> obat_id => total stok batch belum kedaluwarsa
+     */
+    public function stokTersedia(): array
+    {
+        return StokBatch::query()
+            ->whereDate('tanggal_kedaluwarsa', '>=', today())
+            ->groupBy('obat_id')
+            ->selectRaw('obat_id, SUM(jumlah_sisa) as total')
+            ->pluck('total', 'obat_id')
+            ->map(fn ($total) => (float) $total)
+            ->all();
+    }
+
+    public function riwayatSebelumnya(Pemeriksaan $pemeriksaan): ?Resep
+    {
+        $kunjungan = $pemeriksaan->kunjungan;
+        if (! $kunjungan) {
+            return null;
+        }
+
+        return Resep::query()
+            ->where('status', '!=', 'batal')
+            ->whereHas('pemeriksaan', function ($query) use ($kunjungan) {
+                $query->where('kunjungan_id', '!=', $kunjungan->id)
+                    ->whereHas('kunjungan', fn ($q) => $q->where('pasien_id', $kunjungan->pasien_id));
+            })
+            ->with(['resepItem.resepRacikanBahan'])
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>> item siap pre-fill form; tanpa harga
+     */
+    public function payloadRiwayat(Resep $resep): array
+    {
+        return $resep->resepItem->map(fn (ResepItem $item) => [
+            'jenis' => $item->jenis,
+            'obat_id' => $item->obat_id,
+            'nama_racikan' => $item->nama_racikan,
+            'jumlah' => (float) $item->jumlah,
+            'dosis' => $item->dosis !== null ? (float) $item->dosis : null,
+            'satuan_dosis' => $item->satuan_dosis,
+            'frekuensi' => $item->frekuensi !== null ? (int) $item->frekuensi : null,
+            'periode' => $item->periode !== null ? (int) $item->periode : null,
+            'satuan_periode' => $item->satuan_periode,
+            'kode_rute' => $item->kode_rute,
+            'lama_hari' => $item->lama_hari !== null ? (int) $item->lama_hari : null,
+            'aturan_tambahan' => $item->aturan_tambahan,
+            'bahan' => $item->resepRacikanBahan->map(fn (ResepRacikanBahan $bahan) => [
+                'obat_id' => $bahan->obat_id,
+                'jumlah_bahan' => (float) $bahan->jumlah_bahan,
+                'satuan_id' => $bahan->satuan_id,
+            ])->values()->all(),
+        ])->values()->all();
     }
 
     public function salinRacikan(Resep $resep, Racikan $template, array $data, User $oleh): ResepItem
