@@ -63,6 +63,7 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 - Validasi apoteker memeriksa ketersediaan stok (hanya batch belum kedaluwarsa).
 - Item wajib memuat dosis terstruktur (`dosis`, `satuan_dosis`, `frekuensi`, `periode`, `satuan_periode`, `kode_rute`, `lama_hari`); `aturan_pakai` teks tetap disimpan untuk tampilan.
 - Harga dan subtotal TIDAK ditampilkan saat dokter meresepkan. `harga_satuan` dan `biaya_jasa_racik` diisi apoteker saat penyerahan (D36), dari harga batch dan pengaturan saat itu.
+- Stok tersedia ditampilkan hanya-baca di form dokter (jumlah batch belum kedaluwarsa); stok tidak dipotong sampai apoteker menyerahkan.
 - Copy riwayat e-resep menyalin item dari resep kunjungan sebelumnya ke resep baru; paket obat ditunda.
 - KFA tidak menjadi prasyarat SATUSEHAT (D33); obat tanpa KFA tetap bisa diresepkan dan diserahkan.
 
@@ -71,6 +72,7 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 - **Mandiri**: petugas lab mendaftarkan pasien lewat layanan pendaftaran bersama (cari NIK atau daftar baru) → kunjungan `lab_mandiri` → antrean `LAB-xxx` → `lab_permintaan` (`sumber = mandiri`).
 - **Dokter lab (`lab_permintaan.dokter_id`)**: dipilih petugas lab dari daftar semua dokter aktif (dokter berpoli LAB diurutkan paling atas). Mandiri: wajib saat pendaftaran. Rujukan: wajib sebelum hasil dikunci. Dokter perujuk berbeda dan tetap di `erm_rujukan_lab.dokter_id`.
 - **Kategori**: `mtr_pemeriksaan_lab.kategori` = `lab` atau `radiologi`. Laporan keuangan memisahkan keduanya.
+- Rujukan dari dokter dibuat lewat modal di form ERM: identitas pasien/dokter/tanggal, catatan dokter, pilihan dikelompokkan Lab/Radiologi; tidak ada kelas/ruangan.
 - Hasil per parameter (`lab_hasil`) menyimpan snapshot satuan & nilai rujukan, penanda otomatis (normal/rendah/tinggi) dari batas min/max.
 - Kunci hasil (`dikunci = 1`) dilakukan saat verifikasi petugas/dokter lab, SEBELUM pembayaran (D40). Setelah dikunci tidak bisa diubah.
 - Tagihan lab dibuat setelah semua hasil terkunci, dengan `bil_tagihan.jenis = lab`; satu tagihan lab per kunjungan. Pasien membayar di kasir lab, bukan di apotek. Kunjungan `selesai` setelah tagihan lab lunas.
