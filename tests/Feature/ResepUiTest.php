@@ -243,3 +243,43 @@ test('detail resep tidak menampilkan harga dan menampilkan bahan racikan', funct
         ->assertDontSee('Harga Satuan')
         ->assertDontSee('Subtotal');
 });
+
+test('cetak resep memuat kop, R/, SIP dokter dan tanpa harga', function () {
+    [$pemeriksaan, $user, $dokter, $pasien] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    $item = app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ], $user);
+    $item->update(['harga_satuan' => 5000]);
+
+    $this->actingAs($user)
+        ->get(route('resep.cetak', $resep))
+        ->assertOk()
+        ->assertSee('KLINIK AVICENA')
+        ->assertSee('R/')
+        ->assertSee($pasien->nama_lengkap)
+        ->assertSee($dokter->nama)
+        ->assertSee('SIP-123')
+        ->assertSee($item->aturan_pakai)
+        ->assertDontSee('Harga')
+        ->assertDontSee('Subtotal')
+        ->assertDontSee('5.000');
+
+    $this->assertDatabaseHas('sys_log_aktivitas', [
+        'aksi' => 'cetak_resep',
+        'nama_tabel' => 'erm_resep',
+        'data_id' => $resep->id,
+    ]);
+});
+
+test('cetak resep ditolak tanpa izin lihat', function () {
+    [$pemeriksaan] = setupPemeriksaanUntukResepUi();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, User::factory()->create());
+
+    $this->actingAs(penggunaHanyaLihat('dasbor'))
+        ->get(route('resep.cetak', $resep))
+        ->assertForbidden();
+});

@@ -9,6 +9,7 @@ use App\Models\Erm\Resep;
 use App\Models\Master\Obat;
 use App\Models\Master\Racikan;
 use App\Models\Master\Satuan;
+use App\Models\Sys\LogAktivitas;
 use App\Services\Erm\ResepService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -100,6 +101,16 @@ class ResepController extends Controller implements HasMiddleware
 
     public function cetak(Resep $resep): View
     {
-        abort(501, 'Cetak resep belum tersedia.');
+        $resep->load(
+            'pemeriksaan.kunjungan.pasien',
+            'dokter',
+            'resepItem.obat.satuan',
+            'resepItem.resepRacikanBahan.obat',
+            'resepItem.resepRacikanBahan.satuan',
+        );
+
+        LogAktivitas::catat(request()->user(), 'cetak_resep', 'erm_resep', $resep->id);
+
+        return view('master.resep.cetak', ['resep' => $resep]);
     }
 }
