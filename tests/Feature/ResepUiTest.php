@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Apotek\StokBatch;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
@@ -191,4 +192,54 @@ test('store resep menolak bahan racikan yang dobel', function () {
     ])->assertSessionHasErrors('items.0.bahan');
 
     expect(Resep::count())->toBe(0);
+});
+
+test('form e-resep menampilkan stok dan tanpa harga', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    StokBatch::create([
+        'obat_id' => $obat->id, 'nomor_bets' => 'VALID',
+        'tanggal_kedaluwarsa' => today()->addMonth(), 'jumlah_masuk' => 7, 'jumlah_sisa' => 7,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertOk()
+        ->assertSee('Paracetamol')
+        ->assertSee('stok 7')
+        ->assertSee('Tambah Obat')
+        ->assertSee('Tambah Racikan')
+        ->assertDontSee('Harga Satuan')
+        ->assertDontSee('Subtotal');
+});
+
+test('form e-resep menampilkan tombol copy riwayat jika ada resep sebelumnya', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    buatResepRiwayat($pemeriksaan, $obat, $user);
+
+    $this->actingAs($user)
+        ->get(route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertOk()
+        ->assertSee('Copy Riwayat e-Resep')
+        ->assertSee('name="items[0][jenis]"', false);
+});
+
+test('detail resep tidak menampilkan harga dan menampilkan bahan racikan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'racikan', 'nama_racikan' => 'Puyer', 'jumlah' => 3,
+        'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 2,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 1, 'satuan_id' => $obat->satuan_id]],
+    ], $user);
+
+    $this->actingAs($user)->get(route('resep.show', $resep))
+        ->assertOk()
+        ->assertSee('Puyer')
+        ->assertSee('Paracetamol')
+        ->assertDontSee('Harga Satuan')
+        ->assertDontSee('Subtotal');
 });

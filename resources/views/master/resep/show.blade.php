@@ -6,8 +6,18 @@
 @section('content')
     <div class="card">
         <div class="card-body">
+            @if ($resep->status !== 'diterbitkan')
+                <div class="alert alert-warning">
+                    Resep sudah {{ $resep->status }} dan tidak dapat diubah.
+                </div>
+            @endif
+
             <p>No. Resep: <strong>{{ $resep->no_resep }}</strong> ({{ $resep->status }})</p>
             <p>Pasien: {{ $resep->pemeriksaan?->kunjungan?->pasien?->nama_lengkap ?? '-' }}</p>
+            <p>
+                Dokter: {{ $resep->dokter?->nama ?? '-' }}
+                &middot; SIP: {{ $resep->dokter?->no_sip ?? '-' }}
+            </p>
 
             <table class="table table-sm">
                 <thead>
@@ -16,7 +26,6 @@
                         <th>Obat/Racikan</th>
                         <th>Jumlah</th>
                         <th>Aturan Pakai</th>
-                        <th>Harga Satuan</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -31,17 +40,27 @@
                                     @endif
                                 @else
                                     {{ $item->nama_racikan ?? '-' }}
+                                    <ul class="mb-0 mt-1 small text-body-secondary">
+                                        @foreach ($item->resepRacikanBahan as $bahan)
+                                            <li>
+                                                {{ $bahan->obat?->nama ?? '-' }}
+                                                {{ (float) $bahan->jumlah_bahan }} {{ $bahan->satuan?->nama ?? '' }}
+                                            </li>
+                                        @endforeach
+                                    </ul>
                                 @endif
                             </td>
                             <td>{{ $item->jumlah }}</td>
                             <td>{{ $item->aturan_pakai }}</td>
-                            <td>{{ number_format($item->harga_satuan, 0, ',', '.') }}</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
 
-            <a href="{{ route('resep.index') }}" class="btn btn-secondary">Kembali</a>
+            <div class="d-flex gap-2">
+                <a href="{{ route('resep.index') }}" class="btn btn-secondary">Kembali</a>
+                <a href="{{ route('resep.cetak', $resep) }}" class="btn btn-primary" target="_blank">Cetak Resep</a>
+            </div>
         </div>
     </div>
 @endsection

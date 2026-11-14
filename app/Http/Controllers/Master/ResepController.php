@@ -44,11 +44,22 @@ class ResepController extends Controller implements HasMiddleware
         $stok = $layanan->stokTersedia();
         $obatList = Obat::with('satuan')->where('aktif', true)->orderBy('nama')->get();
         $obatList->each(fn (Obat $obat) => $obat->stok_tersedia = $stok[$obat->id] ?? 0.0);
+        $racikanList = Racikan::with('racikanBahan.obat', 'racikanBahan.satuan')->where('aktif', true)->orderBy('nama_menu')->get();
 
         return view('master.resep.create', [
             'pemeriksaan' => $pemeriksaan,
             'obatList' => $obatList,
-            'racikanList' => Racikan::with('racikanBahan.obat', 'racikanBahan.satuan')->where('aktif', true)->orderBy('nama_menu')->get(),
+            'racikanList' => $racikanList,
+            'racikanTemplates' => $racikanList->mapWithKeys(fn (Racikan $racikan) => [
+                $racikan->id => [
+                    'nama' => $racikan->nama_menu,
+                    'bahan' => $racikan->racikanBahan->map(fn ($bahan) => [
+                        'obat_id' => $bahan->obat_id,
+                        'jumlah_bahan' => (float) $bahan->jumlah,
+                        'satuan_id' => $bahan->satuan_id,
+                    ])->values()->all(),
+                ],
+            ])->all(),
             'satuanList' => Satuan::orderBy('nama')->get(),
             'riwayat' => $pemeriksaan ? $layanan->riwayatSebelumnya($pemeriksaan) : null,
         ]);
