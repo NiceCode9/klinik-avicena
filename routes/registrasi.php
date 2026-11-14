@@ -48,6 +48,8 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::get('resep', [ResepController::class, 'index'])->name('resep.index');
     Route::get('resep/create', [ResepController::class, 'create'])->name('resep.create');
     Route::post('resep', [ResepController::class, 'store'])->name('resep.store');
+    Route::get('resep/riwayat', [ResepController::class, 'riwayat'])->name('resep.riwayat');
+    Route::get('resep/{resep}/cetak', [ResepController::class, 'cetak'])->name('resep.cetak');
     Route::get('resep/{resep}', [ResepController::class, 'show'])->name('resep.show');
 
     Route::get('pasien/{pasien}/riwayat', [RiwayatKunjunganController::class, 'index'])->name('riwayat.index');
