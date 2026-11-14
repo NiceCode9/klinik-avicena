@@ -18,15 +18,23 @@ use App\Models\User;
 use App\Services\Billing\TagihanService;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Registrasi\AntreanService;
+use App\Services\Registrasi\KunjunganService;
 use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Support\Facades\DB;
 
 class PemeriksaanService
 {
+    private const CARA_PULANG = [
+        'pulang' => 'Pulang',
+        'dirujuk' => 'Dirujuk',
+        'kontrol_lagi' => 'Kontrol Lagi',
+    ];
+
     public function __construct(
         private StatusKunjunganService $statusKunjungan,
         private AntreanService $antrean,
         private TagihanService $tagihan,
+        private KunjunganService $kunjungan,
     ) {}
 
     public function mulai(Antrean|Kunjungan $sumber, Dokter $dokter, User $oleh): Pemeriksaan
@@ -41,6 +49,12 @@ class PemeriksaanService
                     ->whereIn('status', ['menunggu', 'dipanggil'])
                     ->orderByDesc('id')
                     ->first();
+            }
+
+            $pemeriksaan = $kunjungan->pemeriksaan()->lockForUpdate()->first();
+
+            if ($pemeriksaan && $pemeriksaan->dokter_id !== $dokter->id) {
+                throw new \InvalidArgumentException('Kunjungan ini ditugaskan ke dokter lain.');
             }
 
             $this->statusKunjungan->pindahkan($kunjungan, 'diperiksa', $oleh);
@@ -60,12 +74,16 @@ class PemeriksaanService
                 $kunjungan->update(['waktu_mulai' => now()]);
             }
 
-            $pemeriksaan = Pemeriksaan::create([
-                'kunjungan_id' => $kunjungan->id,
-                'antrean_id' => $antrean?->id,
-                'poli_id' => $dokter->poli_id,
-                'dokter_id' => $dokter->id,
-            ]);
+            if ($pemeriksaan) {
+                $pemeriksaan->update(['antrean_id' => $antrean?->id]);
+            } else {
+                $pemeriksaan = Pemeriksaan::create([
+                    'kunjungan_id' => $kunjungan->id,
+                    'antrean_id' => $antrean?->id,
+                    'poli_id' => $dokter->poli_id,
+                    'dokter_id' => $dokter->id,
+                ]);
+            }
 
             LogAktivitas::catat($oleh, 'mulai_pemeriksaan', 'erm_pemeriksaan', $pemeriksaan->id);
 
@@ -80,15 +98,27 @@ class PemeriksaanService
         $this->pastikanTidakTerkunci($pemeriksaan);
 
         return DB::transaction(function () use ($pemeriksaan, $data, $oleh) {
+            if (! empty($data['ttv'])) {
+                $this->kunjungan->perbaruiTtv($pemeriksaan->kunjungan, $data['ttv'], $oleh);
+            }
+
             $terkunci = Pemeriksaan::whereKey($pemeriksaan->id)->lockForUpdate()->firstOrFail();
             $this->pastikanTidakTerkunci($terkunci);
 
-            $terkunci->update([
+            $perubahan = [
                 'subjektif' => $data['subjektif'] ?? $terkunci->subjektif,
                 'objektif' => $data['objektif'] ?? $terkunci->objektif,
                 'asesmen' => $data['asesmen'] ?? $terkunci->asesmen,
                 'rencana' => $data['rencana'] ?? $terkunci->rencana,
-            ]);
+                'riwayat_kesehatan' => $data['riwayat_kesehatan'] ?? $terkunci->riwayat_kesehatan,
+            ];
+
+            $tarif = trim((string) ($data['tarif_konsultasi'] ?? ''));
+            if ($tarif !== '') {
+                $perubahan['tarif_konsultasi'] = bcadd($tarif, '0', 2);
+            }
+
+            $terkunci->update($perubahan);
 
             $this->simpanDiagnosis($terkunci, $data['diagnosis'] ?? []);
 
@@ -103,18 +133,22 @@ class PemeriksaanService
         $this->pastikanTidakTerkunci($pemeriksaan);
 
         return DB::transaction(function () use ($pemeriksaan, $data, $oleh) {
+            if (! empty($data['ttv'])) {
+                $this->kunjungan->perbaruiTtv($pemeriksaan->kunjungan, $data['ttv'], $oleh);
+            }
+
             $terkunci = Pemeriksaan::whereKey($pemeriksaan->id)->lockForUpdate()->firstOrFail();
             $this->pastikanTidakTerkunci($terkunci);
 
             $diagnosis = $data['diagnosis'] ?? [];
-            if (! $this->adaDiagnosisPrimer($diagnosis)) {
-                throw new \InvalidArgumentException('Minimal satu diagnosis primer wajib diisi.');
+            if ($this->hitungDiagnosisPrimer($diagnosis) !== 1) {
+                throw new \InvalidArgumentException('Tepat satu diagnosis primer wajib diisi.');
             }
 
             $kodeCaraKeluar = trim((string) ($data['kode_cara_keluar'] ?? ''));
-            $namaCaraKeluar = trim((string) ($data['nama_cara_keluar'] ?? ''));
-            if ($kodeCaraKeluar === '' || $namaCaraKeluar === '') {
-                throw new \InvalidArgumentException('Cara keluar wajib diisi.');
+            $namaCaraKeluar = self::CARA_PULANG[$kodeCaraKeluar] ?? null;
+            if ($namaCaraKeluar === null) {
+                throw new \InvalidArgumentException('Cara pulang wajib dipilih: pulang, dirujuk, atau kontrol lagi.');
             }
 
             $terkunci->update([
@@ -395,14 +429,11 @@ class PemeriksaanService
     /**
      * @param  array<int, array<string, mixed>>  $diagnosis
      */
-    private function adaDiagnosisPrimer(array $diagnosis): bool
+    private function hitungDiagnosisPrimer(array $diagnosis): int
     {
-        foreach ($diagnosis as $row) {
-            if (($row['primer'] ?? false) && ! empty($row['icd10_id'])) {
-                return true;
-            }
-        }
-
-        return false;
+        return count(array_filter(
+            $diagnosis,
+            fn (array $row) => ($row['primer'] ?? false) && ! empty($row['icd10_id']),
+        ));
     }
 }

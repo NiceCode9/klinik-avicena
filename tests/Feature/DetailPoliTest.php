@@ -24,14 +24,19 @@ function setupPemeriksaan(): array
     $pasien = Pasien::factory()->create();
     $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
     $user = User::factory()->create();
-    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $user);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
     $antrean = app(AntreanService::class)->ambilNomor($poli, $kunjungan);
-    app(KunjunganService::class)->simpanTtv($kunjungan, $poli, [
+    app(KunjunganService::class)->simpanTtv($kunjungan, [
         'tekanan_darah_sistolik' => 120,
         'tekanan_darah_diastolik' => 80,
         'nadi' => 80,
+        'frekuensi_napas' => 18,
         'suhu' => 36.5,
         'berat_badan' => 60.5,
+        'tinggi_badan' => 170,
+        'saturasi_oksigen' => 98,
+        'gula_darah' => 110,
+        'skala_nyeri' => 3,
     ], $user);
     $kunjungan->refresh();
     $antrean->refresh();

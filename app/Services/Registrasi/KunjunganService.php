@@ -4,6 +4,8 @@ namespace App\Services\Registrasi;
 
 use App\Events\KunjunganDidaftarkan;
 use App\Events\TtvDisimpan;
+use App\Models\Erm\Pemeriksaan;
+use App\Models\Master\Dokter;
 use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Registrasi\Kunjungan;
@@ -12,6 +14,7 @@ use App\Models\Registrasi\Ttv;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
+use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Registrasi\Exceptions\StatusTidakValidException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -23,9 +26,13 @@ class KunjunganService
         private StatusKunjunganService $status,
     ) {}
 
-    public function buatKunjunganPoli(Pasien $pasien, User $oleh): Kunjungan
+    public function buatKunjunganPoli(Pasien $pasien, Poli $poli, Dokter $dokter, User $oleh): Kunjungan
     {
-        return DB::transaction(function () use ($pasien, $oleh) {
+        if ($dokter->poli_id !== $poli->id) {
+            throw new \InvalidArgumentException('Dokter tidak bertugas di poli yang dipilih.');
+        }
+
+        return DB::transaction(function () use ($pasien, $poli, $dokter, $oleh) {
             $sekarang = now();
             $tanggal = $sekarang->format('Ymd');
 
@@ -68,6 +75,12 @@ class KunjunganService
                 'dibuat_oleh' => $oleh->id,
             ]);
 
+            Pemeriksaan::create([
+                'kunjungan_id' => $kunjungan->id,
+                'poli_id' => $poli->id,
+                'dokter_id' => $dokter->id,
+            ]);
+
             LogAktivitas::catat($oleh, 'tambah_kunjungan', 'reg_kunjungan', $kunjungan->id, [
                 'no_kunjungan' => $kunjungan->no_kunjungan,
             ]);
@@ -81,11 +94,11 @@ class KunjunganService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function simpanTtv(Kunjungan $kunjungan, Poli $poli, array $data, User $oleh): Ttv
+    public function simpanTtv(Kunjungan $kunjungan, array $data, User $oleh): Ttv
     {
         $data = $this->validasiTtv($data);
 
-        return DB::transaction(function () use ($kunjungan, $poli, $data, $oleh) {
+        return DB::transaction(function () use ($kunjungan, $data, $oleh) {
             $terkunci = Kunjungan::whereKey($kunjungan->id)->lockForUpdate()->firstOrFail();
 
             if ($terkunci->jenis_kunjungan !== 'poli') {
@@ -100,13 +113,18 @@ class KunjunganService
                 throw new StatusTidakValidException('TTV untuk kunjungan ini sudah pernah disimpan.');
             }
 
+            $pemeriksaan = $terkunci->pemeriksaan()->first();
+            if (! $pemeriksaan) {
+                throw new StatusTidakValidException('ERM untuk kunjungan ini belum dibuat.');
+            }
+
             $ttv = Ttv::create($data + [
                 'kunjungan_id' => $terkunci->id,
                 'perawat_id' => $oleh->id,
             ]);
 
             $this->status->pindahkan($terkunci, 'ttv', $oleh);
-            $this->antrean->ambilNomor($poli, $terkunci);
+            $this->antrean->ambilNomor($pemeriksaan->poli, $terkunci);
             $this->status->pindahkan($terkunci, 'menunggu', $oleh);
 
             LogAktivitas::catat($oleh, 'simpan_ttv', 'reg_ttv', $ttv->id);
@@ -114,6 +132,33 @@ class KunjunganService
             TtvDisimpan::dispatch($ttv);
 
             return $ttv;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function perbaruiTtv(Kunjungan $kunjungan, array $data, User $oleh): Ttv
+    {
+        $data = $this->validasiTtv($data);
+
+        return DB::transaction(function () use ($kunjungan, $data, $oleh) {
+            $terkunci = Kunjungan::whereKey($kunjungan->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->pemeriksaan()->first()?->dikunci) {
+                throw new DataTerkunciException;
+            }
+
+            $ttv = $terkunci->ttv()->first();
+            if (! $ttv) {
+                throw new StatusTidakValidException('TTV untuk kunjungan ini belum diisi.');
+            }
+
+            $ttv->update($data);
+
+            LogAktivitas::catat($oleh, 'ubah_ttv', 'reg_ttv', $ttv->id);
+
+            return $ttv->fresh();
         });
     }
 
@@ -183,10 +228,13 @@ class KunjunganService
             'tekanan_darah_sistolik' => ['required', 'integer', 'between:50,300'],
             'tekanan_darah_diastolik' => ['required', 'integer', 'between:20,200'],
             'nadi' => ['required', 'integer', 'between:20,300'],
+            'frekuensi_napas' => ['required', 'integer', 'between:1,100'],
             'suhu' => ['required', 'numeric', 'between:25,45'],
             'berat_badan' => ['required', 'numeric', 'between:0.1,500'],
-            'tinggi_badan' => ['nullable', 'numeric', 'between:20,300'],
-            'saturasi_oksigen' => ['nullable', 'integer', 'between:0,100'],
+            'tinggi_badan' => ['required', 'numeric', 'between:20,300'],
+            'saturasi_oksigen' => ['required', 'integer', 'between:0,100'],
+            'gula_darah' => ['required', 'numeric', 'between:20,600'],
+            'skala_nyeri' => ['required', 'integer', 'between:0,10'],
         ], [
             'required' => 'Kolom :attribute wajib diisi.',
             'integer' => 'Kolom :attribute harus berupa angka bulat.',
@@ -196,10 +244,13 @@ class KunjunganService
             'tekanan_darah_sistolik' => 'tekanan darah sistolik',
             'tekanan_darah_diastolik' => 'tekanan darah diastolik',
             'nadi' => 'nadi',
+            'frekuensi_napas' => 'frekuensi napas',
             'suhu' => 'suhu',
             'berat_badan' => 'berat badan',
             'tinggi_badan' => 'tinggi badan',
             'saturasi_oksigen' => 'saturasi oksigen',
+            'gula_darah' => 'gula darah',
+            'skala_nyeri' => 'skala nyeri',
         ])->validate();
     }
 }

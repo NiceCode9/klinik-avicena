@@ -7,7 +7,7 @@
     <div class="card">
         <div class="card-body">
             <p>No. Resep: <strong>{{ $resep->no_resep }}</strong> ({{ $resep->status }})</p>
-            <p>Pasien: {{ $resep->pemeriksaan?->pasien?->nama_lengkap ?? '-' }}</p>
+            <p>Pasien: {{ $resep->pemeriksaan?->kunjungan?->pasien?->nama_lengkap ?? '-' }}</p>
 
             <table class="table table-sm">
                 <thead>

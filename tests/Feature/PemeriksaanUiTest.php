@@ -1,8 +1,14 @@
 <?php
 
+use App\Models\Erm\Pemeriksaan;
+use App\Models\Lab\Hasil;
+use App\Models\Lab\Permintaan;
+use App\Models\Lab\PermintaanDetail;
 use App\Models\Master\Dokter;
 use App\Models\Master\Icd10;
+use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
+use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\HakAkses;
@@ -54,17 +60,21 @@ function setupKunjunganUntukDokter(): array
         ['bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => true, 'bisa_hapus' => true]
     );
 
-    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $user);
-    $antrean = app(AntreanService::class)->ambilNomor($poli, $kunjungan);
-    app(KunjunganService::class)->simpanTtv($kunjungan, $poli, [
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
+    app(KunjunganService::class)->simpanTtv($kunjungan, [
         'tekanan_darah_sistolik' => 120,
         'tekanan_darah_diastolik' => 80,
         'nadi' => 80,
+        'frekuensi_napas' => 18,
         'suhu' => 36.5,
         'berat_badan' => 60.5,
+        'tinggi_badan' => 170,
+        'saturasi_oksigen' => 98,
+        'gula_darah' => 110,
+        'skala_nyeri' => 3,
     ], $user);
     $kunjungan->refresh();
-    $antrean->refresh();
+    $antrean = $kunjungan->antrean()->latest('id')->firstOrFail();
     app(AntreanService::class)->panggil($antrean);
     $antrean->refresh();
 
@@ -86,7 +96,8 @@ test('non-dokter (tanpa dokter_id) mendapat 403 pada mulai pemeriksaan', functio
         'bisa_ubah' => true,
         'bisa_hapus' => false,
     ]);
-    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $user);
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
 
     $this->actingAs($user)
         ->post(route('pemeriksaan.mulai', $kunjungan))
@@ -138,4 +149,133 @@ test('autocomplete ICD-10 membatasi hasil maksimal 20', function () {
         ->assertOk();
 
     expect(count($respons->json()))->toBeLessThanOrEqual(20);
+});
+
+function dataTtvPeriksa(array $ganti = []): array
+{
+    return $ganti + [
+        'tekanan_darah_sistolik' => 120,
+        'tekanan_darah_diastolik' => 80,
+        'nadi' => 80,
+        'frekuensi_napas' => 18,
+        'suhu' => 36.5,
+        'berat_badan' => 60.5,
+        'tinggi_badan' => 170,
+        'saturasi_oksigen' => 98,
+        'gula_darah' => 110,
+        'skala_nyeri' => 3,
+    ];
+}
+
+test('form ERM memuat TTV, planning, cara pulang, dan tarif tanpa form khusus', function () {
+    [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+
+    $this->actingAs($user)
+        ->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('Frekuensi Napas')
+        ->assertSee('Gula Darah')
+        ->assertSee('Skala Nyeri')
+        ->assertSee('Riwayat Lab')
+        ->assertSee('Riwayat Radiologi')
+        ->assertSee('Riwayat Kesehatan')
+        ->assertSee('Cara Pulang')
+        ->assertSee('Kontrol Lagi')
+        ->assertSee('Tarif Konsultasi')
+        ->assertSee('E-Resep')
+        ->assertDontSee('Detail Penyakit Dalam')
+        ->assertDontSee('Odontogram')
+        ->assertDontSee('Tindakan Medis');
+});
+
+test('riwayat lab pasien tampil di modal ERM', function () {
+    [$kunjungan, $antrean, $dokter, $user, $pasien] = setupKunjunganUntukDokter();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+
+    $lab = PemeriksaanLab::create(['kode' => 'HGB', 'nama' => 'Hemoglobin', 'tarif' => 50000, 'aktif' => true, 'kategori' => 'lab']);
+    $parameter = ParameterLab::create(['pemeriksaan_lab_id' => $lab->id, 'nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL', 'urutan' => 1]);
+    $kunjunganLama = Kunjungan::factory()->create(['pasien_id' => $pasien->id, 'tanggal_kunjungan' => today()->subDay()]);
+    $permintaan = Permintaan::create([
+        'no_permintaan' => 'LP-20261101-0001',
+        'kunjungan_id' => $kunjunganLama->id,
+        'sumber' => 'rujukan',
+        'status' => 'selesai',
+        'dikunci' => true,
+    ]);
+    $detail = PermintaanDetail::create(['permintaan_id' => $permintaan->id, 'pemeriksaan_lab_id' => $lab->id, 'tarif' => 50000]);
+    Hasil::create([
+        'permintaan_detail_id' => $detail->id,
+        'parameter_lab_id' => $parameter->id,
+        'nilai' => '11.2',
+        'satuan' => 'g/dL',
+        'nilai_rujukan' => '12 - 16',
+        'penanda' => 'rendah',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('Hemoglobin')
+        ->assertSee('11.2');
+});
+
+test('simpan final dari form ERM menyimpan cara pulang, TTV, tarif, dan diagnosis', function () {
+    [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
+    $dokter->update(['tarif_konsultasi' => 90000]);
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+    $icd10 = Icd10::create(['kode' => 'A00', 'nama_diagnosis' => 'Kolera']);
+    $sekunder = Icd10::create(['kode' => 'B00', 'nama_diagnosis' => 'Herpes']);
+
+    $this->actingAs($user)
+        ->put(route('pemeriksaan.update', $pemeriksaan), [
+            'aksi' => 'final',
+            'subjektif' => 'Demam tiga hari',
+            'objektif' => 'Faring hiperemis',
+            'riwayat_kesehatan' => 'Hipertensi',
+            'kode_cara_keluar' => 'dirujuk',
+            'diagnosis_icd10' => [$icd10->id, $sekunder->id],
+            'diagnosis_primer' => '0',
+            'tarif_konsultasi' => '125000',
+            'ttv' => dataTtvPeriksa(['nadi' => 95]),
+        ])
+        ->assertRedirect(route('pemeriksaan.index'));
+
+    $kunjungan->refresh();
+
+    expect($kunjungan->kode_cara_keluar)->toBe('dirujuk')
+        ->and($kunjungan->nama_cara_keluar)->toBe('Dirujuk')
+        ->and($kunjungan->ttv->nadi)->toBe(95)
+        ->and($pemeriksaan->fresh()->riwayat_kesehatan)->toBe('Hipertensi')
+        ->and((string) $pemeriksaan->fresh()->tarif_konsultasi)->toBe('125000.00')
+        ->and($pemeriksaan->fresh()->diagnosis()->where('jenis', 'primer')->count())->toBe(1)
+        ->and($pemeriksaan->fresh()->diagnosis()->where('jenis', 'sekunder')->count())->toBe(1);
+});
+
+test('dokter lain tidak bisa memulai pemeriksaan milik dokter terdaftar', function () {
+    [$kunjungan, , $dokter, $user] = setupKunjunganUntukDokter();
+    $user->update(['dokter_id' => Dokter::factory()->create()->id]);
+
+    $this->actingAs($user)
+        ->post(route('pemeriksaan.mulai', $kunjungan))
+        ->assertForbidden();
+
+    expect($kunjungan->fresh()->status)->toBe('menunggu')
+        ->and(Pemeriksaan::where('kunjungan_id', $kunjungan->id)->count())->toBe(1);
+});
+
+test('daftar pemeriksaan menampilkan Mulai sebelum dimulai dan Lanjut setelahnya', function () {
+    [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
+
+    $this->actingAs($user)
+        ->get(route('pemeriksaan.index'))
+        ->assertOk()
+        ->assertSee('Mulai');
+
+    app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+
+    $this->actingAs($user)
+        ->get(route('pemeriksaan.index'))
+        ->assertOk()
+        ->assertSee('Lanjut');
 });

@@ -4,8 +4,9 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\Erm\Pemeriksaan;
+use App\Models\Lab\Permintaan;
 use App\Models\Master\Icd10;
-use App\Models\Master\Tindakan;
+use App\Models\Master\Pasien;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
@@ -15,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class PemeriksaanController extends Controller implements HasMiddleware
@@ -46,7 +48,11 @@ class PemeriksaanController extends Controller implements HasMiddleware
             abort(403, 'Akun ini tidak terhubung ke data dokter.');
         }
 
-        $pemeriksaan = $layanan->mulai($kunjungan, $dokter, $request->user());
+        try {
+            $pemeriksaan = $layanan->mulai($kunjungan, $dokter, $request->user());
+        } catch (\InvalidArgumentException $e) {
+            abort(403, $e->getMessage());
+        }
 
         return redirect()->route('pemeriksaan.edit', $pemeriksaan)
             ->with('sukses', 'Pemeriksaan dimulai.');
@@ -54,14 +60,8 @@ class PemeriksaanController extends Controller implements HasMiddleware
 
     public function edit(Pemeriksaan $pemeriksaan, Request $request): View
     {
-        $pemeriksaan->load(['kunjungan.pasien', 'kunjungan.ttv', 'diagnosis.icd10', 'detailPenyakitDalam', 'detailSaraf', 'poli', 'tindakan.tindakan']);
+        $pemeriksaan->load(['kunjungan.pasien', 'kunjungan.ttv', 'diagnosis.icd10', 'poli', 'dokter']);
 
-        $tindakanMaster = Tindakan::where('aktif', true)
-            ->where(function ($q) use ($pemeriksaan) {
-                $q->whereNull('poli_id')->orWhere('poli_id', $pemeriksaan->poli_id);
-            })
-            ->orderBy('nama')
-            ->get();
         $kunjungan = $pemeriksaan->kunjungan;
         $pasien = $kunjungan?->pasien;
 
@@ -76,8 +76,9 @@ class PemeriksaanController extends Controller implements HasMiddleware
             'kunjungan' => $kunjungan,
             'pasien' => $pasien,
             'riwayat' => $riwayat,
+            'riwayatLab' => $this->riwayatPermintaan($pasien, 'lab'),
+            'riwayatRadiologi' => $this->riwayatPermintaan($pasien, 'radiologi'),
             'bolehUbah' => $bolehUbah,
-            'tindakanMaster' => $tindakanMaster,
         ]);
     }
 
@@ -90,14 +91,15 @@ class PemeriksaanController extends Controller implements HasMiddleware
         $request->validate([
             'tarif_konsultasi' => ['nullable', 'numeric', 'min:0'],
             'riwayat_kesehatan' => ['nullable', 'string'],
+            'kode_cara_keluar' => ['nullable', 'in:pulang,dirujuk,kontrol_lagi'],
+            'diagnosis_icd10' => ['array'],
+            'diagnosis_icd10.*' => ['exists:mtr_icd10,id'],
+            'diagnosis_primer' => ['nullable', 'integer'],
         ]);
 
-        $data = $request->only(['subjektif', 'objektif', 'asesmen', 'rencana', 'diagnosis', 'kode_cara_keluar', 'nama_cara_keluar', 'tarif_konsultasi', 'riwayat_kesehatan']);
-
-        // diagnosis comes as JSON string from form
-        if (is_string($data['diagnosis'] ?? null)) {
-            $data['diagnosis'] = json_decode($data['diagnosis'], true) ?: [];
-        }
+        $data = $request->only(['subjektif', 'objektif', 'asesmen', 'rencana', 'tarif_konsultasi', 'riwayat_kesehatan', 'kode_cara_keluar']);
+        $data['diagnosis'] = $this->susunDiagnosis($request);
+        $data['ttv'] = $request->input('ttv');
 
         try {
             if ($request->input('aksi') === 'final') {
@@ -108,10 +110,45 @@ class PemeriksaanController extends Controller implements HasMiddleware
         } catch (DataTerkunciException $e) {
             return back()->with('galat', $e->getMessage());
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['diagnosis' => $e->getMessage()])->withInput();
+            return back()->withErrors(['pemeriksaan' => $e->getMessage()])->withInput();
         }
 
         return redirect()->route('pemeriksaan.index')->with('sukses', 'Pemeriksaan disimpan.');
+    }
+
+    /**
+     * @return array<int, array{icd10_id: mixed, primer: bool}>
+     */
+    private function susunDiagnosis(Request $request): array
+    {
+        $ids = array_values(array_filter(
+            (array) $request->input('diagnosis_icd10', []),
+            fn ($id) => $id !== null && $id !== '',
+        ));
+        $primer = (string) $request->input('diagnosis_primer', '');
+
+        return array_map(
+            fn ($id, $index) => ['icd10_id' => $id, 'primer' => $primer === (string) $index],
+            $ids,
+            array_keys($ids),
+        );
+    }
+
+    /**
+     * @return Collection<int, Permintaan>
+     */
+    private function riwayatPermintaan(?Pasien $pasien, string $kategori): Collection
+    {
+        if (! $pasien) {
+            return collect();
+        }
+
+        return Permintaan::with(['permintaanDetail.pemeriksaanLab', 'permintaanDetail.hasil.parameterLab'])
+            ->whereIn('kunjungan_id', $pasien->kunjungan()->select('id'))
+            ->whereHas('permintaanDetail.pemeriksaanLab', fn ($q) => $q->where('kategori', $kategori))
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
     }
 
     public function icd10(Request $request): JsonResponse

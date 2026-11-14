@@ -6,7 +6,7 @@
 @section('content')
     <div class="card">
         <div class="card-body">
-            <p>Pasien: <strong>{{ $rujukanLab->pemeriksaan?->pasien?->nama_lengkap ?? '-' }}</strong></p>
+            <p>Pasien: <strong>{{ $rujukanLab->pemeriksaan?->kunjungan?->pasien?->nama_lengkap ?? '-' }}</strong></p>
             <p>Pemeriksaan lab:</p>
             <ul>
                 @foreach ($rujukanLab->rujukanLabDetail as $d)

@@ -17,7 +17,7 @@
             </form>
 
             @if ($pemeriksaan)
-                <p>Pasien: <strong>{{ $pemeriksaan->pasien?->nama_lengkap ?? '-' }}</strong></p>
+                <p>Pasien: <strong>{{ $pemeriksaan->kunjungan?->pasien?->nama_lengkap ?? '-' }}</strong></p>
                 <form method="post" action="{{ route('resep.store') }}">
                     @csrf
                     <input type="hidden" name="pemeriksaan_id" value="{{ $pemeriksaan->id }}">

@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\SimpanKunjunganRequest;
+use App\Models\Master\Dokter;
 use App\Models\Master\Pasien;
+use App\Models\Master\Poli;
 use App\Models\Registrasi\Kunjungan;
 use App\Services\Registrasi\Exceptions\NikTidakValidException;
 use App\Services\Registrasi\KunjunganService;
@@ -66,13 +68,17 @@ class KunjunganController extends Controller implements HasMiddleware
             'pasien' => $pasien,
             'tidakDitemukan' => $tidakDitemukan,
             'nikError' => $nikError,
+            'poliList' => Poli::where('aktif', true)->orderBy('nama')->get(),
+            'dokterList' => Dokter::where('aktif', true)->orderBy('nama')->get(['id', 'nama', 'poli_id']),
         ]);
     }
 
     public function store(SimpanKunjunganRequest $request, KunjunganService $layanan): RedirectResponse
     {
         $pasien = Pasien::findOrFail($request->input('pasien_id'));
-        $kunjungan = $layanan->buatKunjunganPoli($pasien, $request->user());
+        $poli = Poli::findOrFail($request->input('poli_id'));
+        $dokter = Dokter::findOrFail($request->input('dokter_id'));
+        $kunjungan = $layanan->buatKunjunganPoli($pasien, $poli, $dokter, $request->user());
 
         return redirect()->route('ttv.create', ['kunjungan' => $kunjungan->id])
             ->with('sukses', 'Kunjungan dibuat. Silakan input TTV.');

@@ -26,7 +26,7 @@
                 <tbody>
                     @forelse ($data as $r)
                         <tr>
-                            <td>{{ $r->pemeriksaan?->pasien?->nama_lengkap ?? '-' }}</td>
+                            <td>{{ $r->pemeriksaan?->kunjungan?->pasien?->nama_lengkap ?? '-' }}</td>
                             <td>
                                 @foreach ($r->rujukanLabDetail as $d)
                                     <span class="badge text-bg-light">{{ $d->pemeriksaanLab?->nama }}</span>

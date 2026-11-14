@@ -25,7 +25,7 @@ class ResepController extends Controller implements HasMiddleware
 
     public function index(): View
     {
-        $data = Resep::with('pemeriksaan.pasien', 'resepItem')->orderByDesc('created_at')->paginate(20);
+        $data = Resep::with('pemeriksaan.kunjungan.pasien', 'resepItem')->orderByDesc('created_at')->paginate(20);
 
         return view('master.resep.index', ['data' => $data]);
     }
@@ -34,7 +34,7 @@ class ResepController extends Controller implements HasMiddleware
     {
         $pemeriksaan = null;
         if ($request->query('pemeriksaan_id')) {
-            $pemeriksaan = Pemeriksaan::with('pasien')->find($request->query('pemeriksaan_id'));
+            $pemeriksaan = Pemeriksaan::with('kunjungan.pasien')->find($request->query('pemeriksaan_id'));
         }
 
         return view('master.resep.create', ['pemeriksaan' => $pemeriksaan]);
@@ -58,7 +58,7 @@ class ResepController extends Controller implements HasMiddleware
 
     public function show(Resep $resep): View
     {
-        $resep->load('pemeriksaan.pasien', 'resepItem.obat', 'resepItem.racikan', 'resepItem.resepRacikanBahan.obat');
+        $resep->load('pemeriksaan.kunjungan.pasien', 'resepItem.obat', 'resepItem.racikan', 'resepItem.resepRacikanBahan.obat');
 
         return view('master.resep.show', ['resep' => $resep]);
     }

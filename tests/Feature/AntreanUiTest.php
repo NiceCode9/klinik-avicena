@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Master\Dokter;
 use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Sys\HakAkses;
@@ -26,7 +27,8 @@ test('layar antrean hanya menampilkan nomor dan status, tanpa data pribadi', fun
     $pasien = Pasien::factory()->create(['nama_lengkap' => 'Siti Rahasia', 'nik' => '3201234567890009']);
     $poli = Poli::factory()->create(['kode' => 'INT', 'nama' => 'Poli Penyakit Dalam', 'aktif' => true]);
     $user = User::factory()->create();
-    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $user);
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
     app(AntreanService::class)->ambilNomor($poli, $kunjungan);
 
     $aktor = penggunaDenganIzin(['dasbor', 'pendaftaran.antrean']);
@@ -49,7 +51,8 @@ test('endpoint json hanya memuat field yang disetujui', function () {
     $pasien = Pasien::factory()->create(['nama_lengkap' => 'Siti Aminah']);
     $poli = Poli::factory()->create(['kode' => 'INT', 'nama' => 'Poli Penyakit Dalam', 'aktif' => true]);
     $user = User::factory()->create();
-    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $user);
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
     app(AntreanService::class)->ambilNomor($poli, $kunjungan);
 
     $respons = $this->actingAs(penggunaDenganIzin(['dasbor', 'pendaftaran.antrean']))
@@ -65,7 +68,8 @@ test('transisi status antrean: panggil, layani, selesai', function () {
     $pasien = Pasien::factory()->create();
     $poli = Poli::factory()->create(['kode' => 'INT', 'nama' => 'Poli Penyakit Dalam', 'aktif' => true]);
     $user = User::factory()->create();
-    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $user);
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
     $antrean = app(AntreanService::class)->ambilNomor($poli, $kunjungan);
 
     $aktor = penggunaDenganIzin(['dasbor', 'pendaftaran.antrean']);
@@ -87,7 +91,8 @@ test('pengguna tanpa hak ubah ditolak melakukan aksi status', function () {
     $pasien = Pasien::factory()->create();
     $poli = Poli::factory()->create(['kode' => 'INT', 'nama' => 'Poli Penyakit Dalam', 'aktif' => true]);
     $user = User::factory()->create();
-    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $user);
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
     $antrean = app(AntreanService::class)->ambilNomor($poli, $kunjungan);
 
     $lihatSaja = penggunaHanyaLihat('pendaftaran.antrean');

@@ -25,7 +25,7 @@
                     @forelse ($data as $resep)
                         <tr>
                             <td>{{ $resep->no_resep }}</td>
-                            <td>{{ $resep->pemeriksaan?->pasien?->nama_lengkap ?? '-' }}</td>
+                            <td>{{ $resep->pemeriksaan?->kunjungan?->pasien?->nama_lengkap ?? '-' }}</td>
                             <td><span class="badge text-bg-secondary">{{ $resep->status }}</span></td>
                             <td class="text-end pe-3">
                                 <a href="{{ route('resep.show', $resep) }}" class="btn btn-sm btn-info">Lihat</a>

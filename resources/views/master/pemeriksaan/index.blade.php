@@ -32,15 +32,15 @@
                             <td>{{ $kunjungan->pemeriksaan->first()?->poli?->nama ?? ($kunjungan->antrean->first()?->poli?->nama ?? '-') }}</td>
                             <td><span class="badge text-bg-secondary">{{ $kunjungan->status }}</span></td>
                             <td class="text-end pe-3">
-                                @if ($kunjungan->pemeriksaan->isNotEmpty())
-                                    <a href="{{ route('pemeriksaan.edit', $kunjungan->pemeriksaan->first()) }}" class="btn btn-sm btn-warning">Lanjut</a>
-                                @else
+                                @if ($kunjungan->waktu_mulai === null)
                                     @izin('erm.pemeriksaan', 'tambah')
                                         <form method="post" action="{{ route('pemeriksaan.mulai', $kunjungan) }}" class="d-inline">
                                             @csrf
                                             <button class="btn btn-sm btn-primary">Mulai</button>
                                         </form>
                                     @endizin
+                                @elseif ($kunjungan->pemeriksaan->isNotEmpty())
+                                    <a href="{{ route('pemeriksaan.edit', $kunjungan->pemeriksaan->first()) }}" class="btn btn-sm btn-warning">Lanjut</a>
                                 @endif
                             </td>
                         </tr>

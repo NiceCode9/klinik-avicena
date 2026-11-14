@@ -49,9 +49,9 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 
 ## 5. Rekam medis (ERM)
 - Satu form ERM untuk poli penyakit dalam, dibuat kosong saat pendaftaran (D41). Form ini menggantikan form khusus penyakit dalam, odontogram, dan detail poli lain; tabel lama dibiarkan tidak dipakai.
-- Header: identitas pasien, No. RM, tanggal lahir/umur, judul unit = nama poli. Tombol Riwayat Lab dan Riwayat Radiologi mengambil data lintas kunjungan pasien.
+- Header: identitas pasien, No. RM, tanggal lahir/umur, judul unit = nama poli. Tombol Riwayat Lab dan Riwayat Radiologi membuka modal berisi maksimal 10 permintaan terbaru per kategori dari lintas kunjungan pasien.
 - Isi: `subjektif` (textarea Subjektif dan Objektif), TTV, `riwayat_kesehatan`, `objektif` (Pemeriksaan Fisik), diagnosis ICD-10, planning (lab, radiologi, e-resep, catatan di `rencana`), cara pulang (`pulang`, `dirujuk`, `kontrol_lagi` — disimpan di `reg_kunjungan.kode_cara_keluar`/`nama_cara_keluar` yang sudah ada), dan tanda tangan dokter pada cetakan.
-- Diagnosis memakai pilihan ICD-10 (select2), bukan teks bebas: tepat satu `primer`, jumlah `sekunder` tidak dibatasi.
+- Diagnosis memakai pencarian ICD-10 (tanpa paket tambahan), bukan teks bebas: tepat satu `primer`, jumlah `sekunder` tidak dibatasi.
 - Dokter hanya melihat/mengubah pemeriksaan yang ia buat sampai terkunci (Policy). Dokter lain boleh MELIHAT riwayat pasien (hak `lihat`).
 - `erm_pemeriksaan.dikunci` diisi saat tagihan farmasi lunas. Pemeriksaan terkunci tidak bisa diubah/dihapus. Koreksi setelah terkunci: belum diputuskan (Q6).
 - “Diagnosa Tindakan” tidak dipakai karena tindakan medis di luar cakupan.

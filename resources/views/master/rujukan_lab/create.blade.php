@@ -17,12 +17,13 @@
             </form>
 
             @if ($pemeriksaan)
-                <p>Pasien: <strong>{{ $pemeriksaan->pasien?->nama_lengkap ?? '-' }}</strong></p>
+                <p>Pasien: <strong>{{ $pemeriksaan->kunjungan?->pasien?->nama_lengkap ?? '-' }}</strong></p>
+                <p class="text-muted">Kategori: {{ $kategori === 'radiologi' ? 'Radiologi' : 'Lab' }}</p>
                 <form method="post" action="{{ route('rujukan-lab.store') }}">
                     @csrf
                     <input type="hidden" name="pemeriksaan_id" value="{{ $pemeriksaan->id }}">
                     <div class="mb-3">
-                        <label class="form-label">Pemeriksaan Lab (pilih satu atau lebih)</label>
+                        <label class="form-label">Pemeriksaan {{ $kategori === 'radiologi' ? 'Radiologi' : 'Lab' }} (pilih satu atau lebih)</label>
                         <select name="pemeriksaan_lab_ids[]" class="form-select" multiple required style="height:200px">
                             @foreach ($labList as $lab)
                                 <option value="{{ $lab->id }}">{{ $lab->nama }} ({{ $lab->kode }})</option>

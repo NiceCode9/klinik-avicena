@@ -57,7 +57,7 @@ Master dibutuhkan semua modul, kerjakan lebih dulu. Semua CRUD memakai pola yang
 | ✅     | (Opsional) layar TV antrean                                                         | S      |
 
 **Selesai bila**: pasien baru/lama bisa didaftarkan, nomor `INT-001` dst. unik & reset harian meski 2 petugas mendaftar bersamaan, TTV tersimpan, status kunjungan berpindah benar.
-**Tercapai** (10 Nov 2026): seluruh item termasuk form pendaftaran, TTV, antrean, dan layar TV selesai. Revisi alur baru (TTV tambahan + pilih dokter saat daftar) ada di **4B.3**.
+**Tercapai** (10 Nov 2026): seluruh item termasuk form pendaftaran, TTV, antrean, dan layar TV selesai. Revisi alur baru (TTV tambahan + pilih dokter saat daftar) selesai di **4B.3** (15 Nov 2026).
 
 ## Fase 3 — Rekam medis & e-resep
 
@@ -99,7 +99,7 @@ Fase 2–4 sudah selesai dengan alur lama. Fase ini menyesuaikannya dengan D34�
 |---|---|---|
 | ✅ | 4B.1 Migration `2026_11_01_000001_alur_apotek_kasir_lab` + model + seeder pengaturan/menu | L |
 | ✅ | 4B.2 `TagihanService` + `StatusKunjunganService` baru (tanpa `kasir`) + tagihan farmasi saat final + tagihan lab saat kunci — selesai 11 Nov 2026; `TagihanService` dari 6.1 | L |
-| ⬜ | 4B.3 Pendaftaran pilih dokter, TTV tambahan, form ERM tunggal, tarif konsultasi, cara pulang | L |
+| ✅ | 4B.3 Pendaftaran pilih dokter, TTV tambahan, form ERM tunggal, tarif konsultasi, cara pulang — selesai 15 Nov 2026 | L |
 | ⬜ | 4B.4 e-Resep tanpa harga, copy riwayat, modal lab tanpa kelas/ruangan, cetak resep + SIP | M |
 | ⬜ | 4B.5 P-AUDIT Fase 4B | — |
 

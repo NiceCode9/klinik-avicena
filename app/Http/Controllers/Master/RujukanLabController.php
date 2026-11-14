@@ -26,7 +26,7 @@ class RujukanLabController extends Controller implements HasMiddleware
 
     public function index(): View
     {
-        $data = RujukanLab::with('pemeriksaan.pasien', 'rujukanLabDetail.pemeriksaanLab')->orderByDesc('created_at')->paginate(20);
+        $data = RujukanLab::with('pemeriksaan.kunjungan.pasien', 'rujukanLabDetail.pemeriksaanLab')->orderByDesc('created_at')->paginate(20);
 
         return view('master.rujukan_lab.index', ['data' => $data]);
     }
@@ -35,14 +35,22 @@ class RujukanLabController extends Controller implements HasMiddleware
     {
         $pemeriksaan = null;
         if ($request->query('pemeriksaan_id')) {
-            $pemeriksaan = Pemeriksaan::with('pasien')->find($request->query('pemeriksaan_id'));
+            $pemeriksaan = Pemeriksaan::with('kunjungan.pasien')->find($request->query('pemeriksaan_id'));
         }
 
-        $labList = PemeriksaanLab::where('aktif', true)->orderBy('nama')->get();
+        $kategori = in_array($request->query('kategori'), ['lab', 'radiologi'], true)
+            ? $request->query('kategori')
+            : null;
+
+        $labList = PemeriksaanLab::where('aktif', true)
+            ->when($kategori, fn ($q) => $q->where('kategori', $kategori))
+            ->orderBy('nama')
+            ->get();
 
         return view('master.rujukan_lab.create', [
             'pemeriksaan' => $pemeriksaan,
             'labList' => $labList,
+            'kategori' => $kategori,
         ]);
     }
 
@@ -56,7 +64,7 @@ class RujukanLabController extends Controller implements HasMiddleware
 
     public function show(RujukanLab $rujukanLab): View
     {
-        $rujukanLab->load('pemeriksaan.pasien', 'rujukanLabDetail.pemeriksaanLab', 'permintaan');
+        $rujukanLab->load('pemeriksaan.kunjungan.pasien', 'rujukanLabDetail.pemeriksaanLab', 'permintaan');
 
         return view('master.rujukan_lab.show', ['rujukanLab' => $rujukanLab]);
     }
