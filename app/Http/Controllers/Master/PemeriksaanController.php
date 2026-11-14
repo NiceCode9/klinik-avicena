@@ -7,6 +7,7 @@ use App\Models\Erm\Pemeriksaan;
 use App\Models\Lab\Permintaan;
 use App\Models\Master\Icd10;
 use App\Models\Master\Pasien;
+use App\Models\Master\PemeriksaanLab;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
@@ -78,6 +79,7 @@ class PemeriksaanController extends Controller implements HasMiddleware
             'riwayat' => $riwayat,
             'riwayatLab' => $this->riwayatPermintaan($pasien, 'lab'),
             'riwayatRadiologi' => $this->riwayatPermintaan($pasien, 'radiologi'),
+            'labList' => PemeriksaanLab::where('aktif', true)->orderBy('nama')->get()->groupBy('kategori'),
             'bolehUbah' => $bolehUbah,
         ]);
     }

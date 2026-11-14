@@ -84,6 +84,15 @@ test('buat rujukan lab membuat rujukan, permintaan, detail, antrean LAB dan stat
     Event::assertDispatched(LabDiminta::class);
 });
 
+test('catatan klinis rujukan tersimpan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForRujukan();
+    $lab = PemeriksaanLab::create(['kode' => 'LAB01', 'nama' => 'Darah Lengkap', 'tarif' => 25000, 'aktif' => true]);
+
+    $rujukan = app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], 'Cek fungsi hati', $user);
+
+    expect($rujukan->fresh()->catatan_klinis)->toBe('Cek fungsi hati');
+});
+
 test('satu detail per kode pemeriksaan', function () {
     [$pemeriksaan, $user] = setupPemeriksaanForRujukan();
     $lab1 = PemeriksaanLab::create(['kode' => 'LAB01', 'nama' => 'Darah Lengkap', 'tarif' => 25000, 'aktif' => true]);

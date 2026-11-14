@@ -59,6 +59,10 @@ class RujukanLabController extends Controller implements HasMiddleware
         $pemeriksaan = Pemeriksaan::findOrFail($request->input('pemeriksaan_id'));
         $layanan->buat($pemeriksaan, $request->input('pemeriksaan_lab_ids'), $request->input('catatan'), $request->user());
 
+        if ($request->input('asal') === 'erm') {
+            return redirect()->route('pemeriksaan.edit', $pemeriksaan)->with('sukses', 'Rujukan lab dibuat.');
+        }
+
         return redirect()->route('rujukan-lab.index')->with('sukses', 'Rujukan lab dibuat.');
     }
 

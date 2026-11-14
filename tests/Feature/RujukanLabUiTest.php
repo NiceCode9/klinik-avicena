@@ -1,0 +1,90 @@
+<?php
+
+use App\Models\Erm\RujukanLab;
+use App\Models\Master\Dokter;
+use App\Models\Master\Pasien;
+use App\Models\Master\PemeriksaanLab;
+use App\Models\Master\Poli;
+use App\Services\Erm\PemeriksaanService;
+use App\Services\Registrasi\AntreanService;
+use App\Services\Registrasi\KunjunganService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->withoutVite();
+});
+
+function setupErmUntukRujukanUi(): array
+{
+    $poli = Poli::factory()->create(['kode' => 'INT', 'nama' => 'Poli Penyakit Dalam', 'aktif' => true]);
+    Poli::factory()->create(['kode' => 'LAB', 'nama' => 'Poli Lab', 'aktif' => true]);
+    $pasien = Pasien::factory()->create();
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id, 'nama' => 'Dr. Uji']);
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan', 'erm.rujukan_lab'], ['dokter_id' => $dokter->id]);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
+    $antrean = app(AntreanService::class)->ambilNomor($poli, $kunjungan);
+    app(KunjunganService::class)->simpanTtv($kunjungan, [
+        'tekanan_darah_sistolik' => 120,
+        'tekanan_darah_diastolik' => 80,
+        'nadi' => 80,
+        'frekuensi_napas' => 18,
+        'suhu' => 36.5,
+        'berat_badan' => 60.5,
+        'tinggi_badan' => 170,
+        'saturasi_oksigen' => 98,
+        'gula_darah' => 110,
+        'skala_nyeri' => 3,
+    ], $user);
+    $kunjungan->refresh();
+    $antrean->refresh();
+    app(AntreanService::class)->panggil($antrean);
+    $antrean->refresh();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+
+    PemeriksaanLab::create(['kode' => 'LAB01', 'nama' => 'Darah Lengkap', 'kategori' => 'lab', 'tarif' => 25000, 'aktif' => true]);
+    PemeriksaanLab::create(['kode' => 'RAD01', 'nama' => 'Rontgen Thorax', 'kategori' => 'radiologi', 'tarif' => 100000, 'aktif' => true]);
+
+    return [$pemeriksaan, $user, $dokter];
+}
+
+test('ERM menampilkan dua modal rujukan tanpa kelas dan ruangan', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+
+    $this->actingAs($user)
+        ->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('id="modal-rujukan-lab"', false)
+        ->assertSee('id="modal-rujukan-radiologi"', false)
+        ->assertSeeInOrder(['id="modal-rujukan-lab"', 'Darah Lengkap', 'id="modal-rujukan-radiologi"', 'Rontgen Thorax'], false)
+        ->assertSee($pemeriksaan->kunjungan->pasien->nama_lengkap)
+        ->assertSee($pemeriksaan->dokter->nama)
+        ->assertDontSee('Kelas')
+        ->assertDontSee('Ruangan');
+});
+
+test('store rujukan dari modal menyimpan catatan dan kembali ke ERM', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+
+    $this->actingAs($user)->post(route('rujukan-lab.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'pemeriksaan_lab_ids' => [$lab->id],
+        'catatan' => 'Cek fungsi hati',
+        'asal' => 'erm',
+    ])->assertRedirect(route('pemeriksaan.edit', $pemeriksaan));
+
+    expect(RujukanLab::firstOrFail()->catatan_klinis)->toBe('Cek fungsi hati');
+});
+
+test('pengguna tanpa izin rujukan lab tidak melihat tombol modal', function () {
+    [$pemeriksaan, , $dokter] = setupErmUntukRujukanUi();
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan'], ['dokter_id' => $dokter->id]);
+
+    $this->actingAs($user)
+        ->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertDontSee('id="modal-rujukan-lab"', false)
+        ->assertDontSee('id="modal-rujukan-radiologi"', false);
+});

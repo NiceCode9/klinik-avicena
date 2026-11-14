@@ -33,7 +33,7 @@ class RujukanLabService
             $rujukan = RujukanLab::create([
                 'pemeriksaan_id' => $pemeriksaan->id,
                 'dokter_id' => $pemeriksaan->dokter_id,
-                'catatan' => $catatan,
+                'catatan_klinis' => $catatan,
             ]);
 
             foreach ($pemeriksaanLabIds as $id) {

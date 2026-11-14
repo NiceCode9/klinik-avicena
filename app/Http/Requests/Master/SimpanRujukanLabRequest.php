@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Master;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SimpanRujukanLabRequest extends FormRequest
 {
@@ -19,8 +20,9 @@ class SimpanRujukanLabRequest extends FormRequest
         return [
             'pemeriksaan_id' => ['required', 'exists:erm_pemeriksaan,id'],
             'pemeriksaan_lab_ids' => ['required', 'array', 'min:1'],
-            'pemeriksaan_lab_ids.*' => ['exists:mtr_pemeriksaan_lab,id'],
-            'catatan' => ['nullable', 'string', 'max:255'],
+            'pemeriksaan_lab_ids.*' => ['distinct', 'exists:mtr_pemeriksaan_lab,id'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+            'asal' => ['nullable', Rule::in(['erm'])],
         ];
     }
 
@@ -33,6 +35,8 @@ class SimpanRujukanLabRequest extends FormRequest
             'pemeriksaan_id.required' => 'Pemeriksaan wajib dipilih.',
             'pemeriksaan_lab_ids.required' => 'Pilih minimal satu pemeriksaan lab.',
             'pemeriksaan_lab_ids.min' => 'Pilih minimal satu pemeriksaan lab.',
+            'pemeriksaan_lab_ids.*.distinct' => 'Pemeriksaan tidak boleh dipilih dua kali.',
+            'catatan.max' => 'Catatan dokter maksimal 1000 karakter.',
         ];
     }
 }

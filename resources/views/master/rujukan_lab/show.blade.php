@@ -7,6 +7,9 @@
     <div class="card">
         <div class="card-body">
             <p>Pasien: <strong>{{ $rujukanLab->pemeriksaan?->kunjungan?->pasien?->nama_lengkap ?? '-' }}</strong></p>
+            @if ($rujukanLab->catatan_klinis)
+                <p>Catatan: {{ $rujukanLab->catatan_klinis }}</p>
+            @endif
             <p>Pemeriksaan lab:</p>
             <ul>
                 @foreach ($rujukanLab->rujukanLabDetail as $d)

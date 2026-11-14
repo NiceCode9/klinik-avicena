@@ -4,6 +4,16 @@
 @section('page-title', 'Buat Rujukan Lab')
 
 @section('content')
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $pesan)
+                    <li>{{ $pesan }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-body">
             <form method="get" action="{{ route('rujukan-lab.create') }}" class="row g-2 mb-3">

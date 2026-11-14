@@ -101,8 +101,10 @@
                             <textarea name="rencana" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('rencana', $pemeriksaan->rencana) }}</textarea>
                             @if ($bolehUbah)
                                 <div class="d-flex flex-wrap gap-2 mt-2">
-                                    <a href="{{ route('rujukan-lab.create', ['pemeriksaan_id' => $pemeriksaan->id, 'kategori' => 'lab']) }}" class="btn btn-sm btn-outline-primary">Rujuk Lab</a>
-                                    <a href="{{ route('rujukan-lab.create', ['pemeriksaan_id' => $pemeriksaan->id, 'kategori' => 'radiologi']) }}" class="btn btn-sm btn-outline-primary">Rujuk Radiologi</a>
+                                    @izin('erm.rujukan_lab', 'tambah')
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-rujukan-lab">Rujuk Lab</button>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-rujukan-radiologi">Rujuk Radiologi</button>
+                                    @endizin
                                     <a href="{{ route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]) }}" class="btn btn-sm btn-outline-primary">E-Resep</a>
                                 </div>
                             @endif
@@ -196,6 +198,25 @@
             </div>
         </div>
     @endforeach
+
+    @if ($bolehUbah)
+        @izin('erm.rujukan_lab', 'tambah')
+            @include('master.rujukan_lab._modal', [
+                'idModal' => 'modal-rujukan-lab',
+                'judul' => 'Rujuk Laboratorium',
+                'label' => 'Laboratorium',
+                'daftar' => $labList->get('lab', collect()),
+                'pemeriksaan' => $pemeriksaan,
+            ])
+            @include('master.rujukan_lab._modal', [
+                'idModal' => 'modal-rujukan-radiologi',
+                'judul' => 'Rujuk Radiologi',
+                'label' => 'Radiologi',
+                'daftar' => $labList->get('radiologi', collect()),
+                'pemeriksaan' => $pemeriksaan,
+            ])
+        @endizin
+    @endif
 
     @php
         $diagnosisAwal = $pemeriksaan->diagnosis->map(fn ($d) => [
