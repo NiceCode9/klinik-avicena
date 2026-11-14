@@ -214,7 +214,7 @@ class ResepService
                 $query->where('kunjungan_id', '!=', $kunjungan->id)
                     ->whereHas('kunjungan', fn ($q) => $q->where('pasien_id', $kunjungan->pasien_id));
             })
-            ->with(['resepItem.resepRacikanBahan'])
+            ->with(['resepItem.obat', 'resepItem.resepRacikanBahan'])
             ->orderByDesc('id')
             ->first();
     }

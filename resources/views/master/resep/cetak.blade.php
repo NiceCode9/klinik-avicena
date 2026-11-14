@@ -55,12 +55,10 @@
     </div>
 
     <div class="resep">
-        <p style="margin: 0 0 6px"><strong>R/</strong></p>
-
         @foreach ($resep->resepItem as $index => $item)
             <div class="resep-item">
                 <div class="nama">
-                    {{ $index + 1 }}. {{ $item->jenis === 'racikan' ? ($item->nama_racikan ?? 'Racikan') : ($item->obat?->nama ?? '-') }}
+                    <strong>R/</strong> {{ $index + 1 }}. {{ $item->jenis === 'racikan' ? ($item->nama_racikan ?? 'Racikan') : ($item->obat?->nama ?? '-') }}
                     &mdash; {{ (float) $item->jumlah }} {{ $item->jenis === 'racikan' ? 'bungkus' : ($item->obat?->satuan?->nama ?? '') }}
                 </div>
                 @if ($item->jenis === 'racikan')
@@ -92,6 +90,7 @@
 
     <p class="no-print" style="margin-top: 20px">
         <button type="button" onclick="window.print()">Cetak</button>
+        <a href="{{ route('resep.show', $resep) }}">Kembali ke detail resep</a>
     </p>
 </body>
 </html>

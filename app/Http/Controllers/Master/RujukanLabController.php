@@ -36,6 +36,10 @@ class RujukanLabController extends Controller implements HasMiddleware
         $pemeriksaan = null;
         if ($request->query('pemeriksaan_id')) {
             $pemeriksaan = Pemeriksaan::with('kunjungan.pasien')->find($request->query('pemeriksaan_id'));
+
+            if ($pemeriksaan && ! $pemeriksaan->bolehDiubahOleh($request->user())) {
+                abort(403);
+            }
         }
 
         $kategori = in_array($request->query('kategori'), ['lab', 'radiologi'], true)
@@ -57,6 +61,9 @@ class RujukanLabController extends Controller implements HasMiddleware
     public function store(SimpanRujukanLabRequest $request, RujukanLabService $layanan): RedirectResponse
     {
         $pemeriksaan = Pemeriksaan::findOrFail($request->input('pemeriksaan_id'));
+        if (! $pemeriksaan->bolehDiubahOleh($request->user())) {
+            abort(403);
+        }
         $layanan->buat($pemeriksaan, $request->input('pemeriksaan_lab_ids'), $request->input('catatan'), $request->user());
 
         if ($request->input('asal') === 'erm') {

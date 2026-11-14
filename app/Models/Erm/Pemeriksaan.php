@@ -7,6 +7,7 @@ use App\Models\Master\Poli;
 use App\Models\ModelDasar;
 use App\Models\Registrasi\Antrean;
 use App\Models\Registrasi\Kunjungan;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -80,5 +81,15 @@ class Pemeriksaan extends ModelDasar
     public function rujukanLab(): HasMany
     {
         return $this->hasMany(RujukanLab::class, 'pemeriksaan_id');
+    }
+
+    public function bolehDiubahOleh(?User $user): bool
+    {
+        if (! $user || ! $user->aktif || $this->dikunci) {
+            return false;
+        }
+
+        return $user->peran?->nama === 'admin'
+            || ($user->dokter_id !== null && $user->dokter_id === $this->dokter_id);
     }
 }

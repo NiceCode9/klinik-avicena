@@ -263,16 +263,6 @@ class PemeriksaanController extends Controller implements HasMiddleware
 
     private function bolehUbah(Pemeriksaan $pemeriksaan, ?User $user): bool
     {
-        if (! $user || ! $user->aktif) {
-            return false;
-        }
-        if ($pemeriksaan->dikunci) {
-            return false;
-        }
-        if ($user->peran?->nama === 'admin') {
-            return true;
-        }
-
-        return $user->dokter_id !== null && $user->dokter_id === $pemeriksaan->dokter_id;
+        return $pemeriksaan->bolehDiubahOleh($user);
     }
 }

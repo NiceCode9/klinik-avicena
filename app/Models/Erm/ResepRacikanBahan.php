@@ -25,7 +25,7 @@ class ResepRacikanBahan extends ModelDasar
 
     public function obat(): BelongsTo
     {
-        return $this->belongsTo(Obat::class, 'obat_id');
+        return $this->belongsTo(Obat::class, 'obat_id')->withTrashed();
     }
 
     public function satuan(): BelongsTo

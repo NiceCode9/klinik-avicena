@@ -26,11 +26,11 @@ class SimpanResepRequest extends FormRequest
             'items.*.jumlah' => ['required', 'numeric', 'gt:0'],
             'items.*.dosis' => ['required', 'numeric', 'gt:0'],
             'items.*.satuan_dosis' => ['required', 'string', 'max:30'],
-            'items.*.frekuensi' => ['required', 'integer', 'min:1'],
-            'items.*.periode' => ['required', 'integer', 'min:1'],
+            'items.*.frekuensi' => ['required', 'integer', 'min:1', 'max:65535'],
+            'items.*.periode' => ['required', 'integer', 'min:1', 'max:65535'],
             'items.*.satuan_periode' => ['required', Rule::in(['jam', 'hari', 'minggu'])],
             'items.*.kode_rute' => ['required', Rule::in(array_keys(ResepService::RUTE))],
-            'items.*.lama_hari' => ['required', 'integer', 'min:1'],
+            'items.*.lama_hari' => ['required', 'integer', 'min:1', 'max:65535'],
             'items.*.aturan_tambahan' => ['nullable', 'string', 'max:255'],
             'items.*.obat_id' => ['nullable', Rule::exists('mtr_obat', 'id')->whereNull('deleted_at')],
             'items.*.nama_racikan' => ['nullable', 'string', 'max:150'],
@@ -47,6 +47,10 @@ class SimpanResepRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             foreach ((array) $this->input('items', []) as $index => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
                 $jenis = $item['jenis'] ?? null;
 
                 if ($jenis === 'reguler' && empty($item['obat_id'])) {
@@ -55,6 +59,9 @@ class SimpanResepRequest extends FormRequest
 
                 if ($jenis === 'racikan') {
                     $bahan = $item['bahan'] ?? [];
+                    if (! is_array($bahan)) {
+                        continue;
+                    }
                     if (empty($bahan)) {
                         $validator->errors()->add("items.{$index}.bahan", 'Racikan wajib memiliki minimal satu bahan.');
                     } elseif (count($bahan) !== count(array_unique(array_column($bahan, 'obat_id')))) {

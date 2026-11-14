@@ -1,10 +1,11 @@
 @php
     $item = $item ?? [];
+    $labelJumlah = $labelJumlah ?? 'Jumlah';
 @endphp
 
 <div class="row g-2">
     <div class="col-md-2">
-        <label class="form-label">Jumlah</label>
+        <label class="form-label">{{ $labelJumlah }}</label>
         <input type="number" step="0.01" min="0.01" required class="form-control"
             name="items[{{ $index }}][jumlah]" value="{{ $item['jumlah'] ?? '' }}" data-field="jumlah">
     </div>

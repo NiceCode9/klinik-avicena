@@ -88,3 +88,32 @@ test('pengguna tanpa izin rujukan lab tidak melihat tombol modal', function () {
         ->assertDontSee('id="modal-rujukan-lab"', false)
         ->assertDontSee('id="modal-rujukan-radiologi"', false);
 });
+
+test('dokter lain tidak dapat mengirim rujukan pemeriksaan orang lain', function () {
+    [$pemeriksaan] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+    $dokterLain = Dokter::factory()->create();
+    $userLain = penggunaDenganIzin(['dasbor', 'erm.rujukan_lab'], ['dokter_id' => $dokterLain->id]);
+
+    $this->actingAs($userLain)->post(route('rujukan-lab.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'pemeriksaan_lab_ids' => [$lab->id],
+        'asal' => 'erm',
+    ])->assertForbidden();
+
+    expect(RujukanLab::count())->toBe(0);
+});
+
+test('rujukan ditolak pada pemeriksaan terkunci', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+    $pemeriksaan->update(['dikunci' => true]);
+
+    $this->actingAs($user)->post(route('rujukan-lab.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'pemeriksaan_lab_ids' => [$lab->id],
+        'asal' => 'erm',
+    ])->assertForbidden();
+
+    expect(RujukanLab::count())->toBe(0);
+});

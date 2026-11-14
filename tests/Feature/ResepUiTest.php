@@ -275,6 +275,29 @@ test('cetak resep memuat kop, R/, SIP dokter dan tanpa harga', function () {
     ]);
 });
 
+test('cetak resep menandai setiap item dengan R/ dan tautan kembali', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ], $user);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'racikan', 'nama_racikan' => 'Puyer', 'jumlah' => 3,
+        'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 2,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 1, 'satuan_id' => $obat->satuan_id]],
+    ], $user);
+
+    $respons = $this->actingAs($user)->get(route('resep.cetak', $resep->fresh()));
+
+    $respons->assertOk()
+        ->assertSee(route('resep.show', $resep), false);
+    expect(substr_count($respons->getContent(), 'R/'))->toBe(2);
+});
+
 test('cetak resep ditolak tanpa izin lihat', function () {
     [$pemeriksaan] = setupPemeriksaanUntukResepUi();
     $resep = app(ResepService::class)->buatResep($pemeriksaan, User::factory()->create());
@@ -282,4 +305,113 @@ test('cetak resep ditolak tanpa izin lihat', function () {
     $this->actingAs(penggunaHanyaLihat('dasbor'))
         ->get(route('resep.cetak', $resep))
         ->assertForbidden();
+});
+
+test('dokter lain tidak dapat mengakses resep pemeriksaan orang lain', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $dokterLain = Dokter::factory()->create();
+    $userLain = penggunaDenganIzin(['dasbor', 'erm.resep'], ['dokter_id' => $dokterLain->id]);
+
+    $this->actingAs($userLain)
+        ->get(route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertForbidden();
+    $this->actingAs($userLain)
+        ->getJson(route('resep.riwayat', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertForbidden();
+    $this->actingAs($userLain)->post(route('resep.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'items' => [[
+            'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 1,
+            'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 1,
+            'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 1,
+        ]],
+    ])->assertForbidden();
+
+    expect(Resep::count())->toBe(0);
+});
+
+test('resep ditolak pada pemeriksaan terkunci', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $pemeriksaan->update(['dikunci' => true]);
+
+    $this->actingAs($user)->post(route('resep.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'items' => [[
+            'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 1,
+            'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 1,
+            'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 1,
+        ]],
+    ])->assertForbidden();
+
+    expect(Resep::count())->toBe(0);
+});
+
+test('racikan hanya punya satu input jumlah berlabel jumlah bungkus', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+
+    $respons = $this->withSession(['_old_input' => ['items' => [[
+        'jenis' => 'racikan', 'nama_racikan' => 'Puyer', 'jumlah' => 3,
+        'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 2,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+    ]]]])->actingAs($user)
+        ->get(route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]));
+
+    $respons->assertOk()->assertSee('Jumlah Bungkus');
+    expect(substr_count($respons->getContent(), 'name="items[0][jumlah]"'))->toBe(1);
+});
+
+test('index bahan dinormalkan agar tidak bertabrakan setelah baris dihapus', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+
+    $respons = $this->withSession(['_old_input' => ['items' => [[
+        'jenis' => 'racikan', 'nama_racikan' => 'Puyer', 'jumlah' => 3,
+        'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 2,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+        'bahan' => [1 => ['obat_id' => $obat->id, 'jumlah_bahan' => 1, 'satuan_id' => $obat->satuan_id]],
+    ]]]])->actingAs($user)
+        ->get(route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]));
+
+    $respons->assertOk()
+        ->assertSee('name="items[0][bahan][0][obat_id]"', false)
+        ->assertDontSee('name="items[0][bahan][1][obat_id]"', false);
+});
+
+test('nama obat tetap tampil di detail dan cetak setelah obat dihapus', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ], $user);
+
+    $obat->delete();
+
+    $this->actingAs($user)->get(route('resep.show', $resep))
+        ->assertOk()
+        ->assertSee('Paracetamol');
+    $this->actingAs($user)->get(route('resep.cetak', $resep))
+        ->assertOk()
+        ->assertSee('Paracetamol');
+});
+
+test('validasi menolak bahan bukan array dan angka di luar batas', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+
+    $this->actingAs($user)->post(route('resep.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'items' => [[
+            'jenis' => 'racikan', 'nama_racikan' => 'Puyer', 'jumlah' => 1,
+            'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 70000,
+            'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 1,
+            'bahan' => 'foo',
+        ]],
+    ])->assertSessionHasErrors(['items.0.frekuensi', 'items.0.bahan']);
+
+    expect(Resep::count())->toBe(0);
 });

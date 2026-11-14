@@ -32,6 +32,13 @@
         @php
             $oldItems = old('items', []);
             $initialItems = is_array($oldItems) && count($oldItems) > 0 ? array_values($oldItems) : [[]];
+            $initialItems = collect($initialItems)->map(function ($item) {
+                if (is_array($item) && isset($item['bahan']) && is_array($item['bahan'])) {
+                    $item['bahan'] = array_values($item['bahan']);
+                }
+
+                return $item;
+            })->all();
             $bahanIndexAwal = collect($initialItems)->sum(fn ($item) => count($item['bahan'] ?? []));
         @endphp
 

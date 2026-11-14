@@ -30,7 +30,7 @@ class ResepItem extends ModelDasar
 
     public function obat(): BelongsTo
     {
-        return $this->belongsTo(Obat::class, 'obat_id');
+        return $this->belongsTo(Obat::class, 'obat_id')->withTrashed();
     }
 
     public function racikan(): BelongsTo

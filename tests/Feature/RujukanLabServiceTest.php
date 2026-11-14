@@ -93,6 +93,20 @@ test('catatan klinis rujukan tersimpan', function () {
     expect($rujukan->fresh()->catatan_klinis)->toBe('Cek fungsi hati');
 });
 
+test('dua rujukan berturut-turut tetap berhasil', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForRujukan();
+    $lab = PemeriksaanLab::create(['kode' => 'LAB01', 'nama' => 'Darah Lengkap', 'kategori' => 'lab', 'tarif' => 25000, 'aktif' => true]);
+    $radiologi = PemeriksaanLab::create(['kode' => 'RAD01', 'nama' => 'Rontgen Thorax', 'kategori' => 'radiologi', 'tarif' => 100000, 'aktif' => true]);
+
+    Event::fake([LabDiminta::class]);
+
+    app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+    $kedua = app(RujukanLabService::class)->buat($pemeriksaan->fresh(), [$radiologi->id], null, $user);
+
+    expect(Permintaan::count())->toBe(2)
+        ->and($kedua->pemeriksaan->kunjungan->status)->toBe('lab');
+});
+
 test('satu detail per kode pemeriksaan', function () {
     [$pemeriksaan, $user] = setupPemeriksaanForRujukan();
     $lab1 = PemeriksaanLab::create(['kode' => 'LAB01', 'nama' => 'Darah Lengkap', 'tarif' => 25000, 'aktif' => true]);

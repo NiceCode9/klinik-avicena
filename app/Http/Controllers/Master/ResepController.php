@@ -40,6 +40,10 @@ class ResepController extends Controller implements HasMiddleware
         $pemeriksaan = null;
         if ($request->query('pemeriksaan_id')) {
             $pemeriksaan = Pemeriksaan::with('kunjungan.pasien', 'poli', 'dokter')->find($request->query('pemeriksaan_id'));
+
+            if ($pemeriksaan && ! $pemeriksaan->bolehDiubahOleh($request->user())) {
+                abort(403);
+            }
         }
 
         $stok = $layanan->stokTersedia();
@@ -69,6 +73,9 @@ class ResepController extends Controller implements HasMiddleware
     public function store(SimpanResepRequest $request, ResepService $layanan): RedirectResponse
     {
         $pemeriksaan = Pemeriksaan::findOrFail($request->input('pemeriksaan_id'));
+        if (! $pemeriksaan->bolehDiubahOleh($request->user())) {
+            abort(403);
+        }
         $resep = $layanan->buatDenganItem($pemeriksaan, $request->validated('items'), $request->user());
 
         return redirect()->route('resep.show', $resep)->with('sukses', 'Resep dibuat.');
@@ -77,6 +84,9 @@ class ResepController extends Controller implements HasMiddleware
     public function riwayat(Request $request, ResepService $layanan): JsonResponse
     {
         $pemeriksaan = Pemeriksaan::with('kunjungan.pasien')->findOrFail($request->query('pemeriksaan_id'));
+        if (! $pemeriksaan->bolehDiubahOleh($request->user())) {
+            abort(403);
+        }
         $riwayat = $layanan->riwayatSebelumnya($pemeriksaan);
 
         return response()->json([

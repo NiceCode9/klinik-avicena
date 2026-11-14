@@ -24,11 +24,6 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-4">
-                <label class="form-label">Jumlah Bungkus</label>
-                <input type="number" step="0.01" min="0.01" required class="form-control"
-                    name="items[{{ $index }}][jumlah]" value="{{ $item['jumlah'] ?? '' }}" data-field="jumlah">
-            </div>
         </div>
 
         <div class="border-top pt-2 mb-2">
@@ -43,6 +38,6 @@
             </div>
         </div>
 
-        @include('master.resep._dosis', ['index' => $index, 'item' => $item])
+        @include('master.resep._dosis', ['index' => $index, 'item' => $item, 'labelJumlah' => 'Jumlah Bungkus'])
     </div>
 </div>

@@ -80,8 +80,8 @@ class RujukanLabService
             $antrean = $this->antrean->ambilNomor($poliLab, $kunjungan);
             $permintaan->update(['antrean_id' => $antrean->id]);
 
-            // status kunjungan diperiksa -> lab
-            $this->statusKunjungan->pindahkan($kunjungan, 'lab', $oleh);
+            // status kunjungan mengikuti permintaan lab yang belum terkunci
+            $this->statusKunjungan->sinkron($kunjungan, $oleh);
 
             LogAktivitas::catat($oleh, 'rujukan_lab', 'erm_rujukan_lab', $rujukan->id);
 
