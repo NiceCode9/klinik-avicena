@@ -45,7 +45,7 @@ class KunjunganController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, PendaftaranService $pendaftaran): View
     {
         $nik = trim((string) $request->query('nik', ''));
         $pasien = null;
@@ -54,7 +54,7 @@ class KunjunganController extends Controller implements HasMiddleware
 
         if ($nik !== '') {
             try {
-                $pasien = app(PendaftaranService::class)->cariByNik($nik);
+                $pasien = $pendaftaran->cariByNik($nik);
             } catch (NikTidakValidException $e) {
                 $nikError = $e->getMessage();
             }
