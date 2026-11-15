@@ -415,3 +415,13 @@ test('validasi menolak bahan bukan array dan angka di luar batas', function () {
 
     expect(Resep::count())->toBe(0);
 });
+
+test('form e-resep menganggap kartu awal kosong meski select default terisi', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+
+    $this->actingAs($user)
+        ->get(route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertOk()
+        ->assertSee("if (el.type === 'hidden')", false)
+        ->assertSee("return el.value !== '';", false);
+});

@@ -4,6 +4,7 @@
             @csrf
             <input type="hidden" name="pemeriksaan_id" value="{{ $pemeriksaan->id }}">
             <input type="hidden" name="asal" value="erm">
+            <input type="hidden" name="modal" value="{{ $idModal }}">
 
             <div class="modal-content">
                 <div class="modal-header">
@@ -24,7 +25,8 @@
                         @forelse ($daftar as $lab)
                             <div class="form-check">
                                 <input type="checkbox" class="form-check-input" name="pemeriksaan_lab_ids[]"
-                                    id="{{ $idModal }}-{{ $lab->id }}" value="{{ $lab->id }}">
+                                    id="{{ $idModal }}-{{ $lab->id }}" value="{{ $lab->id }}"
+                                    @checked(in_array($lab->id, (array) old('pemeriksaan_lab_ids', [])))>
                                 <label class="form-check-label" for="{{ $idModal }}-{{ $lab->id }}">
                                     {{ $lab->nama }} ({{ $lab->kode }})
                                 </label>
@@ -36,7 +38,7 @@
 
                     <div class="mb-3">
                         <label class="form-label" for="{{ $idModal }}-catatan">Catatan Dokter</label>
-                        <textarea name="catatan" id="{{ $idModal }}-catatan" class="form-control" rows="3" maxlength="1000"></textarea>
+                        <textarea name="catatan" id="{{ $idModal }}-catatan" class="form-control" rows="3" maxlength="1000">{{ old('catatan') }}</textarea>
                     </div>
                 </div>
 

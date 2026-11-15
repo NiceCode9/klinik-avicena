@@ -149,7 +149,17 @@
                         return;
                     }
                     const kartu = itemList.firstElementChild;
-                    const terisi = Array.from(kartu.querySelectorAll('[data-field]')).some((el) => el.value !== '');
+                    const terisi = Array.from(kartu.querySelectorAll('[data-field]')).some((el) => {
+                        if (el.type === 'hidden') {
+                            return false;
+                        }
+                        const kunci = el.dataset.field;
+                        if ((kunci === 'satuan_periode' && el.value === 'hari') || (kunci === 'kode_rute' && el.value === 'PO')) {
+                            return false;
+                        }
+
+                        return el.value !== '';
+                    });
                     if (!terisi) {
                         itemList.innerHTML = '';
                     }

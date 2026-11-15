@@ -218,6 +218,17 @@
         @endizin
     @endif
 
+    @if ($errors->any() && old('modal'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var el = document.getElementById(@json(old('modal')));
+                if (el && window.bootstrap) {
+                    new bootstrap.Modal(el).show();
+                }
+            });
+        </script>
+    @endif
+
     @php
         $diagnosisAwal = $pemeriksaan->diagnosis->map(fn ($d) => [
             'id' => $d->icd10_id,

@@ -117,3 +117,17 @@ test('rujukan ditolak pada pemeriksaan terkunci', function () {
 
     expect(RujukanLab::count())->toBe(0);
 });
+
+test('modal rujukan memulihkan input setelah validasi gagal', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+
+    $this->followingRedirects()->from(route('pemeriksaan.edit', $pemeriksaan))->actingAs($user)->post(route('rujukan-lab.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'pemeriksaan_lab_ids' => [],
+        'catatan' => 'Cek fungsi hati',
+        'asal' => 'erm',
+        'modal' => 'modal-rujukan-lab',
+    ])->assertOk()
+        ->assertSee('id="modal-rujukan-lab"', false)
+        ->assertSee('Cek fungsi hati');
+});
