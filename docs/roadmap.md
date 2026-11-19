@@ -121,6 +121,8 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 
 **Selesai bila**: stok sistem selalu = jumlah mutasi; FEFO benar; racikan memotong semua bahan atomik (semua atau tidak sama sekali); harga batch tidak berubah setelah dibuat; retur & opname tercatat di mutasi.
 
+**Status 15 Nov 2026**: 5.1 `StokService` selesai, 10 tes termasuk konkurensi; 5.2 Obat Masuk selesai, 18 tes termasuk izin apoteker.
+
 ## Fase 6 — Billing / Kasir
 
 | Item | Ukuran |

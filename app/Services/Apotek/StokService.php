@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Services\Apotek;
+
+use App\Models\Apotek\MutasiStok;
+use App\Models\Apotek\PenerimaanDetail;
+use App\Models\Apotek\StokBatch;
+use App\Models\Master\Obat;
+use App\Models\User;
+use App\Services\Apotek\Exceptions\StokTidakCukupException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Satu-satunya tempat perubahan apt_stok_batch.jumlah_sisa (business-rules §8.1).
+ */
+class StokService
+{
+    private const JENIS_KELUAR = ['resep', 'racikan', 'penjualan_umum', 'retur_supplier'];
+
+    private const JENIS_KEMBALI = ['retur_pasien', 'retur_supplier'];
+
+    public function tambahBatch(PenerimaanDetail $detail, string $hargaJual, ?User $oleh = null): StokBatch
+    {
+        $jumlah = $this->angka($detail->jumlah);
+
+        if (bccomp($jumlah, '0', 2) <= 0) {
+            throw new InvalidArgumentException('Jumlah batch harus lebih dari nol.');
+        }
+
+        return DB::transaction(function () use ($detail, $hargaJual, $oleh, $jumlah) {
+            $batch = StokBatch::create([
+                'obat_id' => $detail->obat_id,
+                'penerimaan_detail_id' => $detail->id,
+                'nomor_bets' => $detail->nomor_bets,
+                'tanggal_kedaluwarsa' => $detail->tanggal_kedaluwarsa,
+                'harga_beli' => $detail->harga_beli,
+                'harga_jual' => $this->angka($hargaJual),
+                'jumlah_masuk' => $jumlah,
+                'jumlah_sisa' => $jumlah,
+            ]);
+
+            $this->catat($batch, 'penerimaan', $jumlah, $jumlah, $detail, $oleh);
+
+            return $batch;
+        });
+    }
+
+    /**
+     * @return array<int, string> batch_id => jumlah terpakai
+     */
+    public function kurangi(
+        Obat $obat,
+        string $jumlah,
+        string $jenisMutasi,
+        Model $sumber,
+        ?User $oleh = null,
+        ?StokBatch $batchTertentu = null,
+    ): array {
+        $jumlah = $this->angka($jumlah);
+        $this->pastikanJenis($jenisMutasi, self::JENIS_KELUAR);
+
+        if (bccomp($jumlah, '0', 2) <= 0) {
+            throw new InvalidArgumentException('Jumlah pengeluaran harus lebih dari nol.');
+        }
+
+        if ($batchTertentu !== null && (int) $batchTertentu->obat_id !== (int) $obat->id) {
+            throw new InvalidArgumentException('Batch yang dipilih bukan milik obat ini.');
+        }
+
+        return DB::transaction(function () use ($obat, $jumlah, $jenisMutasi, $sumber, $oleh, $batchTertentu) {
+            // Retur supplier menunjuk batch tertentu dan boleh memakai batch kedaluwarsa (5.7).
+            $daftar = $batchTertentu !== null
+                ? StokBatch::whereKey($batchTertentu->id)->lockForUpdate()->get()
+                : StokBatch::where('obat_id', $obat->id)
+                    ->where('jumlah_sisa', '>', 0)
+                    ->whereDate('tanggal_kedaluwarsa', '>=', today())
+                    ->orderBy('tanggal_kedaluwarsa')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+            $tersedia = '0';
+
+            foreach ($daftar as $baris) {
+                $tersedia = bcadd($tersedia, (string) $baris->jumlah_sisa, 2);
+            }
+
+            if (bccomp($tersedia, $jumlah, 2) < 0) {
+                throw new StokTidakCukupException(
+                    "Stok {$obat->nama} tidak mencukupi: diminta {$jumlah}, tersedia {$tersedia}."
+                );
+            }
+
+            $sisa = $jumlah;
+            $dipakai = [];
+
+            foreach ($daftar as $baris) {
+                if (bccomp($sisa, '0', 2) <= 0) {
+                    break;
+                }
+
+                $saldo = (string) $baris->jumlah_sisa;
+                $ambil = bccomp($sisa, $saldo, 2) < 0 ? $sisa : $saldo;
+                $saldoBaru = bcsub($saldo, $ambil, 2);
+
+                $baris->update(['jumlah_sisa' => $saldoBaru]);
+                $this->catat($baris, $jenisMutasi, bcsub('0', $ambil, 2), $saldoBaru, $sumber, $oleh);
+
+                $dipakai[$baris->id] = $ambil;
+                $sisa = bcsub($sisa, $ambil, 2);
+            }
+
+            return $dipakai;
+        });
+    }
+
+    public function kembalikan(
+        StokBatch $batch,
+        string $jumlah,
+        string $jenisMutasi,
+        Model $sumber,
+        ?User $oleh = null,
+    ): MutasiStok {
+        $jumlah = $this->angka($jumlah);
+        $this->pastikanJenis($jenisMutasi, self::JENIS_KEMBALI);
+
+        if (bccomp($jumlah, '0', 2) <= 0) {
+            throw new InvalidArgumentException('Jumlah pengembalian harus lebih dari nol.');
+        }
+
+        return DB::transaction(function () use ($batch, $jumlah, $jenisMutasi, $sumber, $oleh) {
+            $terkunci = StokBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
+            $saldoBaru = bcadd((string) $terkunci->jumlah_sisa, $jumlah, 2);
+
+            $terkunci->update(['jumlah_sisa' => $saldoBaru]);
+
+            return $this->catat($terkunci, $jenisMutasi, $jumlah, $saldoBaru, $sumber, $oleh);
+        });
+    }
+
+    public function sesuaikan(
+        StokBatch $batch,
+        string $stokFisik,
+        Model $sumber,
+        ?User $oleh = null,
+    ): ?MutasiStok {
+        $stokFisik = $this->angka($stokFisik);
+
+        if (bccomp($stokFisik, '0', 2) < 0) {
+            throw new InvalidArgumentException('Stok fisik tidak boleh negatif.');
+        }
+
+        return DB::transaction(function () use ($batch, $stokFisik, $sumber, $oleh) {
+            $terkunci = StokBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
+            $selisih = bcsub($stokFisik, (string) $terkunci->jumlah_sisa, 2);
+
+            if (bccomp($selisih, '0', 2) === 0) {
+                return null;
+            }
+
+            $terkunci->update(['jumlah_sisa' => $stokFisik]);
+
+            return $this->catat(
+                $terkunci,
+                bccomp($selisih, '0', 2) > 0 ? 'opname_plus' : 'opname_minus',
+                $selisih,
+                $stokFisik,
+                $sumber,
+                $oleh,
+            );
+        });
+    }
+
+    /** Total stok dari batch yang belum kedaluwarsa. */
+    public function saldo(Obat $obat): string
+    {
+        $total = StokBatch::where('obat_id', $obat->id)
+            ->whereDate('tanggal_kedaluwarsa', '>=', today())
+            ->sum('jumlah_sisa');
+
+        return $this->angka((string) $total);
+    }
+
+    private function catat(
+        StokBatch $batch,
+        string $jenisMutasi,
+        string $jumlah,
+        string $saldoSetelah,
+        Model $sumber,
+        ?User $oleh,
+    ): MutasiStok {
+        return MutasiStok::create([
+            'stok_batch_id' => $batch->id,
+            'obat_id' => $batch->obat_id,
+            'jenis_mutasi' => $jenisMutasi,
+            'jumlah' => $jumlah,
+            'saldo_setelah' => $saldoSetelah,
+            'referensi_tipe' => $sumber->getTable(),
+            'referensi_id' => $sumber->getKey(),
+            'dibuat_oleh' => $oleh?->id,
+        ]);
+    }
+
+    /** @param  array<int, string>  $diizinkan */
+    private function pastikanJenis(string $jenisMutasi, array $diizinkan): void
+    {
+        if (! in_array($jenisMutasi, $diizinkan, true)) {
+            throw new InvalidArgumentException("Jenis mutasi {$jenisMutasi} tidak dapat dipakai di method ini.");
+        }
+    }
+
+    private function angka(string $nilai): string
+    {
+        // shortcut: stok 2 desimal mengikuti DECIMAL(12,2); naikkan presisi bila skema berubah.
+        return bcadd($nilai, '0', 2);
+    }
+}

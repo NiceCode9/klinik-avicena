@@ -103,6 +103,8 @@ Batch kedaluwarsa tidak pernah dikeluarkan; ditangani lewat retur supplier atau 
 ### 8.3 Obat masuk
 Satu faktur (`apt_penerimaan`: no faktur, supplier, tanggal, `ppn_persen` nullable) berisi detail (obat, **nomor bets, tanggal kedaluwarsa, jumlah, harga beli/HNA**). Setiap detail membuat `apt_stok_batch` + mutasi `penerimaan`. Unik `(supplier_id, no_faktur)`.
 
+`total` faktur dihitung server-side: `Σ(jumlah × harga_beli) × (1 + ppn_persen/100)`; `ppn_persen` kosong berarti `total = Σ(jumlah × harga_beli)`. Faktur yang sudah dibuat tidak diedit atau dihapus; koreksi lewat retur supplier atau opname.
+
 Harga jual batch dihitung saat penerimaan: `harga_jual = (HNA + PPN) × (1 + margin_golongan)`. `ppn_persen` kosong berarti HNA sudah termasuk PPN. Margin diambil dari `sys_pengaturan` sesuai `mtr_obat.golongan`. Hasil disimpan apa adanya (tanpa pembulatan) dan tidak berubah setelah batch dibuat.
 
 ### 8.4 Retur

@@ -44,6 +44,8 @@ Perbarui file ini setiap ada keputusan baru. Agen AI wajib memeriksanya sebelum 
 | D42 | `reg_kunjungan.status` tidak lagi memakai `kasir`. `selesai` hanya tercapai bila tagihan farmasi lunas dan tagihan lab lunas/tidak ada; status `farmasi`/`lab` ditentukan `StatusKunjunganService::sinkron`. | Dua tagihan yang bisa dibayar dengan urutan bebas |
 | D43 | Pembayaran menerima tunai atau transfer. Transfer wajib nama bank dan nama pengirim; ID transfer opsional (`bil_pembayaran.no_referensi`). Diskon tidak ditampilkan di UI. | Instruksi pemilik 30 Okt 2026 |
 | D44 | Tagihan tidak dapat disusun ulang setelah berstatus `lunas` atau memiliki baris pembayaran. Tagihan baru bertotal 0 masih boleh disusun; `lunas()` tetap mengikuti Σ pembayaran ≥ total (§9.3). | Cegah baris berubah setelah uang diterima tanpa memblokir tagihan yang baru dibuat |
+| D45 | `StokService::kurangi()` memakai FEFO. Parameter batch tertentu hanya untuk retur supplier dan boleh memakai batch kedaluwarsa. Jumlah stok dibatasi 2 desimal sesuai `DECIMAL(12,2)`. | Retur supplier harus menunjuk batch asal; skema stok 2 desimal |
+| D46 | `apt_penerimaan.total = Σ(jumlah × harga_beli) × (1 + ppn_persen/100)`; `ppn_persen` kosong berarti `total = Σ(jumlah × harga_beli)`. Faktur yang sudah dibuat tidak diedit atau dihapus; koreksi lewat retur supplier atau opname. Penerimaan mengunci baris supplier (`lockForUpdate`) agar cek faktur ganda tidak balapan. | Total adalah jumlah yang dibayar ke supplier; PPN menempel di faktur (D35) |
 
 ## Pertanyaan terbuka (tanyakan ke pemilik proyek sebelum implementasi final)
 | # | Pertanyaan | Default sementara |
