@@ -433,6 +433,7 @@ Fase 2–4 sudah dikerjakan memakai alur lama. Kerjakan **4B.1–4B.4 sebelum Fa
 Dokumen utama: `business-rules.md` §1, §2, §4–§9; `database.md` (delta migration); `decisions.md` D34–D43.
 
 ### 4B.1 Migration & fondasi skema (D34–D43)
+> **Sebagian digantikan D47 (24 Nov 2026):** `apt_stok_batch.harga_jual` dan margin golongan di `sys_pengaturan` tidak dipakai lagi; lihat 5.2b. Sisanya tetap berlaku.
 ```
 Protokol sesi (PEMBUKA) berlaku.
 Tugas: migration BARU `2026_11_01_000001_alur_apotek_kasir_lab` + penyesuaian model/request/seed
@@ -544,6 +545,7 @@ Selesai bila: tes lulus dan grep tidak menemukan update jumlah_sisa di luar serv
 ```
 
 ### 5.2 Obat Masuk
+> **Sebagian digantikan D47 (24 Nov 2026):** perhitungan harga jual dan margin golongan saat penerimaan dibatalkan; lihat 5.2b. Aturan faktur, PPN, dan mutasi tetap berlaku.
 ```
 Protokol sesi (PEMBUKA) berlaku.
 Tugas: PenerimaanService + UI Obat Masuk (menu apotek.penerimaan).
@@ -556,6 +558,25 @@ total dihitung server-side; kedaluwarsa tidak boleh di masa lalu. Faktur yang su
 (koreksi lewat retur/opname).
 Tes: transaksi atomik, faktur ganda ditolak, mutasi tercatat, harga batch benar untuk PPN kosong/terisi,
 margin per golongan, harga tidak berubah saat pengaturan diubah, izin apoteker.
+```
+
+### 5.2b Revisi Margin Obat (D47)
+```
+Protokol sesi (PEMBUKA) berlaku.
+Tugas: pindahkan margin ke master obat dan hentikan perhitungan harga jual saat penerimaan.
+Dokumen: business-rules §8.1, §8.3, §8.8, §9.2, §10 no.6; decisions D35, D47; database.md (migration
+2026_11_24_000001_margin_obat_di_master).
+Aturan: migration BARU menambah mtr_obat.margin_persen decimal(5,2) nullable (0–100) dan menghapus
+apt_stok_batch.harga_jual; Master Obat wajib mengisi margin 0–100 (form create/edit/index); hapus
+PenerimaanService::hargaJual() dan lookup margin_*; StokService::tambahBatch tidak lagi menerima/menyimpan
+harga jual; form dan halaman penerimaan tidak menampilkan margin/harga jual; hapus tes margin golongan di
+PenerimaanServiceTest, sesuaikan StokServiceTest; hapus seed margin_* dari DataAwalSeeder.
+Harga jual dihitung nanti di 5.4/5.5/5.6: HNA batch × (1 + ppn_persen/100) × (1 + margin_persen/100);
+margin kosong menolak transaksi; snapshot ke baris transaksi. Perubahan margin hanya berlaku untuk transaksi
+berikutnya. Jangan mengubah migration lama.
+Tes: margin 0 dan 100 diterima, di luar itu ditolak; baris lama/impor tanpa margin tetap valid (kolom
+nullable); penerimaan tidak menulis harga jual; grep harga_jual di app/resources hanya menyisakan kolom
+snapshot pengeluaran/penjualan; migrate:fresh --seed lulus.
 ```
 
 ### 5.3 Kartu Stok, Peringatan, Laporan
@@ -574,12 +595,19 @@ Protokol sesi (PEMBUKA) berlaku.
 Tugas: ResepApotekService + UI Validasi & Racik Resep (menu apotek.resep) untuk item REGULER dulu.
 Dokumen: business-rules §6, §8.2, decisions D14; status resep diterbitkan→divalidasi→diserahkan.
 Aturan: validasi memeriksa ketersediaan (tanpa mengurangi stok); penyerahan memanggil StokService::kurangi
-per item dalam SATU transaksi, mencatat apt_pengeluaran_resep (batch yang terpakai + harga_jual_satuan
-snapshot), mengisi erm_resep_item.harga_satuan dari harga batch, menambah baris obat + embalase ke tagihan
-farmasi lewat TagihanService; setelah semua resep kunjungan diserahkan → StatusKunjunganService::sinkron.
-Setelah transaksi penyerahan commit, pancarkan ResepDiserahkan (afterCommit) berisi resep_id dan item yang
-diserahkan beserta batch (apt_pengeluaran_resep). KFA tidak lagi menjadi prasyarat SATUSEHAT (D33).
+per item dalam SATU transaksi; harga jual dihitung saat itu = HNA batch × (1 + ppn_persen/100) ×
+(1 + mtr_obat.margin_persen/100), dicatat ke apt_pengeluaran_resep (batch terpakai + harga_jual_satuan
+snapshot), mengisi erm_resep_item.harga_satuan dari harga jual saat penyerahan (rata-rata tertimbang bila
+lintas batch), menambah baris obat + embalase ke tagihan farmasi lewat TagihanService; margin obat kosong →
+tolak seluruh penyerahan (jangan dianggap 0%); perubahan margin tidak mengubah resep lama. Subtotal item = Σ(jumlah per batch × harga jual
+batch); erm_resep_item.harga_satuan = subtotal ÷ jumlah item (rata-rata tertimbang 2 desimal, hanya untuk
+tampilan) dan tidak boleh dipakai menghitung ulang tagihan. Setelah semua resep kunjungan diserahkan →
+StatusKunjunganService::sinkron. Setelah transaksi penyerahan commit, pancarkan ResepDiserahkan (afterCommit)
+berisi resep_id dan item yang diserahkan beserta batch (apt_pengeluaran_resep). KFA tidak lagi menjadi
+prasyarat SATUSEHAT (D33).
 Tes: stok kurang → tidak ada item yang terpotong; pengeluaran per batch + harga snapshot tercatat;
+harga memakai HNA + PPN + margin obat (bukan harga tersimpan di batch); margin kosong ditolak;
+lintas batch beda harga: subtotal = Σ batch, bukan harga_satuan × jumlah;
 embalase hanya item reguler; status valid; event ResepDiserahkan terpancar sekali per penyerahan dan
 tidak terpancar saat rollback.
 ```
@@ -591,11 +619,15 @@ Tugas: RacikanService: konfirmasi "selesai diracik" untuk item racikan.
 Dokumen: business-rules §8.5, decisions D36, §10 no.4.
 Aturan: dalam SATU transaksi, untuk SETIAP bahan di erm_resep_racikan_bahan panggil StokService::kurangi
 (jenis mutasi 'racikan', pengeluaran tercatat per batch + harga_jual_satuan snapshot); satu bahan kurang →
-TIDAK ADA bahan yang terpotong; harga obat racikan = Σ(jumlah bahan × harga jual batch); jasa racik FLAT
-per item racikan dari sys_pengaturan.biaya_jasa_racik disnapshot ke erm_resep_item.biaya_jasa_racik
-(tidak dikalikan jumlah bungkus/kapsul); item racikan TIDAK dikenai embalase; status resep→diracik.
-Tes: semua bahan terpotong; satu bahan kurang → rollback total; harga racikan benar; jasa racik flat tidak
-berubah oleh jumlah bungkus; embalase tidak dikenakan; perubahan pengaturan tidak mengubah resep lama.
+TIDAK ADA bahan yang terpotong; harga jual per batch dihitung saat itu = HNA batch × (1 + ppn_persen/100) ×
+(1 + margin_persen obat), margin kosong → tolak seluruh peracikan; harga obat racikan = Σ(jumlah bahan ×
+harga jual saat penyerahan); subtotal bahan = Σ batch, erm_resep_item.harga_satuan = subtotal bahan ÷ jumlah
+bungkus (tanpa jasa racik, hanya tampilan); jasa racik FLAT per item racikan dari sys_pengaturan.biaya_jasa_racik
+disnapshot ke erm_resep_item.biaya_jasa_racik (tidak dikalikan jumlah bungkus/kapsul); item racikan TIDAK
+dikenai embalase; status resep→diracik.
+Tes: semua bahan terpotong; satu bahan kurang → rollback total; harga racikan benar; margin kosong ditolak;
+subtotal bahan = Σ batch, bukan harga_satuan × jumlah bungkus; jasa racik flat tidak berubah oleh jumlah
+bungkus; embalase tidak dikenakan; perubahan pengaturan/margin tidak mengubah resep lama.
 ```
 
 ### 5.6 Penjualan Umum
@@ -604,10 +636,13 @@ Protokol sesi (PEMBUKA) berlaku.
 Tugas: PenjualanUmumService + UI (menu apotek.penjualan).
 Dokumen: business-rules §8.6, §9.
 Aturan: membuat kunjungan jenis apotek_umum (pasien opsional / nama_pembeli); potong stok FEFO
-(mutasi 'penjualan_umum', batch tercatat di detail); harga_satuan = harga jual batch (snapshot); total
-server-side; HANYA komponen obat (tanpa konsultasi/embalase/uang kopi/simpanan); status menunggu_bayar →
+(mutasi 'penjualan_umum', batch tercatat di detail); detail satu baris per batch; harga_satuan = HNA batch ×
+(1 + ppn_persen/100) × (1 + margin_persen obat) saat penjualan (snapshot); subtotal per baris = jumlah ×
+harga_satuan, tidak ada rata-rata; margin kosong → tolak transaksi; total server-side;
+HANYA komponen obat (tanpa konsultasi/embalase/uang kopi/simpanan); status menunggu_bayar →
 tagihan dibuat di Fase 6 lewat TagihanService (jangan membuat tagihan di sini).
-Tes: stok terpotong FEFO, stok kurang → batal total, total benar, tanpa komponen tambahan, izin apoteker.
+Tes: stok terpotong FEFO, stok kurang → batal total, total benar, harga memakai HNA+PPN+margin obat,
+margin kosong ditolak, lintas batch: total = Σ subtotal baris, tanpa komponen tambahan, izin apoteker.
 ```
 
 ### 5.7 Retur ke Supplier
@@ -656,10 +691,12 @@ Dokumen utama: `business-rules.md` §9, §1, §10 no.5–11; decisions D13, D36�
 Protokol sesi (PEMBUKA) berlaku.
 Tugas: App\Services\Billing\TagihanService::susunFarmasi(Kunjungan|PenjualanUmum),
 susunLab(Kunjungan), dan tambahDetail().
-Dokumen: business-rules §9; database.md (bil_*); decisions D36, D37.
+Dokumen: business-rules §9; database.md (bil_*); decisions D36, D37, D47.
 Aturan: IDEMPOTEN — dipanggil berulang menghasilkan hasil sama (updateOrCreate per referensi_tipe+referensi_id,
 hapus baris yang sumbernya hilang hanya selama belum lunas).
-- Tagihan farmasi (jenis=farmasi): konsultasi (erm_pemeriksaan.tarif_konsultasi), obat (harga batch snapshot),
+- Tagihan farmasi (jenis=farmasi): konsultasi (erm_pemeriksaan.tarif_konsultasi), obat (harga jual snapshot
+  dari penyerahan/penjualan; kasir tidak menghitung ulang; subtotal = Σ baris batch, bukan harga_satuan item
+  × jumlah),
   embalase (per item reguler), jasa_racik (per item racikan), uang_kopi dan simpanan (sekali per transaksi).
   Selalu dibuat untuk pasien poli setelah pemeriksaan disimpan, termasuk tanpa resep.
 - Tagihan lab (jenis=lab): lab_permintaan_detail saat hasil dikunci; hanya untuk kunjungan itu.
@@ -667,7 +704,7 @@ hapus baris yang sumbernya hilang hanya selama belum lunas).
 - Unik (kunjungan_id, jenis). subtotal = Σ detail; total = subtotal − diskon (diskon tidak ditampilkan).
   Uang pakai bcmath/brick-math, bukan float. Tagihan lunas tidak bisa disusun ulang (DataTerkunciException).
 Tes: tiap komponen, tanpa resep tetap ada konsultasi, lab terpisah, penjualan umum tanpa komponen tambahan,
-idempotensi, total, lunas immutable.
+subtotal obat = Σ baris batch, idempotensi, total, lunas immutable.
 ```
 
 ### 6.2 PembayaranService (shift, transfer, kunci ERM)
@@ -729,7 +766,7 @@ Tugas: menu laporan: rekap per shift (per kasir, per metode bayar), penjualan ap
 penjualan per golongan obat, HPP & laba kotor, laporan lab dipisah kategori lab/radiologi,
 dan daftar setoran dokter per shift (porsi tunai/transfer).
 Aturan: query teragregasi di database (bukan loop di PHP), filter tanggal/shift, indeks sesuai database.md.
-Laba kotor = Σ(harga jual − harga beli) baris yang terjual; PPN bukan pendapatan.
+Laba kotor = Σ(harga jual − HPP) baris yang terjual; HPP = HNA + PPN faktur; PPN bukan pendapatan.
 Tes: total laporan = Σ bil_pembayaran pada shift; lab vs radiologi terpisah; setoran = Σ konsultasi lunas
 pada shift; izin.
 ```

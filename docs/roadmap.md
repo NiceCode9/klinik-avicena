@@ -111,17 +111,19 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 | Item | Ukuran |
 |---|---|
 | `StokService`: tambah batch, kurangi FEFO, mutasi, tes (habis, lintas batch, kedaluwarsa, konkurensi) | L |
-| Obat masuk (faktur, bets, kedaluwarsa, HNA, PPN faktur, margin golongan, harga jual per batch) | M |
+| Obat masuk (faktur, bets, kedaluwarsa, HNA, PPN faktur) | M |
+| 5.2b Revisi margin: `mtr_obat.margin_persen`, hapus harga jual di batch, hentikan hitung harga saat terima (D47) | S |
 | Kartu stok / laporan mutasi, peringatan stok minimum & mendekati kedaluwarsa | M |
-| Validasi & penyerahan e-resep reguler (harga & embalase diisi saat serah) | M |
+| Validasi & penyerahan e-resep reguler (harga dihitung & embalase saat serah) | M |
 | Racikan: potong stok per bahan saat selesai diracik + jasa racik flat per item | L |
 | Penjualan umum (tanpa resep, hanya harga jual) | M |
 | Retur ke supplier & retur dari pasien | L |
 | Stock opname + varians | M |
 
-**Selesai bila**: stok sistem selalu = jumlah mutasi; FEFO benar; racikan memotong semua bahan atomik (semua atau tidak sama sekali); harga batch tidak berubah setelah dibuat; retur & opname tercatat di mutasi.
+**Selesai bila**: stok sistem selalu = jumlah mutasi; FEFO benar; racikan memotong semua bahan atomik (semua atau tidak sama sekali); harga jual dihitung saat penyerahan/penjualan dan perubahan margin tidak mengubah transaksi lama; retur & opname tercatat di mutasi.
 
 **Status 15 Nov 2026**: 5.1 `StokService` selesai, 10 tes termasuk konkurensi; 5.2 Obat Masuk selesai, 18 tes termasuk izin apoteker.
+**Status 24 Nov 2026**: dokumen revisi margin (D47) selesai; kode 5.2b dan penyesuaian 5.4–5.6 menyusul.
 
 ## Fase 6 — Billing / Kasir
 

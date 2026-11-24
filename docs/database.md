@@ -45,7 +45,7 @@ erDiagram
 | `sys_pengaturan` | — | (kunci) |
 
 ### mtr_ — Master
-Data master: pasien, poli, dokter, ICD-10, tindakan, obat (+kategori, satuan), supplier, pemeriksaan & parameter lab, template racikan, metode bayar. `mtr_pasien.nik` terenkripsi, `nik_hash` untuk pencarian.
+Data master: pasien, poli, dokter, ICD-10, tindakan, obat (+kategori, satuan, margin), supplier, pemeriksaan & parameter lab, template racikan, metode bayar. `mtr_pasien.nik` terenkripsi, `nik_hash` untuk pencarian.
 
 ```mermaid
 erDiagram
@@ -176,7 +176,7 @@ erDiagram
 | `lab_spesimen` | `permintaan_id`→`lab_permintaan`, `diambil_oleh`→`sys_pengguna` | — |
 
 ### apt_ — Apotek
-Satu lokasi stok (apotek). Obat masuk (faktur/bets/kedaluwarsa/PPN), stok per batch dengan harga jual snapshot, buku besar mutasi stok, pengeluaran resep (harga jual per batch), penjualan umum, retur supplier/pasien, stock opname.
+Satu lokasi stok (apotek). Obat masuk (faktur/bets/kedaluwarsa/PPN), stok per batch dengan HNA, buku besar mutasi stok, pengeluaran resep (harga jual dihitung saat serah dan disnapshot per batch), penjualan umum, retur supplier/pasien, stock opname.
 
 ```mermaid
 erDiagram
@@ -281,7 +281,8 @@ _Relasi: `sts_sinkronisasi.bergantung_pada_id` → `sts_sinkronisasi.id` (self-r
 | `total = subtotal − diskon`; tagihan lunas bila Σ pembayaran ≥ total | `bil_tagihan`, `bil_pembayaran` |
 | Maksimal satu shift terbuka per akun; pembayaran wajib `shift_id` | `bil_shift`, `bil_pembayaran` |
 | Retur pasien hanya jika `sys_pengaturan.retur_pasien_diizinkan = 1` | `apt_retur_pasien` |
-| Tarif/harga disnapshot saat transaksi | `erm_pemeriksaan.tarif_konsultasi`, `lab_permintaan_detail.tarif`, `erm_resep_item.harga_satuan`, `apt_stok_batch.harga_jual`, `apt_pengeluaran_resep.harga_jual_satuan`, `bil_tagihan_detail` |
+| Tarif/harga disnapshot saat transaksi | `erm_pemeriksaan.tarif_konsultasi`, `lab_permintaan_detail.tarif`, `erm_resep_item.harga_satuan`, `apt_pengeluaran_resep.harga_jual_satuan`, `apt_penjualan_umum_detail.harga_satuan`, `bil_tagihan_detail` |
+| Subtotal obat = Σ baris batch; `harga_satuan` item hanya untuk tampilan | `apt_pengeluaran_resep`, `apt_penjualan_umum_detail`, `erm_resep_item.harga_satuan` |
 
 Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 
@@ -302,7 +303,7 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 | `sts_sinkronisasi.payload/respons` | data pribadi — jangan di-log |
 
 ## Seed awal
-`DataAwalSeeder`: peran (admin, resepsionis, perawat, dokter, petugas_lab, apoteker, kasir), poli (INT, GIG, SRF, LAB), metode bayar, pengaturan (`biaya_jasa_racik`, `embalase`, `uang_kopi`, `simpanan_default`, `margin_bebas`, `margin_bebas_terbatas`, `margin_keras`, `margin_narkotika`, `margin_psikotropika`, `retur_pasien_diizinkan`, `batas_peringatan_kedaluwarsa_hari`), akun `admin`. `HakAksesAwalSeeder`: menu (`menu:sinkron`) + hak per peran.
+`DataAwalSeeder`: peran (admin, resepsionis, perawat, dokter, petugas_lab, apoteker, kasir), poli (INT, GIG, SRF, LAB), metode bayar, pengaturan (`biaya_jasa_racik`, `embalase`, `uang_kopi`, `simpanan_default`, `retur_pasien_diizinkan`, `batas_peringatan_kedaluwarsa_hari`), akun `admin`. `HakAksesAwalSeeder`: menu (`menu:sinkron`) + hak per peran. Margin obat tidak lagi di `sys_pengaturan`; disimpan di `mtr_obat.margin_persen` (D47).
 
 `PemetaanSatuSehatSeeder`: lokasi `APT` di `mtr_lokasi`. Saat ini belum dipanggil `DatabaseSeeder`; jalankan manual dengan `php artisan db:seed --class=PemetaanSatuSehatSeeder`.
 
@@ -318,6 +319,11 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - **Kolom baru**: `mtr_obat` (`zat_aktif`, `komposisi`); `mtr_pemeriksaan_lab.kategori` enum(`lab`,`radiologi`); `reg_ttv` (`frekuensi_napas`, `gula_darah`, `skala_nyeri`); `erm_pemeriksaan` (`tarif_konsultasi`, `riwayat_kesehatan`); `apt_penerimaan.ppn_persen`; `apt_stok_batch.harga_jual`; `apt_pengeluaran_resep.harga_jual_satuan`; `bil_tagihan.jenis`; `bil_pembayaran` (`shift_id`, `nama_bank`, `nama_pengirim`).
 - **Tanpa kolom baru**: cara pulang memakai kolom yang sudah ada di `reg_kunjungan` (`kode_cara_keluar`, `nama_cara_keluar`).
 - **Enum diubah**: `reg_kunjungan.status` tanpa `kasir`; `bil_tagihan_detail.komponen` + `embalase`, `uang_kopi`, `simpanan`.
-- **Kolom dihapus**: `mtr_obat.harga_jual` (harga pindah ke `apt_stok_batch`).
+- **Kolom dihapus**: `mtr_obat.harga_jual` (harga pindah ke `apt_stok_batch`; **digantikan D47**: `apt_stok_batch.harga_jual` dihapus lagi di migration berikutnya).
 - **Unik diubah**: `bil_tagihan` dari `(kunjungan_id)` menjadi `(kunjungan_id, jenis)`.
-- Aturan app-level baru: satu shift terbuka per akun; pembayaran wajib shift; harga batch tidak berubah setelah dibuat; hasil lab dikunci saat verifikasi; `selesai` menunggu kedua tagihan lunas.
+- Aturan app-level baru: satu shift terbuka per akun; pembayaran wajib shift; hasil lab dikunci saat verifikasi; `selesai` menunggu kedua tagihan lunas. ~~Harga batch tidak berubah setelah dibuat.~~ **Digantikan D47.**
+
+## Migration `2026_11_24_000001_margin_obat_di_master` (rencana, total tetap **62 tabel**)
+- **Kolom baru**: `mtr_obat.margin_persen` decimal(5,2) nullable (0–100; wajib diisi lewat Master Obat, nullable untuk baris lama/impor).
+- **Kolom dihapus**: `apt_stok_batch.harga_jual` (D47; harga jual tidak lagi disimpan di batch).
+- Aturan app-level baru: harga jual dihitung saat penyerahan/penjualan dari `HNA batch × (1 + ppn_persen/100) × (1 + margin_persen/100)`; margin kosong menolak transaksi; perubahan margin hanya berlaku untuk transaksi berikutnya; snapshot harga ke `apt_pengeluaran_resep.harga_jual_satuan`, `erm_resep_item.harga_satuan`, dan `apt_penjualan_umum_detail.harga_satuan`.

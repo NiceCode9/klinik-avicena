@@ -62,7 +62,7 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 - Item `jenis = reguler` wajib `obat_id`; item `racikan` wajib punya bahan di `erm_resep_racikan_bahan` (bisa disalin dari template `mtr_racikan`).
 - Validasi apoteker memeriksa ketersediaan stok (hanya batch belum kedaluwarsa).
 - Item wajib memuat dosis terstruktur (`dosis`, `satuan_dosis`, `frekuensi`, `periode`, `satuan_periode`, `kode_rute`, `lama_hari`); `aturan_pakai` teks tetap disimpan untuk tampilan.
-- Harga dan subtotal TIDAK ditampilkan saat dokter meresepkan. `harga_satuan` dan `biaya_jasa_racik` diisi apoteker saat penyerahan (D36), dari harga batch dan pengaturan saat itu.
+- Harga dan subtotal TIDAK ditampilkan saat dokter meresepkan. `harga_satuan` dan `biaya_jasa_racik` ditetapkan saat penyerahan (D36, D47); harga dihitung dari HNA batch + PPN faktur dan margin obat saat itu.
 - Stok tersedia ditampilkan hanya-baca di form dokter (jumlah batch belum kedaluwarsa); stok tidak dipotong sampai apoteker menyerahkan.
 - Copy riwayat e-resep menyalin item dari resep kunjungan sebelumnya ke resep baru; paket obat ditunda.
 - KFA tidak menjadi prasyarat SATUSEHAT (D33); obat tanpa KFA tetap bisa diresepkan dan diserahkan.
@@ -83,7 +83,8 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 
 ### 8.1 Model stok
 - Stok hanya ada di **apotek**; tidak ada gudang, permintaan, atau distribusi antar-lokasi (D34).
-- Stok disimpan **per batch** (`apt_stok_batch`: obat + nomor bets + tanggal kedaluwarsa + harga beli + `harga_jual` + `jumlah_sisa`).
+- Stok disimpan **per batch** (`apt_stok_batch`: obat + nomor bets + tanggal kedaluwarsa + harga beli/HNA + `jumlah_sisa`).
+- Harga jual bukan atribut stok. Harga jual dibentuk saat obat keluar (§8.5/§8.6) dari HNA batch + PPN faktur dan `mtr_obat.margin_persen` (D47).
 - Setiap perubahan stok = satu baris di `apt_mutasi_stok` (buku besar): jenis, jumlah (+ masuk / − keluar), `saldo_setelah` (saldo batch), referensi sumber.
 - **Invarian**: untuk setiap batch, `jumlah_sisa == SUM(apt_mutasi_stok.jumlah)`. Stok obat = jumlah `jumlah_sisa` batch yang belum kedaluwarsa.
 - `jumlah_sisa` TIDAK PERNAH diubah langsung; hanya `StokService`.
@@ -105,7 +106,7 @@ Satu faktur (`apt_penerimaan`: no faktur, supplier, tanggal, `ppn_persen` nullab
 
 `total` faktur dihitung server-side: `Σ(jumlah × harga_beli) × (1 + ppn_persen/100)`; `ppn_persen` kosong berarti `total = Σ(jumlah × harga_beli)`. Faktur yang sudah dibuat tidak diedit atau dihapus; koreksi lewat retur supplier atau opname.
 
-Harga jual batch dihitung saat penerimaan: `harga_jual = (HNA + PPN) × (1 + margin_golongan)`. `ppn_persen` kosong berarti HNA sudah termasuk PPN. Margin diambil dari `sys_pengaturan` sesuai `mtr_obat.golongan`. Hasil disimpan apa adanya (tanpa pembulatan) dan tidak berubah setelah batch dibuat.
+Penerimaan **tidak menghitung harga jual** dan `apt_stok_batch` tidak menyimpan harga jual. Batch hanya menyimpan HNA; harga jual dibentuk saat obat keluar (§8.5/§8.6, D47). `ppn_persen` kosong berarti HNA sudah termasuk PPN. Mengubah margin tidak mengubah faktur, batch, atau transaksi lama.
 
 ### 8.4 Retur
 - **Ke supplier**: alasan `rusak | cacat | mendekati_kedaluwarsa | kedaluwarsa | lainnya`; melacak `penerimaan_id` (faktur asal); mengurangi batch (mutasi `retur_supplier`, negatif); tidak boleh melebihi `jumlah_sisa`.
@@ -113,21 +114,22 @@ Harga jual batch dihitung saat penerimaan: `harga_jual = (HNA + PPN) × (1 + mar
 
 ### 8.5 Racikan
 - Apoteker memilih bahan dari inventaris (atau dari template `mtr_racikan`); data bahan di `erm_resep_racikan_bahan`.
-- Saat resep dikonfirmasi **selesai diracik**: untuk SETIAP bahan panggil `StokService::kurangi` dalam SATU transaksi (semua bahan terpotong atau tidak ada yang terpotong). Jenis mutasi `racikan`. Harga jual tiap batch yang terpakai disnapshot ke `apt_pengeluaran_resep.harga_jual_satuan`.
+- Saat resep dikonfirmasi **selesai diracik**: untuk SETIAP bahan panggil `StokService::kurangi` dalam SATU transaksi (semua bahan terpotong atau tidak ada yang terpotong). Jenis mutasi `racikan`. Harga jual tiap batch terpakai dihitung saat itu, bukan dari harga tersimpan di batch.
+- Harga jual per batch = `HNA batch × (1 + ppn_persen/100) × (1 + margin_persen obat)`; `ppn_persen` kosong berarti HNA sudah termasuk PPN (faktor PPN = 1). Margin diambil dari `mtr_obat.margin_persen` (D47). Margin kosong menolak seluruh penyerahan, bukan dianggap 0%. Hasil disnapshot ke `apt_pengeluaran_resep.harga_jual_satuan`; harga item disnapshot ke `erm_resep_item.harga_satuan`.
+- **Subtotal obat selalu dari batch**: Σ(`jumlah` batch × harga jual batch). `erm_resep_item.harga_satuan` = subtotal ÷ `jumlah` item (rata-rata tertimbang, 2 desimal; untuk racikan ÷ jumlah bungkus, tanpa jasa racik) dan hanya untuk tampilan. Jangan menagih ulang `harga_satuan × jumlah`; selisih pembulatan mengikuti subtotal batch.
 - **Jasa racik = biaya flat per item racikan** dari `sys_pengaturan.biaya_jasa_racik`, disnapshot ke `erm_resep_item.biaya_jasa_racik` (tidak dikalikan jumlah bungkus/kapsul).
-- Harga obat racikan = Σ(jumlah bahan × harga jual batch yang terpakai). Item racikan **tidak** dikenakan embalase.
-- Item reguler dikenakan embalase per item dari `sys_pengaturan.embalase`, dan harga obat = Σ(jumlah × harga jual batch).
+- Harga obat racikan = Σ(jumlah bahan × harga jual saat penyerahan). Item racikan **tidak** dikenakan embalase.
+- Item reguler dikenakan embalase per item dari `sys_pengaturan.embalase`, dan harga obat = Σ(jumlah × harga jual saat penyerahan).
 
 ### 8.6 Penjualan umum
-Tanpa resep, untuk umum. Membuat kunjungan `apotek_umum` (opsional pasien) atau penjualan tanpa kunjungan, memotong stok FEFO (mutasi `penjualan_umum`), lalu tagihan `jenis = farmasi`. Pembeli umum hanya membayar harga jual obat; tanpa biaya periksa, embalase, jasa racik, uang kopi, atau simpanan.
+Tanpa resep, untuk umum. Membuat kunjungan `apotek_umum` (opsional pasien) atau penjualan tanpa kunjungan, memotong stok FEFO (mutasi `penjualan_umum`), lalu tagihan `jenis = farmasi`. Harga jual dihitung saat penjualan dengan rumus §8.5 dan disnapshot ke `apt_penjualan_umum_detail.harga_satuan`; margin kosong menolak transaksi. Detail penjualan **satu baris per batch**, sehingga `subtotal = jumlah × harga_satuan` per baris dan tidak perlu rata-rata. Pembeli umum hanya membayar harga jual obat; tanpa biaya periksa, embalase, jasa racik, uang kopi, atau simpanan.
 
 ### 8.7 Stock opname
 Header `apt_opname` (`draf → final`), detail per batch: `stok_sistem`, `stok_fisik`, `selisih = fisik − sistem`. Saat **final**: untuk selisih ≠ 0 buat mutasi `opname_plus/opname_minus`, set `jumlah_sisa = stok_fisik`. Setelah final tidak bisa diubah.
 
 ### 8.8 Pengaturan apotek
-- `sys_pengaturan` menyimpan `embalase`, `uang_kopi`, `simpanan_default`, dan `margin_bebas`, `margin_bebas_terbatas`, `margin_keras`, `margin_narkotika`, `margin_psikotropika`.
-- `biaya_jasa_racik` yang sudah ada dipakai untuk jasa racik.
-- Perubahan pengaturan hanya berlaku untuk transaksi berikutnya; harga batch dan baris tagihan yang sudah ada tidak berubah.
+- `sys_pengaturan` menyimpan `embalase`, `uang_kopi`, `simpanan_default`, dan `biaya_jasa_racik`. Margin obat TIDAK di sini; sumbernya `mtr_obat.margin_persen` (D47). `margin_*` lama tidak dibaca lagi.
+- Perubahan pengaturan atau margin hanya berlaku untuk transaksi berikutnya; baris transaksi dan tagihan yang sudah ada tidak berubah.
 
 ## 9. Billing / kasir
 
@@ -140,7 +142,7 @@ Header `apt_opname` (`draf → final`), detail per batch: `stok_sistem`, `stok_f
 
 ### 9.2 Komponen tagihan farmasi
 - `konsultasi` ← `erm_pemeriksaan.tarif_konsultasi` (snapshot; default `mtr_dokter.tarif_konsultasi`, dokter boleh mengubah untuk kunjungan itu). Selalu ada untuk pasien poli, termasuk tanpa resep.
-- `obat` ← item resep/penjualan dengan harga jual batch saat penyerahan.
+- `obat` ← item resep/penjualan dengan harga jual yang dihitung saat penyerahan/penjualan (D47) dan disnapshot ke baris transaksi. Subtotal komponen obat = Σ baris batch (`apt_pengeluaran_resep` / `apt_penjualan_umum_detail`), bukan `harga_satuan` item × jumlah.
 - `embalase` ← `sys_pengaturan.embalase` × jumlah item reguler.
 - `jasa_racik` ← `sys_pengaturan.biaya_jasa_racik` × jumlah item racikan.
 - `uang_kopi` ← `sys_pengaturan.uang_kopi`, sekali per transaksi.
@@ -170,7 +172,7 @@ Header `apt_opname` (`draf → final`), detail per batch: `stok_sistem`, `stok_f
 3. FEFO: batch berkedaluwarsa paling dekat habis lebih dulu; batch kedaluwarsa tidak pernah keluar.
 4. Racikan atomik: gagal satu bahan → tidak ada stok yang berubah.
 5. Satu kunjungan punya maksimal satu tagihan farmasi dan satu tagihan lab; `total = Σ detail − diskon`.
-6. Harga batch = `(HNA + PPN) × (1 + margin golongan)`; harga tidak berubah setelah batch dibuat.
+6. Harga jual = `HNA batch × (1 + ppn_persen/100) × (1 + margin_persen obat)` dihitung saat penyerahan/penjualan, bukan saat penerimaan; margin kosong menolak transaksi; perubahan margin tidak mengubah transaksi lama.
 7. Embalase hanya untuk item reguler; uang kopi dan simpanan tepat satu baris per tagihan farmasi.
 8. Data terkunci tidak dapat diubah lewat Service, controller, maupun API.
 9. Perpindahan status kunjungan hanya yang sah (§1); `selesai` menunggu kedua tagihan lunas.

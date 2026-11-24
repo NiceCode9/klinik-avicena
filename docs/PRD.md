@@ -1,6 +1,7 @@
 # PRODUCT REQUIREMENT DOCUMENT (PRD)
-## SISTEM INFORMASI MANAJEMEN (SIM) KLINIK AVICENA (v2.3)
+## SISTEM INFORMASI MANAJEMEN (SIM) KLINIK AVICENA (v2.4)
 
+> v2.4 (24 Nov 2026): margin obat disimpan di master (`mtr_obat.margin_persen`); harga jual dihitung saat penyerahan/penjualan, bukan saat obat masuk (D47).
 > v2.3 (30 Okt 2026): alur apotek sebagai kasir poli, kasir lab terpisah, harga jual per batch `(HNA + PPN) × (1 + margin golongan)`, shift kasir, setoran dokter, dan satu form ERM penyakit dalam (D34–D43).
 > v2.2 (29 Okt 2026): cakupan SATUSEHAT dipangkas ke Encounter, Observation (TTV dan hasil lab), Composition, ServiceRequest, dan Specimen (D33); Condition dan Medication* tidak dikirim.
 > v2.1 (21 Okt 2026): selaras dengan keputusan D14–D22 dan `docs/satusehat-kebutuhan-data.md` — siklus Encounter, event SATUSEHAT, dosis terstruktur, pencatatan spesimen, dan penguncian data.
@@ -51,7 +52,7 @@
 * **Isi Form:** Identitas pasien, judul poli, tombol Riwayat Lab/Radiologi, tanggal/jam, Subjektif dan Objektif, TTV (terisi perawat), Riwayat Kesehatan, Pemeriksaan Fisik, diagnosis ICD-10, planning lab/radiologi/e-resep/catatan, dan cara pulang.
 * **Diagnosis:** Pilihan ICD-10 (select2), satu diagnosis primer dan diagnosis sekunder tidak dibatasi.
 * **Cara Pulang:** `pulang`, `dirujuk`, atau `kontrol_lagi`, diisi saat dokter menyimpan pemeriksaan dan disimpan pada kunjungan (`reg_kunjungan.kode_cara_keluar`).
-* **e-Resep:** Reguler dan racikan memuat dosis terstruktur. Harga dan subtotal tidak ditampilkan saat meresepkan; harga diisi apoteker saat penyerahan dari harga batch. Copy riwayat e-resep tersedia; paket obat ditunda. Resep tidak dapat diubah setelah divalidasi apoteker.
+* **e-Resep:** Reguler dan racikan memuat dosis terstruktur. Harga dan subtotal tidak ditampilkan saat meresepkan; harga dihitung otomatis saat penyerahan dari HNA batch + PPN faktur dan margin obat (D47), lalu disnapshot ke baris resep. Copy riwayat e-resep tersedia; paket obat ditunda. Resep tidak dapat diubah setelah divalidasi apoteker.
 * **Biaya Periksa:** Tarif default dari `mtr_dokter.tarif_konsultasi`, dokter boleh mengubah untuk kunjungan itu; nilai disnapshot ke `erm_pemeriksaan.tarif_konsultasi`.
 * **Penyelesaian Pemeriksaan:** Waktu mulai dan selesai tercatat; data medis dikunci setelah tagihan farmasi lunas.
 
@@ -67,7 +68,7 @@
 Modul ini menangani sisi pemenuhan resep pasien (Farmasi), penjualan retail (Apotek), serta rantai pasok logistik obat (*Supply Chain*).
 
 * **Satu Lokasi Stok:** Seluruh stok berada di apotek; tidak ada gudang atau distribusi antar-lokasi.
-* **Harga Jual:** `harga_jual = (HNA + PPN faktur) × (1 + margin golongan)`. PPN diisi per faktur; kosong berarti HNA sudah termasuk PPN. Margin per golongan di pengaturan. Harga disnapshot per batch dan tidak berubah setelahnya.
+* **Margin & Harga Jual:** Margin obat disimpan di master obat (`margin_persen`, 0–100%). Harga jual TIDAK dihitung saat barang datang; dihitung otomatis saat obat keluar di farmasi/kasir: `harga_jual = HNA batch × (1 + ppn_persen/100) × (1 + margin_persen/100)`, lalu disnapshot ke baris resep/penjualan. PPN diisi per faktur; kosong berarti HNA sudah termasuk PPN. Margin kosong menolak transaksi. Perubahan margin hanya berlaku untuk transaksi berikutnya; transaksi dan batch lama tidak berubah.
 * **Komponen Tambahan:** Embalase per item reguler, jasa racik per item racikan, uang kopi dan simpanan sekali per transaksi. Nilai embalase/jasa racik/uang kopi dari pengaturan; simpanan diisi kasir dengan nilai default.
 * **Kasir Poli:** Apoteker menerima pembayaran biaya periksa + obat + komponen tambahan untuk semua pasien poli, termasuk yang tidak mendapat resep. Uang kopi dan simpanan masuk kas apotek.
 * **Apotek Umum:** Pembeli umum hanya membayar harga jual obat, tanpa komponen tambahan.
@@ -77,6 +78,7 @@ Modul ini menangani sisi pemenuhan resep pasien (Farmasi), penjualan retail (Apo
 * **Manajemen Obat Masuk (Logistik Pengadaan):**
     * Mencatat penerimaan obat dari Supplier/PBF (Pedagang Besar Farmasi).
     * Pencatatan wajib menyertakan: **Nomor Faktur, Nama Supplier, Tanggal Kedaluwarsa (Expiry Date), Nomor Bets (Batch Number), Harga Beli (HNA), dan PPN faktur (opsional)**.
+    * Penerimaan tidak menghitung harga jual; batch hanya mencatat HNA dan sisa stok. Harga jual dibentuk saat obat keluar (D47).
     * Mendukung metode penilaian persediaan (misal: FIFO/FEFO) guna memastikan obat yang mendekati masa kedaluwarsa dikeluarkan terlebih dahulu.
 * **Manajemen Retur Obat:**
     * **Retur ke Supplier:** Mengakomodasi pengembalian obat yang rusak, cacat, atau mendekati kedaluwarsa kepada PBF dengan pelacakan nomor faktur asal.
