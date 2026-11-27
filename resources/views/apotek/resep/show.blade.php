@@ -72,19 +72,21 @@
             @endif
         </div>
         @if (! $adaRacikan && in_array($resep->status, ['diterbitkan', 'divalidasi'], true))
-            <div class="card-footer d-flex gap-2">
-                @if ($resep->status === 'diterbitkan')
-                    <form method="post" action="{{ route('apotek-resep.validasi', $resep) }}">
-                        @csrf
-                        <button type="submit" class="btn btn-primary">Validasi Resep</button>
-                    </form>
-                @else
-                    <form method="post" action="{{ route('apotek-resep.serahkan', $resep) }}">
-                        @csrf
-                        <button type="submit" class="btn btn-success">Serahkan Obat</button>
-                    </form>
-                @endif
-            </div>
+            @izin('apotek.resep', 'ubah')
+                <div class="card-footer d-flex gap-2">
+                    @if ($resep->status === 'diterbitkan')
+                        <form method="post" action="{{ route('apotek-resep.validasi', $resep) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-primary">Validasi Resep</button>
+                        </form>
+                    @else
+                        <form method="post" action="{{ route('apotek-resep.serahkan', $resep) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-success">Serahkan Obat</button>
+                        </form>
+                    @endif
+                </div>
+            @endizin
         @endif
     </div>
 

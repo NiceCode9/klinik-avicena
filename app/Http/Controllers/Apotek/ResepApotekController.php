@@ -62,7 +62,7 @@ class ResepApotekController extends Controller implements HasMiddleware
             'dokter',
             'apoteker',
             'resepItem.obat',
-            'resepItem.resepRacikanBahan.obat',
+            'resepItem.racikan',
             'resepItem.pengeluaranResep.stokBatch',
         ]);
 

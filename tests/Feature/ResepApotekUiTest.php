@@ -167,14 +167,25 @@ test('serahkan lewat HTTP membuat tagihan dan mengubah status', function () {
         ->and(Tagihan::where('kunjungan_id', $pemeriksaan->kunjungan_id)->where('jenis', 'farmasi')->exists())->toBeTrue();
 });
 
-test('pengguna hanya lihat tidak bisa memvalidasi', function () {
+test('pengguna hanya lihat tidak melihat tombol aksi dan tidak bisa memvalidasi', function () {
     [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
     $obat = buatObatApotekUi();
     buatBatchApotekUi($obat, '10', '10000');
     $resep = buatResepApotekUi($pemeriksaan, $dokterUser, [['obat_id' => $obat->id, 'jumlah' => 10]]);
     $hanyaLihat = penggunaHanyaLihat('apotek.resep');
 
-    $this->actingAs($hanyaLihat)->get(route('apotek-resep.show', $resep))->assertOk();
+    $this->actingAs($hanyaLihat)
+        ->get(route('apotek-resep.show', $resep))
+        ->assertOk()
+        ->assertDontSee('Validasi Resep');
+
+    app(ResepApotekService::class)->validasi($resep, $apoteker);
+
+    $this->actingAs($hanyaLihat)
+        ->get(route('apotek-resep.show', $resep))
+        ->assertOk()
+        ->assertDontSee('Serahkan Obat');
+
     $this->actingAs($hanyaLihat)->post(route('apotek-resep.validasi', $resep))->assertForbidden();
 });
 

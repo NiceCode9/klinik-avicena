@@ -440,3 +440,21 @@ test('kunjungan disinkronkan hanya setelah semua resep diserahkan', function () 
     app(ResepApotekService::class)->serahkan($resepB, $user);
     expect($kunjungan->fresh()->status)->toBe('farmasi');
 });
+
+test('kunjungan disinkronkan saat resep lain dibatalkan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '20', '10000');
+    $resepA = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+    $resepB = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+    $resepB->update(['status' => 'batal']);
+    $kunjungan = $pemeriksaan->kunjungan;
+
+    app(ResepApotekService::class)->serahkan($resepA, $user);
+
+    expect($kunjungan->fresh()->status)->toBe('farmasi');
+});

@@ -183,7 +183,7 @@ class ResepApotekService
             }
 
             return $pengeluaran;
-        });
+        }, 3);
     }
 
     private function hargaJual(StokBatch $batch, Obat $obat): string
