@@ -65,12 +65,15 @@ class ResepApotekController extends Controller implements HasMiddleware
             'resepItem.obat',
             'resepItem.racikan',
             'resepItem.resepRacikanBahan',
+            'resepItem.resepRacikanBahan.obat',
+            'resepItem.resepRacikanBahan.satuan',
             'resepItem.pengeluaranResep.stokBatch',
         ]);
 
         return view('apotek.resep.show', [
             'resep' => $resep,
             'ketersediaan' => $layanan->stokPerItem($resep),
+            'kebutuhan' => $layanan->kebutuhanPerObat($resep),
         ]);
     }
 

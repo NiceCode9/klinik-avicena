@@ -127,7 +127,7 @@
                                     @if ($reguler && in_array($resep->status, ['diterbitkan', 'divalidasi'], true))
                                         @php
                                             $tersedia = $ketersediaan[$item->obat_id] ?? '0.00';
-                                            $cukup = bccomp($tersedia, (string) $item->jumlah, 2) >= 0;
+                                            $cukup = bccomp($tersedia, $kebutuhan[$item->obat_id] ?? (string) $item->jumlah, 2) >= 0;
                                         @endphp
                                         {{ rtrim(rtrim($tersedia, '0'), '.') }}
                                         <span class="badge text-bg-{{ $cukup ? 'success' : 'danger' }}">
@@ -141,6 +141,28 @@
                                     {{ (float) $item->harga_satuan > 0 ? 'Rp '.number_format($item->harga_satuan, 0, ',', '.') : '-' }}
                                 </td>
                             </tr>
+                            @if (! $reguler)
+                                <tr class="table-light">
+                                    <td colspan="6" class="small">
+                                        <div class="text-muted">Bahan racikan:</div>
+                                        <ul class="mb-0 ps-3">
+                                            @foreach ($item->resepRacikanBahan as $bahan)
+                                                @php
+                                                    $tersediaBahan = $ketersediaan[$bahan->obat_id] ?? '0.00';
+                                                    $cukupBahan = bccomp($tersediaBahan, $kebutuhan[$bahan->obat_id] ?? '0.00', 2) >= 0;
+                                                @endphp
+                                                <li>
+                                                    {{ $bahan->obat?->nama ?? '-' }} &middot;
+                                                    {{ rtrim(rtrim($bahan->jumlah_bahan, '0'), '.') }} {{ $bahan->satuan?->nama ?? '' }}
+                                                    <span class="badge text-bg-{{ $cukupBahan ? 'success' : 'danger' }}">
+                                                        {{ $cukupBahan ? 'Cukup' : 'Kurang' }}
+                                                    </span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </td>
+                                </tr>
+                            @endif
                             @if ($item->pengeluaranResep->isNotEmpty())
                                 <tr class="table-light">
                                     <td colspan="6" class="small">

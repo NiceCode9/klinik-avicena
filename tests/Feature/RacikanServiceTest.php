@@ -536,3 +536,35 @@ test('resep campuran hanya memberi embalase pada item reguler', function () {
         ->and($detail->where('komponen', 'jasa_racik'))->toHaveCount(1)
         ->and($detail->where('komponen', 'obat'))->toHaveCount(2);
 });
+
+test('obat yang sama di reguler dan racikan dipotong berurutan tanpa dobel', function () {
+    [$pemeriksaan, $user] = setupRacikanApotek();
+    $obat = buatObatRacikan('Paracetamol');
+    $batch = buatBatchRacikan($obat, '11', '10000');
+    $resep = buatResepCampuran($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 5],
+    ], [[
+        'nama_racikan' => 'Puyer',
+        'jumlah' => 10,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 6, 'satuan_id' => $obat->satuan_id]],
+    ]]);
+    $resep->update(['status' => 'diterbitkan']);
+
+    app(ResepApotekService::class)->validasi($resep->fresh(), $user);
+
+    expect($resep->fresh()->status)->toBe('divalidasi');
+
+    app(RacikanService::class)->selesaiDiracik($resep->fresh(), $user);
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(5.0);
+
+    app(ResepApotekService::class)->serahkan($resep->fresh(), $user);
+
+    $detail = tagihanFarmasiRacikan($resep)->tagihanDetail;
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(0.0)
+        ->and($resep->fresh()->status)->toBe('diserahkan')
+        ->and($detail->where('komponen', 'obat'))->toHaveCount(2)
+        ->and($detail->where('komponen', 'jasa_racik'))->toHaveCount(1)
+        ->and($detail->where('komponen', 'embalase'))->toHaveCount(1);
+});

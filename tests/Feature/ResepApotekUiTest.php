@@ -249,6 +249,31 @@ test('resep racikan divalidasi, diracik, lalu diserahkan dari UI', function () {
     expect($resep->fresh()->status)->toBe('diserahkan');
 });
 
+test('show menampilkan bahan racikan dan stok agregat', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $dokterUser);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'reguler',
+        'obat_id' => $obat->id,
+        'jumlah' => 6,
+    ], $dokterUser);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'racikan',
+        'nama_racikan' => 'Puyer',
+        'jumlah' => 1,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 6, 'satuan_id' => $obat->satuan_id]],
+    ], $dokterUser);
+
+    $this->actingAs($apoteker)
+        ->get(route('apotek-resep.show', $resep))
+        ->assertOk()
+        ->assertSee('Bahan racikan')
+        ->assertSee('Kurang')
+        ->assertDontSee('Cukup');
+});
+
 test('index menampilkan resep berstatus diracik di filter menunggu', function () {
     [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
     $obat = buatObatApotekUi();
