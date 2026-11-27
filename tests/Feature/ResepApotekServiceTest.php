@@ -1,8 +1,11 @@
 <?php
 
+use App\Events\ResepDiserahkan;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\PenerimaanDetail;
+use App\Models\Apotek\PengeluaranResep;
 use App\Models\Apotek\StokBatch;
+use App\Models\Billing\Tagihan;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Master\Dokter;
@@ -12,6 +15,7 @@ use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
+use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
 use App\Services\Apotek\ResepApotekService;
@@ -21,6 +25,7 @@ use App\Services\Erm\ResepService;
 use App\Services\Registrasi\AntreanService;
 use App\Services\Registrasi\KunjunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -185,4 +190,232 @@ test('validasi menolak status selain diterbitkan', function () {
 
     expect(fn () => app(ResepApotekService::class)->validasi($resep, $user))
         ->toThrow(InvalidArgumentException::class);
+});
+
+function buatResepSiapSerah(Pemeriksaan $pemeriksaan, User $oleh, array $items): Resep
+{
+    $resep = buatResepReguler($pemeriksaan, $oleh, $items);
+    app(ResepApotekService::class)->validasi($resep, $oleh);
+
+    return $resep->fresh(['resepItem.obat']);
+}
+
+function tagihanFarmasi(Resep $resep): Tagihan
+{
+    return Tagihan::where('kunjungan_id', $resep->pemeriksaan->kunjungan_id)
+        ->where('jenis', 'farmasi')
+        ->firstOrFail();
+}
+
+test('penyerahan memotong stok, mencatat batch, dan memakai HNA + PPN + margin', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek('20.00');
+    $batch = buatBatchApotek($obat, '10', '10000', '10');
+    Pengaturan::updateOrCreate(['kunci' => 'embalase'], ['nilai' => '500']);
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+
+    $pengeluaran = app(ResepApotekService::class)->serahkan($resep, $user);
+
+    expect($pengeluaran)->toHaveCount(1)
+        ->and($pengeluaran[0]->stok_batch_id)->toBe($batch->id)
+        ->and((float) $pengeluaran[0]->jumlah)->toBe(10.0)
+        ->and((float) $pengeluaran[0]->harga_jual_satuan)->toBe(13200.0)
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(0.0)
+        ->and((float) $resep->fresh()->resepItem->first()->harga_satuan)->toBe(13200.0)
+        ->and($resep->fresh()->status)->toBe('diserahkan')
+        ->and($resep->fresh()->diserahkan_pada)->not->toBeNull();
+
+    $detail = tagihanFarmasi($resep)->tagihanDetail;
+    $obatLine = $detail->firstWhere('komponen', 'obat');
+    $embalaseLine = $detail->firstWhere('komponen', 'embalase');
+
+    expect((float) $obatLine->jumlah)->toBe(1.0)
+        ->and((float) $obatLine->harga_satuan)->toBe(132000.0)
+        ->and((float) $obatLine->subtotal)->toBe(132000.0)
+        ->and((float) $embalaseLine->harga_satuan)->toBe(500.0);
+});
+
+test('stok kurang pada item kedua membatalkan seluruh penyerahan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obatA = buatObatApotek();
+    $obatB = buatObatApotek();
+    $batchA = buatBatchApotek($obatA, '10', '10000');
+    buatBatchApotek($obatB, '10', '10000');
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obatA->id, 'jumlah' => 10],
+        ['obat_id' => $obatB->id, 'jumlah' => 10],
+    ]);
+    app(StokService::class)->kurangi($obatB, '5', 'resep', $obatB);
+    Event::fake([ResepDiserahkan::class]);
+
+    expect(fn () => app(ResepApotekService::class)->serahkan($resep, $user))
+        ->toThrow(StokTidakCukupException::class);
+
+    expect((float) $batchA->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and(PengeluaranResep::count())->toBe(0)
+        ->and(Tagihan::count())->toBe(0)
+        ->and($resep->fresh()->status)->toBe('divalidasi');
+
+    Event::assertNotDispatched(ResepDiserahkan::class);
+});
+
+test('margin obat kosong menolak penyerahan sebelum stok terpotong', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek(null);
+    $batch = buatBatchApotek($obat, '10', '10000');
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+
+    expect(fn () => app(ResepApotekService::class)->serahkan($resep, $user))
+        ->toThrow(InvalidArgumentException::class, 'Margin obat');
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and(PengeluaranResep::count())->toBe(0)
+        ->and(Tagihan::count())->toBe(0)
+        ->and($resep->fresh()->status)->toBe('divalidasi');
+});
+
+test('penyerahan menolak resep yang belum divalidasi', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '10', '10000');
+    $resep = buatResepReguler($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+
+    expect(fn () => app(ResepApotekService::class)->serahkan($resep, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect($resep->fresh()->status)->toBe('diterbitkan')
+        ->and(PengeluaranResep::count())->toBe(0);
+});
+
+test('penyerahan kedua ditolak dan tidak menggandakan baris tagihan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '20', '10000');
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+    app(ResepApotekService::class)->serahkan($resep, $user);
+    $jumlahBaris = tagihanFarmasi($resep)->tagihanDetail()->count();
+
+    expect(fn () => app(ResepApotekService::class)->serahkan($resep, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(tagihanFarmasi($resep)->tagihanDetail()->count())->toBe($jumlahBaris)
+        ->and(PengeluaranResep::count())->toBe(1);
+});
+
+test('lintas batch beda harga memakai subtotal Σ batch, bukan harga_satuan × jumlah', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek('20.00');
+    $batchA = buatBatchApotek($obat, '3', '10000', null, today()->addMonth()->toDateString());
+    $batchB = buatBatchApotek($obat, '5', '11111.11', null, today()->addMonths(2)->toDateString());
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 8],
+    ]);
+
+    app(ResepApotekService::class)->serahkan($resep, $user);
+
+    $baris = PengeluaranResep::orderBy('id')->get();
+    expect($baris)->toHaveCount(2)
+        ->and($baris[0]->stok_batch_id)->toBe($batchA->id)
+        ->and((float) $baris[0]->harga_jual_satuan)->toBe(12000.0)
+        ->and($baris[1]->stok_batch_id)->toBe($batchB->id)
+        ->and((float) $baris[1]->harga_jual_satuan)->toBe(13333.33);
+
+    $item = $resep->fresh()->resepItem->first();
+    expect((float) $item->harga_satuan)->toBe(12833.33);
+
+    $obatLine = tagihanFarmasi($resep)->tagihanDetail->firstWhere('komponen', 'obat');
+    expect((float) $obatLine->subtotal)->toBe(102666.65)
+        ->and((float) $obatLine->harga_satuan)->toBe(102666.65)
+        ->and((float) $obatLine->jumlah)->toBe(1.0);
+});
+
+test('embalase dibuat per item reguler dan tidak dibuat untuk racikan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obatA = buatObatApotek();
+    $obatB = buatObatApotek();
+    buatBatchApotek($obatA, '10', '10000');
+    buatBatchApotek($obatB, '10', '10000');
+    Pengaturan::updateOrCreate(['kunci' => 'embalase'], ['nilai' => '500']);
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obatA->id, 'jumlah' => 1],
+        ['obat_id' => $obatB->id, 'jumlah' => 1],
+    ]);
+
+    app(ResepApotekService::class)->serahkan($resep, $user);
+
+    expect(tagihanFarmasi($resep)->tagihanDetail->where('komponen', 'embalase'))->toHaveCount(2);
+
+    $racikan = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    app(ResepService::class)->tambahItem($racikan, [
+        'jenis' => 'racikan',
+        'nama_racikan' => 'Puyer',
+        'jumlah' => 1,
+        'bahan' => [['obat_id' => $obatA->id, 'jumlah_bahan' => 1, 'satuan_id' => $obatA->satuan_id]],
+    ], $user);
+    $racikan->update(['status' => 'divalidasi']);
+
+    expect(fn () => app(ResepApotekService::class)->serahkan($racikan, $user))
+        ->toThrow(InvalidArgumentException::class);
+    expect(tagihanFarmasi($resep)->tagihanDetail->where('komponen', 'embalase'))->toHaveCount(2);
+});
+
+test('event ResepDiserahkan terpancar sekali dengan baris batch', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '10', '10000');
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+    Event::fake([ResepDiserahkan::class]);
+
+    app(ResepApotekService::class)->serahkan($resep, $user);
+
+    Event::assertDispatchedTimes(ResepDiserahkan::class, 1);
+    Event::assertDispatched(ResepDiserahkan::class, function (ResepDiserahkan $event) use ($resep) {
+        return $event->resep->id === $resep->id
+            && count($event->pengeluaran) === 1
+            && $event->pengeluaran[0] instanceof PengeluaranResep;
+    });
+});
+
+test('perubahan margin tidak mengubah snapshot resep lama', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek('20.00');
+    buatBatchApotek($obat, '10', '10000');
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+    app(ResepApotekService::class)->serahkan($resep, $user);
+
+    $obat->update(['margin_persen' => '50.00']);
+
+    expect((float) PengeluaranResep::first()->harga_jual_satuan)->toBe(12000.0)
+        ->and((float) $resep->fresh()->resepItem->first()->harga_satuan)->toBe(12000.0);
+});
+
+test('kunjungan disinkronkan hanya setelah semua resep diserahkan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '20', '10000');
+    $resepA = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+    $resepB = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 10],
+    ]);
+    $kunjungan = $pemeriksaan->kunjungan;
+
+    app(ResepApotekService::class)->serahkan($resepA, $user);
+    expect($kunjungan->fresh()->status)->toBe('diperiksa');
+
+    app(ResepApotekService::class)->serahkan($resepB, $user);
+    expect($kunjungan->fresh()->status)->toBe('farmasi');
 });
