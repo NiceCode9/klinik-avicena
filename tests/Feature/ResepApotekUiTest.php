@@ -13,6 +13,7 @@ use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
+use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Apotek\ResepApotekService;
 use App\Services\Apotek\StokService;
@@ -204,10 +205,11 @@ test('validasi stok kurang menampilkan pesan kesalahan', function () {
     expect($resep->fresh()->status)->toBe('diterbitkan');
 });
 
-test('resep racikan dapat divalidasi dari halaman apotek', function () {
+test('resep racikan divalidasi, diracik, lalu diserahkan dari UI', function () {
     [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
     $obat = buatObatApotekUi();
     buatBatchApotekUi($obat, '10', '10000');
+    Pengaturan::updateOrCreate(['kunci' => 'biaya_jasa_racik'], ['nilai' => '5000']);
     $resep = app(ResepService::class)->buatResep($pemeriksaan, $dokterUser);
     app(ResepService::class)->tambahItem($resep, [
         'jenis' => 'racikan',
@@ -222,14 +224,59 @@ test('resep racikan dapat divalidasi dari halaman apotek', function () {
         ->assertSee('Validasi Resep')
         ->assertDontSee('tahap berikutnya');
 
-    $this->actingAs($apoteker)
-        ->post(route('apotek-resep.validasi', $resep))
+    $this->actingAs($apoteker)->post(route('apotek-resep.validasi', $resep))
         ->assertRedirect(route('apotek-resep.show', $resep));
-
-    expect($resep->fresh()->status)->toBe('divalidasi');
 
     $this->actingAs($apoteker)
         ->get(route('apotek-resep.show', $resep))
-        ->assertOk()
+        ->assertSee('Selesai Diracik')
         ->assertDontSee('Serahkan Obat');
+
+    $this->actingAs($apoteker)->post(route('apotek-resep.diracik', $resep))
+        ->assertRedirect(route('apotek-resep.show', $resep))
+        ->assertSessionHas('sukses');
+
+    expect($resep->fresh()->status)->toBe('diracik');
+
+    $this->actingAs($apoteker)
+        ->get(route('apotek-resep.show', $resep))
+        ->assertSee('Serahkan Obat')
+        ->assertDontSee('Selesai Diracik');
+
+    $this->actingAs($apoteker)->post(route('apotek-resep.serahkan', $resep))
+        ->assertRedirect(route('apotek-resep.show', $resep));
+
+    expect($resep->fresh()->status)->toBe('diserahkan');
+});
+
+test('index menampilkan resep berstatus diracik di filter menunggu', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resep = buatResepApotekUi($pemeriksaan, $dokterUser, [['obat_id' => $obat->id, 'jumlah' => 1]]);
+    $resep->update(['status' => 'diracik']);
+
+    $this->actingAs($apoteker)
+        ->get(route('apotek-resep.index'))
+        ->assertOk()
+        ->assertSee($resep->no_resep);
+});
+
+test('pengguna hanya lihat tidak bisa konfirmasi selesai diracik', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $dokterUser);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'racikan',
+        'nama_racikan' => 'Puyer',
+        'jumlah' => 1,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 1, 'satuan_id' => $obat->satuan_id]],
+    ], $dokterUser);
+    app(ResepApotekService::class)->validasi($resep, $apoteker);
+    $hanyaLihat = penggunaHanyaLihat('apotek.resep');
+
+    $this->actingAs($hanyaLihat)
+        ->post(route('apotek-resep.diracik', $resep))
+        ->assertForbidden();
 });

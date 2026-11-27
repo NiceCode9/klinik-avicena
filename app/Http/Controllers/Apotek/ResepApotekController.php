@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Apotek;
 use App\Http\Controllers\Controller;
 use App\Models\Erm\Resep;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
+use App\Services\Apotek\RacikanService;
 use App\Services\Apotek\ResepApotekService;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ class ResepApotekController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:apotek.resep,lihat', only: ['index', 'show']),
-            new Middleware('izin:apotek.resep,ubah', only: ['validasi', 'serahkan']),
+            new Middleware('izin:apotek.resep,ubah', only: ['validasi', 'diracik', 'serahkan']),
         ];
     }
 
@@ -36,7 +37,7 @@ class ResepApotekController extends Controller implements HasMiddleware
             ->orderByDesc('id');
 
         if ($status === 'menunggu') {
-            $query->whereIn('status', ['diterbitkan', 'divalidasi']);
+            $query->whereIn('status', ['diterbitkan', 'divalidasi', 'diracik']);
         } elseif (in_array($status, self::STATUS, true)) {
             $query->where('status', $status);
         }
@@ -84,6 +85,19 @@ class ResepApotekController extends Controller implements HasMiddleware
         return redirect()
             ->route('apotek-resep.show', $resep)
             ->with('sukses', 'Resep divalidasi. Stok tersedia untuk seluruh item.');
+    }
+
+    public function diracik(Resep $resep, Request $request, RacikanService $layanan): RedirectResponse
+    {
+        try {
+            $layanan->selesaiDiracik($resep, $request->user());
+        } catch (InvalidArgumentException|StokTidakCukupException $e) {
+            return back()->withErrors(['resep' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('apotek-resep.show', $resep)
+            ->with('sukses', 'Racikan selesai diracik. Stok bahan sudah dipotong.');
     }
 
     public function serahkan(Resep $resep, Request $request, ResepApotekService $layanan): RedirectResponse

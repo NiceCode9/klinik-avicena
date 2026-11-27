@@ -73,6 +73,11 @@
                             @csrf
                             <button type="submit" class="btn btn-primary">Validasi Resep</button>
                         </form>
+                    @elseif ($resep->status === 'divalidasi' && $adaRacikan)
+                        <form method="post" action="{{ route('apotek-resep.diracik', $resep) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-primary">Selesai Diracik</button>
+                        </form>
                     @elseif (! $adaRacikan || $resep->status === 'diracik')
                         <form method="post" action="{{ route('apotek-resep.serahkan', $resep) }}">
                             @csrf

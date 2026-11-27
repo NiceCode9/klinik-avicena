@@ -10,6 +10,7 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::get('resep', [ResepApotekController::class, 'index'])->name('apotek-resep.index');
     Route::get('resep/{resep}', [ResepApotekController::class, 'show'])->name('apotek-resep.show');
     Route::post('resep/{resep}/validasi', [ResepApotekController::class, 'validasi'])->name('apotek-resep.validasi');
+    Route::post('resep/{resep}/diracik', [ResepApotekController::class, 'diracik'])->name('apotek-resep.diracik');
     Route::post('resep/{resep}/serahkan', [ResepApotekController::class, 'serahkan'])->name('apotek-resep.serahkan');
 
     Route::get('stok', [StokController::class, 'index'])->name('stok.index');
