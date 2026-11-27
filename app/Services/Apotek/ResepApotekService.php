@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
 use App\Services\Billing\TagihanService;
 use App\Services\Registrasi\StatusKunjunganService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -99,19 +100,34 @@ class ResepApotekService
         return DB::transaction(function () use ($resep, $oleh) {
             $terkunci = Resep::whereKey($resep->id)->lockForUpdate()->firstOrFail();
 
-            $this->pastikanStatus($terkunci, 'divalidasi');
-            $this->pastikanHanyaReguler($terkunci);
+            $items = $terkunci->resepItem()
+                ->with(['obat', 'racikan', 'pengeluaranResep'])
+                ->get();
+
+            $adaRacikan = $items->contains(fn ($item) => $item->jenis === 'racikan');
+
+            if ($adaRacikan && $terkunci->status === 'divalidasi') {
+                throw new InvalidArgumentException('Racikan belum dikonfirmasi selesai diracik.');
+            }
+
+            $this->pastikanStatus($terkunci, $adaRacikan ? 'diracik' : 'divalidasi');
             $this->pastikanAdaItem($terkunci);
 
-            $items = $terkunci->resepItem()->with('obat')->get();
-
             foreach ($items as $item) {
-                if ($item->obat === null) {
-                    throw new InvalidArgumentException('Obat pada resep tidak ditemukan.');
+                if ($item->jenis === 'reguler') {
+                    if ($item->obat === null) {
+                        throw new InvalidArgumentException('Obat pada resep tidak ditemukan.');
+                    }
+
+                    if ($item->obat->margin_persen === null) {
+                        throw new InvalidArgumentException("Margin obat {$item->obat->nama} belum diisi. Lengkapi margin di Master Obat sebelum menyerahkan resep.");
+                    }
+
+                    continue;
                 }
 
-                if ($item->obat->margin_persen === null) {
-                    throw new InvalidArgumentException("Margin obat {$item->obat->nama} belum diisi. Lengkapi margin di Master Obat sebelum menyerahkan resep.");
+                if ($item->pengeluaranResep->isEmpty()) {
+                    throw new InvalidArgumentException('Racikan belum dikonfirmasi selesai diracik.');
                 }
             }
 
@@ -119,9 +135,32 @@ class ResepApotekService
             $tagihan = $this->tagihan->susunFarmasi($kunjungan);
             $embalase = (string) (Pengaturan::where('kunci', 'embalase')->value('nilai') ?? '0');
 
-            $pengeluaran = [];
-
             foreach ($items as $item) {
+                if ($item->jenis === 'racikan') {
+                    $subtotal = $this->subtotalBatch($item->pengeluaranResep);
+                    $nama = $item->nama_racikan ?? $item->racikan?->nama_menu ?? 'Racikan';
+
+                    $this->tagihan->tambahDetail($tagihan, [
+                        'komponen' => 'obat',
+                        'referensi_tipe' => 'erm_resep_item',
+                        'referensi_id' => $item->id,
+                        'deskripsi' => $nama,
+                        'jumlah' => '1',
+                        'harga_satuan' => $subtotal,
+                    ]);
+
+                    $this->tagihan->tambahDetail($tagihan, [
+                        'komponen' => 'jasa_racik',
+                        'referensi_tipe' => 'erm_resep_item',
+                        'referensi_id' => $item->id,
+                        'deskripsi' => 'Jasa racik',
+                        'jumlah' => '1',
+                        'harga_satuan' => (string) $item->biaya_jasa_racik,
+                    ]);
+
+                    continue;
+                }
+
                 $obat = $item->obat;
                 $dipakai = $this->stok->kurangi($obat, (string) $item->jumlah, 'resep', $item, $oleh);
                 $batch = StokBatch::with('penerimaanDetail.penerimaan')
@@ -135,7 +174,7 @@ class ResepApotekService
                     $baris = $batch->get($batchId);
                     $harga = $this->harga->perBatch($baris, $obat);
 
-                    $pengeluaran[] = PengeluaranResep::create([
+                    PengeluaranResep::create([
                         'resep_item_id' => $item->id,
                         'stok_batch_id' => $baris->id,
                         'obat_id' => $obat->id,
@@ -176,6 +215,12 @@ class ResepApotekService
 
             LogAktivitas::catat($oleh, 'serahkan_resep', 'erm_resep', $terkunci->id);
 
+            $pengeluaran = PengeluaranResep::query()
+                ->whereIn('resep_item_id', $items->pluck('id'))
+                ->orderBy('id')
+                ->get()
+                ->all();
+
             ResepDiserahkan::dispatch($terkunci->refresh(), $pengeluaran);
 
             if ($this->semuaResepDiserahkan($kunjungan)) {
@@ -184,6 +229,20 @@ class ResepApotekService
 
             return $pengeluaran;
         }, 3);
+    }
+
+    /**
+     * @param  Collection<int, PengeluaranResep>  $pengeluaran
+     */
+    private function subtotalBatch(Collection $pengeluaran): string
+    {
+        $subtotal = '0';
+
+        foreach ($pengeluaran as $baris) {
+            $subtotal = bcadd($subtotal, bcmul((string) $baris->jumlah, (string) $baris->harga_jual_satuan, 6), 6);
+        }
+
+        return number_format(round((float) $subtotal, 2), 2, '.', '');
     }
 
     private function semuaResepDiserahkan(Kunjungan $kunjungan): bool

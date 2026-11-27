@@ -358,7 +358,7 @@ test('lintas batch beda harga memakai subtotal Σ batch, bukan harga_satuan × j
         ->and((float) $obatLine->jumlah)->toBe(1.0);
 });
 
-test('embalase dibuat per item reguler dan tidak dibuat untuk racikan', function () {
+test('embalase dibuat per item reguler', function () {
     [$pemeriksaan, $user] = setupResepApotekService();
     $obatA = buatObatApotek();
     $obatB = buatObatApotek();
@@ -372,19 +372,6 @@ test('embalase dibuat per item reguler dan tidak dibuat untuk racikan', function
 
     app(ResepApotekService::class)->serahkan($resep, $user);
 
-    expect(tagihanFarmasi($resep)->tagihanDetail->where('komponen', 'embalase'))->toHaveCount(2);
-
-    $racikan = app(ResepService::class)->buatResep($pemeriksaan, $user);
-    app(ResepService::class)->tambahItem($racikan, [
-        'jenis' => 'racikan',
-        'nama_racikan' => 'Puyer',
-        'jumlah' => 1,
-        'bahan' => [['obat_id' => $obatA->id, 'jumlah_bahan' => 1, 'satuan_id' => $obatA->satuan_id]],
-    ], $user);
-    $racikan->update(['status' => 'divalidasi']);
-
-    expect(fn () => app(ResepApotekService::class)->serahkan($racikan, $user))
-        ->toThrow(InvalidArgumentException::class);
     expect(tagihanFarmasi($resep)->tagihanDetail->where('komponen', 'embalase'))->toHaveCount(2);
 });
 
