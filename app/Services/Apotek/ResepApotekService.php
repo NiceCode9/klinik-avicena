@@ -57,17 +57,24 @@ class ResepApotekService
             $this->pastikanAdaItem($terkunci);
 
             $stok = $this->stokPerItem($terkunci);
+            $butuh = [];
+            $nama = [];
 
             foreach ($terkunci->resepItem()->with('obat')->get() as $item) {
                 if ($item->obat === null) {
                     throw new InvalidArgumentException('Obat pada resep tidak ditemukan.');
                 }
 
-                $tersedia = $stok[$item->obat_id] ?? '0.00';
+                $butuh[$item->obat_id] = bcadd($butuh[$item->obat_id] ?? '0', (string) $item->jumlah, 2);
+                $nama[$item->obat_id] = $item->obat->nama;
+            }
 
-                if (bccomp($tersedia, (string) $item->jumlah, 2) < 0) {
+            foreach ($butuh as $obatId => $jumlah) {
+                $tersedia = $stok[$obatId] ?? '0.00';
+
+                if (bccomp($tersedia, $jumlah, 2) < 0) {
                     throw new StokTidakCukupException(
-                        "Stok {$item->obat->nama} tidak mencukupi: diminta {$item->jumlah}, tersedia {$tersedia}."
+                        "Stok {$nama[$obatId]} tidak mencukupi: diminta {$jumlah}, tersedia {$tersedia}."
                     );
                 }
             }

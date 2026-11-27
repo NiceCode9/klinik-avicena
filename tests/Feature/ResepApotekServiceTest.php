@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
 use App\Services\Apotek\ResepApotekService;
 use App\Services\Apotek\StokService;
+use App\Services\Billing\TagihanService;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\ResepService;
 use App\Services\Registrasi\AntreanService;
@@ -158,6 +159,21 @@ test('validasi menolak stok kurang tanpa mengubah status', function () {
     expect($resep->fresh()->status)->toBe('diterbitkan');
 });
 
+test('validasi menjumlahkan kebutuhan obat yang muncul di beberapa item', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '8', '10000');
+    $resep = buatResepReguler($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 5],
+        ['obat_id' => $obat->id, 'jumlah' => 5],
+    ]);
+
+    expect(fn () => app(ResepApotekService::class)->validasi($resep, $user))
+        ->toThrow(StokTidakCukupException::class);
+
+    expect($resep->fresh()->status)->toBe('diterbitkan');
+});
+
 test('validasi menolak resep racikan dan resep tanpa item', function () {
     [$pemeriksaan, $user] = setupResepApotekService();
     $obat = buatObatApotek();
@@ -247,6 +263,10 @@ test('stok kurang pada item kedua membatalkan seluruh penyerahan', function () {
         ['obat_id' => $obatA->id, 'jumlah' => 10],
         ['obat_id' => $obatB->id, 'jumlah' => 10],
     ]);
+    Pengaturan::updateOrCreate(['kunci' => 'uang_kopi'], ['nilai' => '1000']);
+    $tagihan = app(TagihanService::class)->susunFarmasi($pemeriksaan->kunjungan);
+    $jumlahDetail = $tagihan->tagihanDetail()->count();
+    $total = $tagihan->fresh()->total;
     app(StokService::class)->kurangi($obatB, '5', 'resep', $obatB);
     Event::fake([ResepDiserahkan::class]);
 
@@ -255,7 +275,8 @@ test('stok kurang pada item kedua membatalkan seluruh penyerahan', function () {
 
     expect((float) $batchA->fresh()->jumlah_sisa)->toBe(10.0)
         ->and(PengeluaranResep::count())->toBe(0)
-        ->and(Tagihan::count())->toBe(0)
+        ->and(tagihanFarmasi($resep)->tagihanDetail()->count())->toBe($jumlahDetail)
+        ->and(tagihanFarmasi($resep)->total)->toBe($total)
         ->and($resep->fresh()->status)->toBe('divalidasi');
 
     Event::assertNotDispatched(ResepDiserahkan::class);
