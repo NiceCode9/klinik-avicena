@@ -126,6 +126,7 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 25 Nov 2026**: kode 5.2b selesai (migration `2026_11_24_000001_margin_obat_di_master`, margin di master obat, harga jual tidak lagi disimpan di batch); penyesuaian 5.4 sampai 5.6 menyusul.
 **Status 26 Nov 2026**: 5.3 selesai: halaman stok per obat, detail batch + kartu stok (filter batch), pencarian nama, filter menipis/kedaluwarsa, banner live, command harian `apotek:peringatan-stok` mencatat ringkasan; 11 tes termasuk hitungan query.
 **Status 27 Nov 2026**: banner stok dihitung live tanpa cache; command harian tetap sebagai pemeriksaan dan log (D48).
+**Status 27 Nov 2026**: 5.5 racikan selesai: potong stok bahan atomik, harga batch dan jasa racik flat disnapshot, validasi/serahkan/UI resep racikan dan campuran.
 
 ## Fase 6 — Billing / Kasir
 
