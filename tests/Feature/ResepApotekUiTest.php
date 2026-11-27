@@ -204,7 +204,7 @@ test('validasi stok kurang menampilkan pesan kesalahan', function () {
     expect($resep->fresh()->status)->toBe('diterbitkan');
 });
 
-test('resep racikan menampilkan peringatan dan tidak bisa diserahkan', function () {
+test('resep racikan dapat divalidasi dari halaman apotek', function () {
     [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
     $obat = buatObatApotekUi();
     buatBatchApotekUi($obat, '10', '10000');
@@ -219,11 +219,17 @@ test('resep racikan menampilkan peringatan dan tidak bisa diserahkan', function 
     $this->actingAs($apoteker)
         ->get(route('apotek-resep.show', $resep))
         ->assertOk()
-        ->assertSee('racikan')
-        ->assertDontSee('Validasi Resep');
+        ->assertSee('Validasi Resep')
+        ->assertDontSee('tahap berikutnya');
 
     $this->actingAs($apoteker)
-        ->from(route('apotek-resep.show', $resep))
         ->post(route('apotek-resep.validasi', $resep))
-        ->assertSessionHasErrors('resep');
+        ->assertRedirect(route('apotek-resep.show', $resep));
+
+    expect($resep->fresh()->status)->toBe('divalidasi');
+
+    $this->actingAs($apoteker)
+        ->get(route('apotek-resep.show', $resep))
+        ->assertOk()
+        ->assertDontSee('Serahkan Obat');
 });

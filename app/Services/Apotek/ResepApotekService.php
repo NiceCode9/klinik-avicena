@@ -6,6 +6,7 @@ use App\Events\ResepDiserahkan;
 use App\Models\Apotek\PengeluaranResep;
 use App\Models\Apotek\StokBatch;
 use App\Models\Erm\Resep;
+use App\Models\Master\Obat;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
@@ -31,7 +32,15 @@ class ResepApotekService
      */
     public function stokPerItem(Resep $resep): array
     {
-        $obatIds = $resep->resepItem()->pluck('obat_id')->filter()->unique()->all();
+        $obatIds = $resep->resepItem()
+            ->with(['resepRacikanBahan'])
+            ->get()
+            ->flatMap(fn ($item) => $item->jenis === 'reguler'
+                ? [$item->obat_id]
+                : $item->resepRacikanBahan->pluck('obat_id'))
+            ->filter()
+            ->unique()
+            ->all();
 
         if ($obatIds === []) {
             return [];
@@ -54,20 +63,34 @@ class ResepApotekService
             $terkunci = Resep::whereKey($resep->id)->lockForUpdate()->firstOrFail();
 
             $this->pastikanStatus($terkunci, 'diterbitkan');
-            $this->pastikanHanyaReguler($terkunci);
             $this->pastikanAdaItem($terkunci);
 
             $stok = $this->stokPerItem($terkunci);
             $butuh = [];
             $nama = [];
 
-            foreach ($terkunci->resepItem()->with('obat')->get() as $item) {
-                if ($item->obat === null) {
-                    throw new InvalidArgumentException('Obat pada resep tidak ditemukan.');
+            foreach ($terkunci->resepItem()->with(['obat', 'resepRacikanBahan.obat'])->get() as $item) {
+                if ($item->jenis === 'reguler') {
+                    if ($item->obat === null) {
+                        throw new InvalidArgumentException('Obat pada resep tidak ditemukan.');
+                    }
+
+                    $this->tambahKebutuhan($butuh, $nama, $item->obat, (string) $item->jumlah);
+
+                    continue;
                 }
 
-                $butuh[$item->obat_id] = bcadd($butuh[$item->obat_id] ?? '0', (string) $item->jumlah, 2);
-                $nama[$item->obat_id] = $item->obat->nama;
+                if ($item->resepRacikanBahan->isEmpty()) {
+                    throw new InvalidArgumentException('Racikan wajib memiliki minimal satu bahan.');
+                }
+
+                foreach ($item->resepRacikanBahan as $bahan) {
+                    if ($bahan->obat === null) {
+                        throw new InvalidArgumentException('Obat bahan racikan tidak ditemukan.');
+                    }
+
+                    $this->tambahKebutuhan($butuh, $nama, $bahan->obat, (string) $bahan->jumlah_bahan);
+                }
             }
 
             foreach ($butuh as $obatId => $jumlah) {
@@ -259,11 +282,14 @@ class ResepApotekService
         }
     }
 
-    private function pastikanHanyaReguler(Resep $resep): void
+    /**
+     * @param  array<int, string>  $butuh
+     * @param  array<int, string>  $nama
+     */
+    private function tambahKebutuhan(array &$butuh, array &$nama, Obat $obat, string $jumlah): void
     {
-        if ($resep->resepItem()->where('jenis', '!=', 'reguler')->exists()) {
-            throw new InvalidArgumentException('Resep ini memuat item racikan. Validasi dan penyerahan racikan tersedia pada tahap berikutnya.');
-        }
+        $butuh[$obat->id] = bcadd($butuh[$obat->id] ?? '0', $jumlah, 2);
+        $nama[$obat->id] = $obat->nama;
     }
 
     private function pastikanAdaItem(Resep $resep): void

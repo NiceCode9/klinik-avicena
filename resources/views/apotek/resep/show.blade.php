@@ -22,7 +22,7 @@
         $adaRacikan = $resep->resepItem->contains('jenis', 'racikan');
         $badge = [
             'diterbitkan' => ['warning', 'Menunggu validasi'],
-            'divalidasi' => ['info', 'Siap diserahkan'],
+            'divalidasi' => $adaRacikan ? ['info', 'Siap diracik'] : ['info', 'Siap diserahkan'],
             'diracik' => ['info', 'Diracik'],
             'diserahkan' => ['success', 'Diserahkan'],
             'batal' => ['secondary', 'Batal'],
@@ -64,14 +64,8 @@
                     <div>{{ $resep->diserahkan_pada?->format('d-m-Y H:i') ?? '-' }}</div>
                 </div>
             </div>
-
-            @if ($adaRacikan)
-                <div class="alert alert-warning mt-3 mb-0">
-                    Resep ini memuat item racikan. Validasi dan penyerahan racikan tersedia pada tahap berikutnya.
-                </div>
-            @endif
         </div>
-        @if (! $adaRacikan && in_array($resep->status, ['diterbitkan', 'divalidasi'], true))
+        @if (in_array($resep->status, ['diterbitkan', 'divalidasi', 'diracik'], true))
             @izin('apotek.resep', 'ubah')
                 <div class="card-footer d-flex gap-2">
                     @if ($resep->status === 'diterbitkan')
@@ -79,7 +73,7 @@
                             @csrf
                             <button type="submit" class="btn btn-primary">Validasi Resep</button>
                         </form>
-                    @else
+                    @elseif (! $adaRacikan || $resep->status === 'diracik')
                         <form method="post" action="{{ route('apotek-resep.serahkan', $resep) }}">
                             @csrf
                             <button type="submit" class="btn btn-success">Serahkan Obat</button>

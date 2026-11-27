@@ -8,6 +8,7 @@ use App\Models\Apotek\StokBatch;
 use App\Models\Billing\Tagihan;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
+use App\Models\Erm\ResepItem;
 use App\Models\Master\Dokter;
 use App\Models\Master\KategoriObat;
 use App\Models\Master\Obat;
@@ -114,6 +115,17 @@ function buatResepReguler(Pemeriksaan $pemeriksaan, User $oleh, array $items): R
     return $resep->fresh(['resepItem.obat']);
 }
 
+function buatResepApotekRacikan(Pemeriksaan $pemeriksaan, User $oleh, array $items): Resep
+{
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $oleh);
+
+    foreach ($items as $item) {
+        app(ResepService::class)->tambahItem($resep, $item + ['jenis' => 'racikan'], $oleh);
+    }
+
+    return $resep->fresh(['resepItem.resepRacikanBahan.obat']);
+}
+
 test('stokPerItem hanya menjumlahkan batch belum kedaluwarsa', function () {
     [$pemeriksaan, $user] = setupResepApotekService();
     $obat = buatObatApotek();
@@ -174,25 +186,100 @@ test('validasi menjumlahkan kebutuhan obat yang muncul di beberapa item', functi
     expect($resep->fresh()->status)->toBe('diterbitkan');
 });
 
-test('validasi menolak resep racikan dan resep tanpa item', function () {
+test('validasi menolak resep tanpa item', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+
+    $kosong = buatResepReguler($pemeriksaan, $user, []);
+
+    expect(fn () => app(ResepApotekService::class)->validasi($kosong, $user))
+        ->toThrow(InvalidArgumentException::class, 'Resep tidak memiliki item.');
+});
+
+test('validasi menerima racikan dan memeriksa stok bahan', function () {
     [$pemeriksaan, $user] = setupResepApotekService();
     $obat = buatObatApotek();
     buatBatchApotek($obat, '10', '10000');
+    $resep = buatResepApotekRacikan($pemeriksaan, $user, [[
+        'nama_racikan' => 'Puyer',
+        'jumlah' => 10,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 3, 'satuan_id' => $obat->satuan_id]],
+    ]]);
 
-    $kosong = buatResepReguler($pemeriksaan, $user, []);
-    expect(fn () => app(ResepApotekService::class)->validasi($kosong, $user))
-        ->toThrow(InvalidArgumentException::class, 'Resep tidak memiliki item.');
+    $hasil = app(ResepApotekService::class)->validasi($resep, $user);
 
-    $racikan = app(ResepService::class)->buatResep($pemeriksaan, $user);
-    app(ResepService::class)->tambahItem($racikan, [
+    expect($hasil->status)->toBe('divalidasi')
+        ->and((float) StokBatch::first()->jumlah_sisa)->toBe(10.0);
+});
+
+test('validasi menolak bahan racikan yang kurang tanpa mengubah status', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '5', '10000');
+    $resep = buatResepApotekRacikan($pemeriksaan, $user, [[
+        'nama_racikan' => 'Puyer',
+        'jumlah' => 10,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 10, 'satuan_id' => $obat->satuan_id]],
+    ]]);
+
+    expect(fn () => app(ResepApotekService::class)->validasi($resep, $user))
+        ->toThrow(StokTidakCukupException::class);
+
+    expect($resep->fresh()->status)->toBe('diterbitkan')
+        ->and((float) StokBatch::first()->jumlah_sisa)->toBe(5.0);
+});
+
+test('validasi menjumlahkan kebutuhan reguler dan bahan racikan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '10', '10000');
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    app(ResepService::class)->tambahItem($resep, [
+        'jenis' => 'reguler',
+        'obat_id' => $obat->id,
+        'jumlah' => 5,
+    ], $user);
+    app(ResepService::class)->tambahItem($resep, [
         'jenis' => 'racikan',
         'nama_racikan' => 'Puyer',
-        'jumlah' => 1,
-        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 1, 'satuan_id' => $obat->satuan_id]],
+        'jumlah' => 10,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 6, 'satuan_id' => $obat->satuan_id]],
     ], $user);
 
-    expect(fn () => app(ResepApotekService::class)->validasi($racikan, $user))
-        ->toThrow(InvalidArgumentException::class);
+    expect(fn () => app(ResepApotekService::class)->validasi($resep, $user))
+        ->toThrow(StokTidakCukupException::class);
+
+    expect($resep->fresh()->status)->toBe('diterbitkan');
+});
+
+test('stokPerItem menyertakan obat bahan racikan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '7', '10000');
+    $resep = buatResepApotekRacikan($pemeriksaan, $user, [[
+        'nama_racikan' => 'Puyer',
+        'jumlah' => 10,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 3, 'satuan_id' => $obat->satuan_id]],
+    ]]);
+
+    expect(app(ResepApotekService::class)->stokPerItem($resep)[$obat->id])->toBe('7.00');
+});
+
+test('validasi menolak racikan tanpa bahan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $resep = app(ResepService::class)->buatResep($pemeriksaan, $user);
+    ResepItem::create([
+        'resep_id' => $resep->id,
+        'jenis' => 'racikan',
+        'nama_racikan' => 'Tanpa Bahan',
+        'jumlah' => 1,
+        'harga_satuan' => 0,
+        'biaya_jasa_racik' => 0,
+    ]);
+
+    expect(fn () => app(ResepApotekService::class)->validasi($resep, $user))
+        ->toThrow(InvalidArgumentException::class, 'minimal satu bahan');
+
+    expect($resep->fresh()->status)->toBe('diterbitkan');
 });
 
 test('validasi menolak status selain diterbitkan', function () {
