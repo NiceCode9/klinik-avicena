@@ -6,7 +6,6 @@ use App\Events\ResepDiserahkan;
 use App\Models\Apotek\PengeluaranResep;
 use App\Models\Apotek\StokBatch;
 use App\Models\Erm\Resep;
-use App\Models\Master\Obat;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
@@ -23,6 +22,7 @@ class ResepApotekService
         private StokService $stok,
         private TagihanService $tagihan,
         private StatusKunjunganService $statusKunjungan,
+        private HargaJualService $harga,
     ) {}
 
     /**
@@ -133,7 +133,7 @@ class ResepApotekService
 
                 foreach ($dipakai as $batchId => $jumlahBatch) {
                     $baris = $batch->get($batchId);
-                    $harga = $this->hargaJual($baris, $obat);
+                    $harga = $this->harga->perBatch($baris, $obat);
 
                     $pengeluaran[] = PengeluaranResep::create([
                         'resep_item_id' => $item->id,
@@ -147,7 +147,7 @@ class ResepApotekService
                 }
 
                 $subtotal = number_format(round((float) $subtotal, 2), 2, '.', '');
-                $item->update(['harga_satuan' => $this->bagi($subtotal, (string) $item->jumlah)]);
+                $item->update(['harga_satuan' => $this->harga->bagi($subtotal, (string) $item->jumlah)]);
 
                 $this->tagihan->tambahDetail($tagihan, [
                     'komponen' => 'obat',
@@ -184,25 +184,6 @@ class ResepApotekService
 
             return $pengeluaran;
         }, 3);
-    }
-
-    private function hargaJual(StokBatch $batch, Obat $obat): string
-    {
-        $ppn = $batch->penerimaanDetail?->penerimaan?->ppn_persen;
-        $faktorPpn = $ppn === null ? '1' : bcadd('1', bcdiv((string) $ppn, '100', 6), 6);
-        $faktorMargin = bcadd('1', bcdiv((string) $obat->margin_persen, '100', 6), 6);
-        $harga = bcmul(bcmul((string) $batch->harga_beli, $faktorPpn, 6), $faktorMargin, 6);
-
-        return number_format(round((float) $harga, 2), 2, '.', '');
-    }
-
-    private function bagi(string $subtotal, string $jumlah): string
-    {
-        if (bccomp($jumlah, '0', 2) <= 0) {
-            return '0.00';
-        }
-
-        return number_format(round((float) bcdiv($subtotal, $jumlah, 6), 2), 2, '.', '');
     }
 
     private function semuaResepDiserahkan(Kunjungan $kunjungan): bool
