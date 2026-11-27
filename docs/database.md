@@ -314,7 +314,7 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - Aturan app-level baru: kolom pemetaan boleh kosong, tetapi item belum terpetakan **tidak boleh dikirim** (status `gagal` dengan pesan jelas); satu `ServiceRequest` per kode pemeriksaan; `Specimen.type` wajib sebelum kirim lab.
 - Skrip DDL setara: `docs/schema-delta-satusehat.sql` (sudah diuji pada MariaDB 10.11 di atas schema dasar).
 
-## Migration `2026_11_01_000001_alur_apotek_kasir_lab` (rencana, total **62 tabel**)
+## Migration `2026_11_01_000001_alur_apotek_kasir_lab` (sudah dijalankan, total **62 tabel**)
 - **Tabel baru**: `bil_shift`, `bil_setoran_dokter`.
 - **Kolom baru**: `mtr_obat` (`zat_aktif`, `komposisi`); `mtr_pemeriksaan_lab.kategori` enum(`lab`,`radiologi`); `reg_ttv` (`frekuensi_napas`, `gula_darah`, `skala_nyeri`); `erm_pemeriksaan` (`tarif_konsultasi`, `riwayat_kesehatan`); `apt_penerimaan.ppn_persen`; `apt_stok_batch.harga_jual`; `apt_pengeluaran_resep.harga_jual_satuan`; `bil_tagihan.jenis`; `bil_pembayaran` (`shift_id`, `nama_bank`, `nama_pengirim`).
 - **Tanpa kolom baru**: cara pulang memakai kolom yang sudah ada di `reg_kunjungan` (`kode_cara_keluar`, `nama_cara_keluar`).
@@ -323,7 +323,7 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - **Unik diubah**: `bil_tagihan` dari `(kunjungan_id)` menjadi `(kunjungan_id, jenis)`.
 - Aturan app-level baru: satu shift terbuka per akun; pembayaran wajib shift; hasil lab dikunci saat verifikasi; `selesai` menunggu kedua tagihan lunas. ~~Harga batch tidak berubah setelah dibuat.~~ **Digantikan D47.**
 
-## Migration `2026_11_24_000001_margin_obat_di_master` (rencana, total tetap **62 tabel**)
+## Migration `2026_11_24_000001_margin_obat_di_master` (sudah dijalankan 25 Nov 2026, total tetap **62 tabel**)
 - **Kolom baru**: `mtr_obat.margin_persen` decimal(5,2) nullable (0–100; wajib diisi lewat Master Obat, nullable untuk baris lama/impor).
 - **Kolom dihapus**: `apt_stok_batch.harga_jual` (D47; harga jual tidak lagi disimpan di batch).
 - Aturan app-level baru: harga jual dihitung saat penyerahan/penjualan dari `HNA batch × (1 + ppn_persen/100) × (1 + margin_persen/100)`; margin kosong menolak transaksi; perubahan margin hanya berlaku untuk transaksi berikutnya; snapshot harga ke `apt_pengeluaran_resep.harga_jual_satuan`, `erm_resep_item.harga_satuan`, dan `apt_penjualan_umum_detail.harga_satuan`.

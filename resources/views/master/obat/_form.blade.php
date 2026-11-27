@@ -63,7 +63,7 @@
 </div>
 
 <div class="row">
-    <div class="col-md-6 mb-3">
+    <div class="col-md-4 mb-3">
         <label for="golongan" class="form-label">Golongan</label>
         <select id="golongan" name="golongan" class="form-select @error('golongan') is-invalid @enderror">
             @foreach (\App\Models\Master\Obat::GOLONGAN as $nilai => $label)
@@ -77,7 +77,17 @@
         @enderror
     </div>
 
-    <div class="col-md-6 mb-3">
+    <div class="col-md-4 mb-3">
+        <label for="margin_persen" class="form-label">Margin (%)</label>
+        <input type="number" id="margin_persen" name="margin_persen" min="0" max="100" step="0.01"
+            class="form-control @error('margin_persen') is-invalid @enderror"
+            value="{{ old('margin_persen', $obat->margin_persen ?? '') }}">
+        @error('margin_persen')
+            <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="col-md-4 mb-3">
         <label for="stok_minimum" class="form-label">Stok Minimum</label>
         <input type="number" id="stok_minimum" name="stok_minimum" min="0" step="0.01"
             class="form-control @error('stok_minimum') is-invalid @enderror"

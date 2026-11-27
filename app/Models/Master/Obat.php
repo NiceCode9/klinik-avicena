@@ -33,6 +33,7 @@ class Obat extends ModelDasar
     protected function casts(): array
     {
         return [
+            'margin_persen' => 'decimal:2',
             'stok_minimum' => 'decimal:2',
             'aktif' => 'boolean',
         ];

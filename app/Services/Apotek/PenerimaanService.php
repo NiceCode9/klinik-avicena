@@ -7,7 +7,6 @@ use App\Models\Apotek\PenerimaanDetail;
 use App\Models\Master\Obat;
 use App\Models\Master\Supplier;
 use App\Models\Sys\LogAktivitas;
-use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -67,11 +66,7 @@ class PenerimaanService
                     'harga_beli' => $baris['harga_beli'],
                 ]);
 
-                $this->stok->tambahBatch(
-                    $detail,
-                    $this->hargaJual($obat, (string) $baris['harga_beli'], $ppn),
-                    $oleh,
-                );
+                $this->stok->tambahBatch($detail, $oleh);
 
                 $subtotal = bcadd(
                     $subtotal,
@@ -87,14 +82,6 @@ class PenerimaanService
 
             return $penerimaan->refresh();
         });
-    }
-
-    private function hargaJual(Obat $obat, string $hargaBeli, ?string $ppn): string
-    {
-        $margin = (string) (Pengaturan::where('kunci', 'margin_'.$obat->golongan)->value('nilai') ?? '0');
-        $harga = bcmul($hargaBeli, $this->faktor($margin), 4);
-
-        return $ppn === null ? $harga : bcmul($harga, $this->faktor($ppn), 4);
     }
 
     private function faktor(string $persen): string

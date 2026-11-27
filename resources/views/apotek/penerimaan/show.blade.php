@@ -59,7 +59,6 @@
                             <th>Kedaluwarsa</th>
                             <th class="text-end">Jumlah</th>
                             <th class="text-end">HNA</th>
-                            <th class="text-end">Harga Jual Batch</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -70,9 +69,6 @@
                                 <td>{{ $detail->tanggal_kedaluwarsa->format('d-m-Y') }}</td>
                                 <td class="text-end">{{ rtrim(rtrim($detail->jumlah, '0'), '.') }}</td>
                                 <td class="text-end">{{ number_format($detail->harga_beli, 0, ',', '.') }}</td>
-                                <td class="text-end">
-                                    {{ number_format($detail->stokBatch->first()?->harga_jual ?? 0, 0, ',', '.') }}
-                                </td>
                             </tr>
                         @endforeach
                     </tbody>

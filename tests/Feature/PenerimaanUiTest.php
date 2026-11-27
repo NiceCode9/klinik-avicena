@@ -152,7 +152,8 @@ test('daftar dan rincian menampilkan faktur', function () {
         ->assertSee('F-001')->assertSee('PT Farma');
 
     $this->actingAs($pengguna)->get(route('penerimaan.show', $penerimaan))->assertOk()
-        ->assertSee('F-001')->assertSee('PT Farma')->assertSee('10.000');
+        ->assertSee('F-001')->assertSee('PT Farma')->assertSee('10.000')
+        ->assertDontSee('Harga Jual');
 });
 
 function obatCariUi(string $nama, string $kode, Satuan $satuan, bool $aktif = true): Obat

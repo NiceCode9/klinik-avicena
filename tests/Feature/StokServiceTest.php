@@ -23,7 +23,7 @@ function buatObatStok(): Obat
     ]);
 }
 
-function terimaStok(Obat $obat, string $jumlah, string $kedaluwarsa, string $hargaJual = '1500'): StokBatch
+function terimaStok(Obat $obat, string $jumlah, string $kedaluwarsa): StokBatch
 {
     $supplier = Supplier::firstOrCreate(['nama' => 'Supplier Stok']);
     $penerimaan = Penerimaan::create([
@@ -41,7 +41,7 @@ function terimaStok(Obat $obat, string $jumlah, string $kedaluwarsa, string $har
         'harga_beli' => '1000',
     ]);
 
-    return app(StokService::class)->tambahBatch($detail, $hargaJual);
+    return app(StokService::class)->tambahBatch($detail);
 }
 
 test('tambah batch mencatat batch dan mutasi penerimaan', function () {
@@ -49,8 +49,7 @@ test('tambah batch mencatat batch dan mutasi penerimaan', function () {
     $batch = terimaStok($obat, '10', today()->addYear()->toDateString());
 
     expect($batch->jumlah_masuk)->toBe('10.00')
-        ->and($batch->jumlah_sisa)->toBe('10.00')
-        ->and($batch->harga_jual)->toBe('1500.00');
+        ->and($batch->jumlah_sisa)->toBe('10.00');
 
     $mutasi = MutasiStok::where('stok_batch_id', $batch->id)->sole();
 

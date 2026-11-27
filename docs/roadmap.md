@@ -112,8 +112,8 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 |---|---|
 | `StokService`: tambah batch, kurangi FEFO, mutasi, tes (habis, lintas batch, kedaluwarsa, konkurensi) | L |
 | Obat masuk (faktur, bets, kedaluwarsa, HNA, PPN faktur) | M |
-| 5.2b Revisi margin: `mtr_obat.margin_persen`, hapus harga jual di batch, hentikan hitung harga saat terima (D47) | S |
-| Kartu stok / laporan mutasi, peringatan stok minimum & mendekati kedaluwarsa | M |
+| 5.2b Revisi margin: `mtr_obat.margin_persen`, hapus harga jual di batch, hentikan hitung harga saat terima (D47), selesai 25 Nov 2026 | S |
+| Kartu stok / laporan mutasi, peringatan stok minimum & mendekati kedaluwarsa (D48), selesai 26 Nov 2026 | M |
 | Validasi & penyerahan e-resep reguler (harga dihitung & embalase saat serah) | M |
 | Racikan: potong stok per bahan saat selesai diracik + jasa racik flat per item | L |
 | Penjualan umum (tanpa resep, hanya harga jual) | M |
@@ -123,7 +123,9 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Selesai bila**: stok sistem selalu = jumlah mutasi; FEFO benar; racikan memotong semua bahan atomik (semua atau tidak sama sekali); harga jual dihitung saat penyerahan/penjualan dan perubahan margin tidak mengubah transaksi lama; retur & opname tercatat di mutasi.
 
 **Status 15 Nov 2026**: 5.1 `StokService` selesai, 10 tes termasuk konkurensi; 5.2 Obat Masuk selesai, 18 tes termasuk izin apoteker.
-**Status 24 Nov 2026**: dokumen revisi margin (D47) selesai; kode 5.2b dan penyesuaian 5.4–5.6 menyusul.
+**Status 25 Nov 2026**: kode 5.2b selesai (migration `2026_11_24_000001_margin_obat_di_master`, margin di master obat, harga jual tidak lagi disimpan di batch); penyesuaian 5.4 sampai 5.6 menyusul.
+**Status 26 Nov 2026**: 5.3 selesai: halaman stok per obat, detail batch + kartu stok (filter batch), pencarian nama, filter menipis/kedaluwarsa, banner live, command harian `apotek:peringatan-stok` mencatat ringkasan; 11 tes termasuk hitungan query.
+**Status 27 Nov 2026**: banner stok dihitung live tanpa cache; command harian tetap sebagai pemeriksaan dan log (D48).
 
 ## Fase 6 — Billing / Kasir
 

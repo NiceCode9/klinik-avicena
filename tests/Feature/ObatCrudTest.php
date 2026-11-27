@@ -20,6 +20,7 @@ function dataObat(Satuan $satuan, array $ganti = []): array
         'nama' => 'Paracetamol 500 mg',
         'satuan_id' => $satuan->id,
         'golongan' => 'bebas',
+        'margin_persen' => '10',
         'stok_minimum' => '20',
         'aktif' => '1',
     ];
@@ -113,6 +114,48 @@ test('pengguna dengan hak dapat menghapus obat (soft delete)', function () {
         ->assertRedirect(route('obat.index'));
 
     $this->assertSoftDeleted('mtr_obat', ['id' => $obat->id]);
+});
+
+test('margin 0 dan 100 diterima', function () {
+    $satuan = Satuan::create(['nama' => 'Tablet']);
+    $pengguna = penggunaDenganIzin(['dasbor', 'master.obat']);
+
+    $this->actingAs($pengguna)
+        ->post(route('obat.store'), dataObat($satuan, ['kode' => 'OBT-000', 'margin_persen' => '0']))
+        ->assertRedirect(route('obat.index'));
+
+    $this->actingAs($pengguna)
+        ->post(route('obat.store'), dataObat($satuan, ['kode' => 'OBT-100', 'margin_persen' => '100']))
+        ->assertRedirect(route('obat.index'));
+
+    expect(Obat::where('kode', 'OBT-000')->value('margin_persen'))->toBe('0.00')
+        ->and(Obat::where('kode', 'OBT-100')->value('margin_persen'))->toBe('100.00');
+});
+
+test('margin wajib dan harus di antara 0 sampai 100', function () {
+    $satuan = Satuan::create(['nama' => 'Tablet']);
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.obat']));
+
+    $this->post(route('obat.store'), dataObat($satuan, ['margin_persen' => '-0.01']))
+        ->assertSessionHasErrors('margin_persen');
+    $this->post(route('obat.store'), dataObat($satuan, ['margin_persen' => '100.01']))
+        ->assertSessionHasErrors('margin_persen');
+    $this->post(route('obat.store'), dataObat($satuan, ['margin_persen' => '']))
+        ->assertSessionHasErrors('margin_persen');
+
+    expect(Obat::count())->toBe(0);
+});
+
+test('obat lama tanpa margin tetap valid dan tampil di daftar', function () {
+    $satuan = Satuan::create(['nama' => 'Tablet']);
+    $obat = Obat::create(['kode' => 'OBT-LEGACY', 'nama' => 'Obat Lama', 'satuan_id' => $satuan->id]);
+
+    expect($obat->fresh()->margin_persen)->toBeNull();
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.obat']))
+        ->get(route('obat.index'))
+        ->assertOk()
+        ->assertSee('Obat Lama');
 });
 
 test('kolom pemetaan KFA tersimpan', function () {

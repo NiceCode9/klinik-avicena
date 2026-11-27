@@ -7,10 +7,10 @@ use App\Models\Apotek\StokBatch;
 use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
-use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Apotek\PenerimaanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -133,9 +133,7 @@ test('kedaluwarsa di masa lalu ditolak', function () {
     expect(Penerimaan::count())->toBe(0);
 });
 
-test('harga jual batch memakai ppn faktur bila diisi', function () {
-    Pengaturan::create(['kunci' => 'margin_bebas', 'nilai' => '10']);
-
+test('total faktur memakai ppn bila diisi', function () {
     $supplier = Supplier::create(['nama' => 'PT Farma']);
     $obat = buatObatPenerimaan();
     $oleh = User::factory()->create();
@@ -143,15 +141,10 @@ test('harga jual batch memakai ppn faktur bila diisi', function () {
     $data = dataPenerimaan($supplier, [barisPenerimaan($obat, '2', '10000')], ['ppn_persen' => '11']);
     $penerimaan = app(PenerimaanService::class)->simpan($data, $oleh);
 
-    $batch = StokBatch::where('obat_id', $obat->id)->sole();
-
-    expect($batch->harga_jual)->toBe('12210.00')
-        ->and($penerimaan->total)->toBe('22200.00');
+    expect($penerimaan->total)->toBe('22200.00');
 });
 
 test('ppn kosong berarti hna sudah termasuk ppn', function () {
-    Pengaturan::create(['kunci' => 'margin_bebas', 'nilai' => '10']);
-
     $supplier = Supplier::create(['nama' => 'PT Farma']);
     $obat = buatObatPenerimaan();
     $oleh = User::factory()->create();
@@ -159,33 +152,10 @@ test('ppn kosong berarti hna sudah termasuk ppn', function () {
     $data = dataPenerimaan($supplier, [barisPenerimaan($obat, '2', '10000')], ['ppn_persen' => '']);
     $penerimaan = app(PenerimaanService::class)->simpan($data, $oleh);
 
-    $batch = StokBatch::where('obat_id', $obat->id)->sole();
-
-    expect($batch->harga_jual)->toBe('11000.00')
-        ->and($penerimaan->total)->toBe('20000.00');
+    expect($penerimaan->total)->toBe('20000.00');
 });
 
-test('margin harga jual mengikuti golongan obat', function () {
-    Pengaturan::create(['kunci' => 'margin_bebas', 'nilai' => '10']);
-    Pengaturan::create(['kunci' => 'margin_keras', 'nilai' => '20']);
-
-    $supplier = Supplier::create(['nama' => 'PT Farma']);
-    $bebas = buatObatPenerimaan('bebas');
-    $keras = buatObatPenerimaan('keras');
-    $oleh = User::factory()->create();
-
-    app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
-        barisPenerimaan($bebas, '1', '1000'),
-        barisPenerimaan($keras, '1', '1000'),
-    ]), $oleh);
-
-    expect(StokBatch::where('obat_id', $bebas->id)->sole()->harga_jual)->toBe('1100.00')
-        ->and(StokBatch::where('obat_id', $keras->id)->sole()->harga_jual)->toBe('1200.00');
-});
-
-test('harga batch tidak berubah setelah pengaturan margin diubah', function () {
-    Pengaturan::create(['kunci' => 'margin_bebas', 'nilai' => '10']);
-
+test('penerimaan tidak menyimpan harga jual di batch', function () {
     $supplier = Supplier::create(['nama' => 'PT Farma']);
     $obat = buatObatPenerimaan();
     $oleh = User::factory()->create();
@@ -194,23 +164,6 @@ test('harga batch tidak berubah setelah pengaturan margin diubah', function () {
         barisPenerimaan($obat, '1', '1000'),
     ]), $oleh);
 
-    $batch = StokBatch::where('obat_id', $obat->id)->sole();
-
-    Pengaturan::where('kunci', 'margin_bebas')->update(['nilai' => '50']);
-
-    expect($batch->fresh()->harga_jual)->toBe('1100.00');
-});
-
-test('harga jual tidak dibulatkan ke rupiah penuh', function () {
-    Pengaturan::create(['kunci' => 'margin_bebas', 'nilai' => '10']);
-
-    $supplier = Supplier::create(['nama' => 'PT Farma']);
-    $obat = buatObatPenerimaan();
-    $oleh = User::factory()->create();
-
-    app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
-        barisPenerimaan($obat, '1', '1122.33'),
-    ]), $oleh);
-
-    expect(StokBatch::where('obat_id', $obat->id)->sole()->harga_jual)->toBe('1234.56');
+    expect(Schema::hasColumn('apt_stok_batch', 'harga_jual'))->toBeFalse()
+        ->and(StokBatch::where('obat_id', $obat->id)->count())->toBe(1);
 });

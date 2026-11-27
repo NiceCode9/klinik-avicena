@@ -129,6 +129,7 @@ Header `apt_opname` (`draf → final`), detail per batch: `stok_sistem`, `stok_f
 
 ### 8.8 Pengaturan apotek
 - `sys_pengaturan` menyimpan `embalase`, `uang_kopi`, `simpanan_default`, dan `biaya_jasa_racik`. Margin obat TIDAK di sini; sumbernya `mtr_obat.margin_persen` (D47). `margin_*` lama tidak dibaca lagi.
+- `batas_peringatan_kedaluwarsa_hari` (default 90) dipakai filter dan banner mendekati kedaluwarsa (D48).
 - Perubahan pengaturan atau margin hanya berlaku untuk transaksi berikutnya; baris transaksi dan tagihan yang sudah ada tidak berubah.
 
 ## 9. Billing / kasir

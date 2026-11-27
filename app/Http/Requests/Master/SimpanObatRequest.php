@@ -30,6 +30,7 @@ class SimpanObatRequest extends FormRequest
             'kategori_obat_id' => ['nullable', 'exists:mtr_kategori_obat,id'],
             'satuan_id' => ['required', 'exists:mtr_satuan,id'],
             'golongan' => ['required', Rule::in(array_keys(Obat::GOLONGAN))],
+            'margin_persen' => ['required', 'numeric', 'between:0,100'],
             'stok_minimum' => ['required', 'numeric', 'min:0'],
             'zat_aktif' => ['nullable', 'string', 'max:255'],
             'komposisi' => ['nullable', 'string'],

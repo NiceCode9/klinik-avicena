@@ -90,7 +90,6 @@ class PenerimaanController extends Controller implements HasMiddleware
             'supplier',
             'penerima',
             'penerimaanDetail.obat',
-            'penerimaanDetail.stokBatch',
         ]);
 
         return view('apotek.penerimaan.show', compact('penerimaan'));

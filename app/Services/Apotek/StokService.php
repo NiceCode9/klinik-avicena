@@ -6,8 +6,10 @@ use App\Models\Apotek\MutasiStok;
 use App\Models\Apotek\PenerimaanDetail;
 use App\Models\Apotek\StokBatch;
 use App\Models\Master\Obat;
+use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -21,7 +23,7 @@ class StokService
 
     private const JENIS_KEMBALI = ['retur_pasien', 'retur_supplier'];
 
-    public function tambahBatch(PenerimaanDetail $detail, string $hargaJual, ?User $oleh = null): StokBatch
+    public function tambahBatch(PenerimaanDetail $detail, ?User $oleh = null): StokBatch
     {
         $jumlah = $this->angka($detail->jumlah);
 
@@ -29,14 +31,13 @@ class StokService
             throw new InvalidArgumentException('Jumlah batch harus lebih dari nol.');
         }
 
-        return DB::transaction(function () use ($detail, $hargaJual, $oleh, $jumlah) {
+        return DB::transaction(function () use ($detail, $oleh, $jumlah) {
             $batch = StokBatch::create([
                 'obat_id' => $detail->obat_id,
                 'penerimaan_detail_id' => $detail->id,
                 'nomor_bets' => $detail->nomor_bets,
                 'tanggal_kedaluwarsa' => $detail->tanggal_kedaluwarsa,
                 'harga_beli' => $detail->harga_beli,
-                'harga_jual' => $this->angka($hargaJual),
                 'jumlah_masuk' => $jumlah,
                 'jumlah_sisa' => $jumlah,
             ]);
@@ -181,6 +182,52 @@ class StokService
             ->sum('jumlah_sisa');
 
         return $this->angka((string) $total);
+    }
+
+    /**
+     * Daftar obat dengan kolom stok_tersedia dan kedaluwarsa_terdekat dari batch belum kedaluwarsa.
+     *
+     * @return Builder<Obat>
+     */
+    public function queryDaftarStok(): Builder
+    {
+        $stok = StokBatch::query()
+            ->selectRaw('obat_id, SUM(jumlah_sisa) as stok_tersedia, MIN(tanggal_kedaluwarsa) as kedaluwarsa_terdekat')
+            ->where('jumlah_sisa', '>', 0)
+            ->whereDate('tanggal_kedaluwarsa', '>=', today())
+            ->groupBy('obat_id');
+
+        return Obat::query()
+            ->leftJoinSub($stok, 'stok', 'stok.obat_id', '=', 'mtr_obat.id')
+            ->select('mtr_obat.*')
+            ->selectRaw('COALESCE(stok.stok_tersedia, 0) as stok_tersedia, stok.kedaluwarsa_terdekat');
+    }
+
+    public function batasPeringatanKedaluwarsaHari(): int
+    {
+        $nilai = Pengaturan::where('kunci', 'batas_peringatan_kedaluwarsa_hari')->value('nilai');
+
+        return $nilai === null ? 90 : (int) $nilai;
+    }
+
+    /**
+     * @return array{menipis: int, kedaluwarsa: int, batas_hari: int}
+     */
+    public function ringkasanPeringatan(?int $batasHari = null): array
+    {
+        $batasHari ??= $this->batasPeringatanKedaluwarsaHari();
+
+        $menipis = $this->queryDaftarStok()
+            ->whereRaw('COALESCE(stok.stok_tersedia, 0) < mtr_obat.stok_minimum')
+            ->count();
+
+        $kedaluwarsa = StokBatch::query()
+            ->where('jumlah_sisa', '>', 0)
+            ->whereDate('tanggal_kedaluwarsa', '>=', today())
+            ->whereDate('tanggal_kedaluwarsa', '<=', today()->addDays($batasHari))
+            ->count();
+
+        return ['menipis' => $menipis, 'kedaluwarsa' => $kedaluwarsa, 'batas_hari' => $batasHari];
     }
 
     private function catat(

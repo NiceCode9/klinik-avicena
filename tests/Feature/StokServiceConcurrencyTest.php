@@ -42,7 +42,7 @@ function terimaStokKonkuren(Obat $obat, string $jumlah): StokBatch
         'harga_beli' => '1000',
     ]);
 
-    return app(StokService::class)->tambahBatch($detail, '1500');
+    return app(StokService::class)->tambahBatch($detail);
 }
 
 test('dua pengeluaran paralel tidak membuat stok negatif', function () {
