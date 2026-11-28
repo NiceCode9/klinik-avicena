@@ -1,0 +1,23 @@
+@php
+    $baris = $baris ?? [];
+    $idObat = $baris['obat_id'] ?? '';
+@endphp
+
+<tr>
+    <td>
+        <input type="hidden" name="detail[{{ $index }}][obat_id]" value="{{ $idObat }}" class="obat-id">
+        <input type="text" class="form-control form-control-sm cari-obat" autocomplete="off"
+            aria-label="Cari obat berdasarkan nama atau kode" placeholder="Ketik nama/kode obat"
+            value="{{ $obatTerpilih[$idObat] ?? '' }}">
+        <div class="list-group list-group-flush hasil-obat"></div>
+    </td>
+    <td>
+        <input type="number" step="0.01" min="0.01" name="detail[{{ $index }}][jumlah]"
+            class="form-control form-control-sm" value="{{ $baris['jumlah'] ?? '' }}">
+    </td>
+    <td class="text-end">
+        <button type="button" class="btn btn-sm btn-outline-danger hapus-detail" title="Hapus baris">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </td>
+</tr>

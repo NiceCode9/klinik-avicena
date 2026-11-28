@@ -1,0 +1,142 @@
+<?php
+
+use App\Models\Apotek\Penerimaan;
+use App\Models\Apotek\PenerimaanDetail;
+use App\Models\Apotek\PenjualanUmum;
+use App\Models\Apotek\StokBatch;
+use App\Models\Master\KategoriObat;
+use App\Models\Master\Obat;
+use App\Models\Master\Pasien;
+use App\Models\Master\Satuan;
+use App\Models\Master\Supplier;
+use App\Services\Apotek\StokService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(fn () => $this->withoutVite());
+
+function buatObatJualUi(?string $margin = '20.00'): Obat
+{
+    $kategori = KategoriObat::firstOrCreate(['nama' => 'Umum']);
+    $satuan = Satuan::firstOrCreate(['nama' => 'tablet']);
+
+    return Obat::create([
+        'kode' => 'OBT-'.Str::upper(Str::random(6)),
+        'nama' => 'Paracetamol',
+        'kategori_obat_id' => $kategori->id,
+        'satuan_id' => $satuan->id,
+        'golongan' => 'bebas',
+        'margin_persen' => $margin,
+        'aktif' => true,
+    ]);
+}
+
+function buatBatchJualUi(Obat $obat, string $jumlah, string $hna, ?string $ppn = null, ?string $kedaluwarsa = null): StokBatch
+{
+    $supplier = Supplier::firstOrCreate(['nama' => 'Supplier Uji']);
+    $penerimaan = Penerimaan::create([
+        'no_faktur' => 'F-'.Str::upper(Str::random(8)),
+        'supplier_id' => $supplier->id,
+        'tanggal_faktur' => today(),
+        'tanggal_terima' => today(),
+        'ppn_persen' => $ppn,
+        'total' => '0',
+    ]);
+    $detail = PenerimaanDetail::create([
+        'penerimaan_id' => $penerimaan->id,
+        'obat_id' => $obat->id,
+        'nomor_bets' => 'B-'.Str::upper(Str::random(6)),
+        'tanggal_kedaluwarsa' => $kedaluwarsa ?? today()->addYear()->toDateString(),
+        'jumlah' => $jumlah,
+        'harga_beli' => $hna,
+    ]);
+
+    return app(StokService::class)->tambahBatch($detail);
+}
+
+test('apoteker dapat membuka daftar dan form penjualan', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+
+    $this->actingAs($apoteker)->get(route('penjualan-umum.index'))->assertOk();
+    $this->actingAs($apoteker)->get(route('penjualan-umum.create'))->assertOk();
+});
+
+test('pengguna tanpa izin penjualan ditolak', function () {
+    $user = penggunaDenganIzin(['dasbor']);
+
+    $this->actingAs($user)->get(route('penjualan-umum.index'))->assertForbidden();
+    $this->actingAs($user)->post(route('penjualan-umum.store'), [])->assertForbidden();
+});
+
+test('pengguna hanya lihat tidak dapat membuka form', function () {
+    $user = penggunaHanyaLihat('apotek.penjualan');
+
+    $this->actingAs($user)->get(route('penjualan-umum.index'))->assertOk();
+    $this->actingAs($user)->get(route('penjualan-umum.create'))->assertForbidden();
+});
+
+test('store menyimpan penjualan dan mengarahkan ke detail', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi();
+    buatBatchJualUi($obat, '10', '10000');
+
+    $response = $this->actingAs($apoteker)->post(route('penjualan-umum.store'), [
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '2']],
+    ]);
+
+    $penjualan = PenjualanUmum::firstOrFail();
+
+    $response->assertRedirect(route('penjualan-umum.show', $penjualan));
+    expect((float) $penjualan->total)->toBe(24000.0);
+});
+
+test('nama pembeli wajib bila pasien tidak dipilih', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi();
+    buatBatchJualUi($obat, '10', '10000');
+
+    $this->actingAs($apoteker)
+        ->from(route('penjualan-umum.create'))
+        ->post(route('penjualan-umum.store'), [
+            'nama_pembeli' => '   ',
+            'detail' => [['obat_id' => $obat->id, 'jumlah' => '1']],
+        ])
+        ->assertRedirect(route('penjualan-umum.create'))
+        ->assertSessionHasErrors('nama_pembeli');
+
+    expect(PenjualanUmum::count())->toBe(0);
+});
+
+test('stok kurang menampilkan pesan error dan tidak menyimpan', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi();
+    buatBatchJualUi($obat, '1', '10000');
+
+    $this->actingAs($apoteker)
+        ->from(route('penjualan-umum.create'))
+        ->post(route('penjualan-umum.store'), [
+            'nama_pembeli' => 'Budi',
+            'detail' => [['obat_id' => $obat->id, 'jumlah' => '5']],
+        ])
+        ->assertRedirect(route('penjualan-umum.create'))
+        ->assertSessionHasErrors('penjualan');
+
+    expect(PenjualanUmum::count())->toBe(0);
+});
+
+test('pencarian pasien mengembalikan nama dan nomor rekam medis', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $pasien = Pasien::factory()->create(['nama_lengkap' => 'Siti Aminah']);
+
+    $this->actingAs($apoteker)
+        ->getJson(route('penjualan-umum.cari-pasien', ['q' => 'Siti']))
+        ->assertOk()
+        ->assertJsonFragment([
+            'id' => $pasien->id,
+            'no_rekam_medis' => $pasien->no_rekam_medis,
+            'nama_lengkap' => 'Siti Aminah',
+        ]);
+});

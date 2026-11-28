@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Apotek\PenerimaanController;
+use App\Http\Controllers\Apotek\PenjualanUmumController;
 use App\Http\Controllers\Apotek\ResepApotekController;
 use App\Http\Controllers\Apotek\StokController;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +16,12 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
 
     Route::get('stok', [StokController::class, 'index'])->name('stok.index');
     Route::get('stok/{obat}', [StokController::class, 'show'])->name('stok.show');
+
+    Route::get('penjualan-umum', [PenjualanUmumController::class, 'index'])->name('penjualan-umum.index');
+    Route::get('penjualan-umum/create', [PenjualanUmumController::class, 'create'])->name('penjualan-umum.create');
+    Route::post('penjualan-umum', [PenjualanUmumController::class, 'store'])->name('penjualan-umum.store');
+    Route::get('penjualan-umum/pasien/cari', [PenjualanUmumController::class, 'cariPasien'])->name('penjualan-umum.cari-pasien');
+    Route::get('penjualan-umum/{penjualan}', [PenjualanUmumController::class, 'show'])->name('penjualan-umum.show');
 
     Route::get('obat/cari', [PenerimaanController::class, 'cariObat'])->name('penerimaan.cari-obat');
 
