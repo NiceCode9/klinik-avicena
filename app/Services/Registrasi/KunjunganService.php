@@ -162,13 +162,19 @@ class KunjunganService
         });
     }
 
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
     public function buatKunjunganLabMandiri(Pasien $pasien, User $oleh): Kunjungan
     {
-        return DB::transaction(function () use ($pasien, $oleh) {
+        return $this->buatKunjunganSederhana($pasien, 'lab_mandiri', $oleh);
+    }
+
+    public function buatKunjunganApotekUmum(Pasien $pasien, User $oleh): Kunjungan
+    {
+        return $this->buatKunjunganSederhana($pasien, 'apotek_umum', $oleh);
+    }
+
+    private function buatKunjunganSederhana(Pasien $pasien, string $jenis, User $oleh): Kunjungan
+    {
+        return DB::transaction(function () use ($pasien, $jenis, $oleh) {
             $sekarang = now();
             $tanggal = $sekarang->format('Ymd');
 
@@ -198,7 +204,7 @@ class KunjunganService
                 'no_kunjungan' => sprintf('KJ-%s-%04d', $tanggal, $nomor),
                 'pasien_id' => $pasien->id,
                 'tanggal_kunjungan' => $sekarang->toDateString(),
-                'jenis_kunjungan' => 'lab_mandiri',
+                'jenis_kunjungan' => $jenis,
                 'status' => 'terdaftar',
                 'waktu_datang' => $sekarang,
                 'dibuat_oleh' => $oleh->id,
@@ -213,7 +219,7 @@ class KunjunganService
 
             LogAktivitas::catat($oleh, 'tambah_kunjungan', 'reg_kunjungan', $kunjungan->id, [
                 'no_kunjungan' => $kunjungan->no_kunjungan,
-                'jenis' => 'lab_mandiri',
+                'jenis' => $jenis,
             ]);
 
             KunjunganDidaftarkan::dispatch($kunjungan);
