@@ -158,3 +158,20 @@ test('halaman detail menampilkan nomor, batch, dan total', function () {
         ->assertSee($batch->nomor_bets)
         ->assertSee('26.400');
 });
+
+test('jumlah lebih dari dua desimal ditolak tanpa memotong stok', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi();
+    buatBatchJualUi($obat, '10', '10000');
+
+    $this->actingAs($apoteker)
+        ->from(route('penjualan-umum.create'))
+        ->post(route('penjualan-umum.store'), [
+            'nama_pembeli' => 'Budi',
+            'detail' => [['obat_id' => $obat->id, 'jumlah' => '1.999']],
+        ])
+        ->assertRedirect(route('penjualan-umum.create'))
+        ->assertSessionHasErrors('detail.0.jumlah');
+
+    expect(PenjualanUmum::count())->toBe(0);
+});

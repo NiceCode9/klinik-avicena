@@ -28,7 +28,7 @@ class SimpanPenjualanRequest extends FormRequest
             'nama_pembeli' => ['nullable', 'string', 'max:150', 'required_without:pasien_id'],
             'detail' => ['required', 'array', 'min:1'],
             'detail.*.obat_id' => ['required', 'integer', 'exists:mtr_obat,id'],
-            'detail.*.jumlah' => ['required', 'numeric', 'gt:0'],
+            'detail.*.jumlah' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
         ];
     }
 }

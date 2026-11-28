@@ -147,22 +147,28 @@ test('stok kurang pada baris kedua membatalkan seluruh penjualan', function () {
         ->and((float) $batchA->fresh()->jumlah_sisa)->toBe(10.0);
 });
 
-test('margin kosong menolak transaksi sebelum stok terpotong', function () {
+test('margin kosong pada baris kedua membatalkan seluruh penjualan', function () {
     $user = User::factory()->create();
-    $obat = buatObatJual(null);
-    $batch = buatBatchJual($obat, '10', '10000');
+    $obatValid = buatObatJual();
+    $obatKosong = buatObatJual(null);
+    $batchValid = buatBatchJual($obatValid, '10', '10000');
+    $batchKosong = buatBatchJual($obatKosong, '10', '10000');
     $pasien = Pasien::factory()->create();
 
     expect(fn () => app(PenjualanUmumService::class)->simpan([
         'pasien_id' => $pasien->id,
-        'detail' => [['obat_id' => $obat->id, 'jumlah' => '1']],
+        'detail' => [
+            ['obat_id' => $obatValid->id, 'jumlah' => '2'],
+            ['obat_id' => $obatKosong->id, 'jumlah' => '1'],
+        ],
     ], $user))->toThrow(InvalidArgumentException::class, 'Margin obat');
 
     expect(PenjualanUmum::count())->toBe(0)
         ->and(PenjualanUmumDetail::count())->toBe(0)
         ->and(MutasiStok::where('jenis_mutasi', 'penjualan_umum')->count())->toBe(0)
         ->and(Kunjungan::count())->toBe(0)
-        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0);
+        ->and((float) $batchValid->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and((float) $batchKosong->fresh()->jumlah_sisa)->toBe(10.0);
 });
 
 test('batch kedaluwarsa tidak dijual', function () {
