@@ -9,6 +9,7 @@ use App\Models\Master\Obat;
 use App\Models\Master\Pasien;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
+use App\Services\Apotek\PenjualanUmumService;
 use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -139,4 +140,21 @@ test('pencarian pasien mengembalikan nama dan nomor rekam medis', function () {
             'no_rekam_medis' => $pasien->no_rekam_medis,
             'nama_lengkap' => 'Siti Aminah',
         ]);
+});
+
+test('halaman detail menampilkan nomor, batch, dan total', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi('20.00');
+    $batch = buatBatchJualUi($obat, '10', '10000', '10');
+    $penjualan = app(PenjualanUmumService::class)->simpan([
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '2']],
+    ], $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('penjualan-umum.show', $penjualan))
+        ->assertOk()
+        ->assertSee($penjualan->no_penjualan)
+        ->assertSee($batch->nomor_bets)
+        ->assertSee('26.400');
 });
