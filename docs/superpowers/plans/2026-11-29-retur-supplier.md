@@ -819,7 +819,8 @@ Dua kebutuhan yang tidak tercakup task di atas ditambahkan setelah implementasi 
 
 - **Ubah draf**: `ReturSupplierService::perbarui(ReturSupplier, array, User)` hanya untuk status `draf`; faktur asal tidak boleh berubah; rincian diganti dalam satu transaksi tanpa memotong stok. Route `retur-supplier.edit` dan `retur-supplier.update`; view create dipakai ulang dalam mode edit.
 - **Pencarian faktur lama**: form create menerima query `q`, mencari `apt_penerimaan.no_faktur` atau nama supplier, tetap dibatasi 100 hasil.
-- Tes tambahan: 5 tes service `perbarui` dan 4 tes UI (ubah draf, retur terkirim tidak bisa diubah, izin, pencarian faktur ke-101).
+- Tes tambahan: 6 tes service `perbarui` dan 6 tes UI (ubah draf, retur terkirim tidak bisa diubah, izin, pencarian faktur ke-101, batch draf bersisa 0, supplier nonaktif).
+- Perbaikan review: batch yang sudah ada di draf tetap tampil walau `jumlah_sisa` 0, dengan peringatan agar petugas mengosongkan jumlah untuk menghapusnya; pencarian dan tampilan supplier memakai `withTrashed()` agar faktur dari supplier nonaktif tetap ditemukan.
 
 ---
 

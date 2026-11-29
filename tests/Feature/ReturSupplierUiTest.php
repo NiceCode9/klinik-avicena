@@ -236,7 +236,25 @@ test('apoteker dapat mengubah draf dan stok tidak berubah', function () {
     $this->actingAs($apoteker)
         ->get(route('retur-supplier.edit', $retur))
         ->assertOk()
-        ->assertSee('Ubah Retur Supplier');
+        ->assertSee('Ubah Retur Supplier')
+        ->assertSee('name="_method"', false)
+        ->assertSee('name="detail[0][jumlah]"', false)
+        ->assertSee('value="3.00"', false);
+
+    $this->actingAs($apoteker)
+        ->put(route('retur-supplier.update', $retur), [
+            'penerimaan_id' => $penerimaan->id,
+            'alasan' => 'cacat',
+            'tanggal' => today()->toDateString(),
+            'detail' => [['stok_batch_id' => $batchA->id, 'jumlah' => '99']],
+        ])
+        ->assertRedirect(route('retur-supplier.edit', $retur))
+        ->assertSessionHasErrors('retur');
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-supplier.edit', $retur))
+        ->assertOk()
+        ->assertSee('value="99"', false);
 
     $this->actingAs($apoteker)
         ->put(route('retur-supplier.update', $retur), [
@@ -328,6 +346,57 @@ test('pencarian faktur lama menemukan faktur di luar seratus terbaru', function 
 
     $this->actingAs($apoteker)
         ->get(route('retur-supplier.create', ['q' => 'LAMA-UNIK']))
+        ->assertOk()
+        ->assertSee($target->no_faktur);
+});
+
+test('batch draf dengan sisa nol tetap tampil saat ubah', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
+    $penerimaan = buatPenerimaanReturUi();
+    $obat = buatObatReturUi();
+    $batch = buatBatchReturUi($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '3']],
+    ], $apoteker);
+
+    $batch->update(['jumlah_sisa' => '0']);
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-supplier.edit', $retur))
+        ->assertOk()
+        ->assertSee($batch->nomor_bets)
+        ->assertSee('Sisa 0');
+
+    $this->actingAs($apoteker)
+        ->put(route('retur-supplier.update', $retur), [
+            'penerimaan_id' => $penerimaan->id,
+            'alasan' => 'rusak',
+            'tanggal' => today()->toDateString(),
+            'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '3']],
+        ])
+        ->assertRedirect(route('retur-supplier.edit', $retur))
+        ->assertSessionHasErrors('retur');
+
+    expect($retur->fresh()->returSupplierDetail()->count())->toBe(1);
+});
+
+test('pencarian faktur menemukan supplier yang sudah dihapus', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
+    $supplier = Supplier::create(['nama' => 'Supplier Lama']);
+    $target = Penerimaan::create([
+        'no_faktur' => 'F-SUP-LAMA',
+        'supplier_id' => $supplier->id,
+        'tanggal_faktur' => today(),
+        'tanggal_terima' => today(),
+        'total' => '0',
+    ]);
+    $supplier->delete();
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-supplier.create', ['q' => 'Supplier Lama']))
         ->assertOk()
         ->assertSee($target->no_faktur);
 });

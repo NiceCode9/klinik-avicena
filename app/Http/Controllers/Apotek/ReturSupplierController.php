@@ -30,7 +30,11 @@ class ReturSupplierController extends Controller implements HasMiddleware
     public function index(): View
     {
         return view('apotek.retur-supplier.index', [
-            'data' => ReturSupplier::with(['supplier', 'penerimaan', 'petugas'])
+            'data' => ReturSupplier::with([
+                'supplier' => fn ($query) => $query->withTrashed(),
+                'penerimaan',
+                'petugas',
+            ])
                 ->latest('tanggal')
                 ->latest('id')
                 ->paginate(20),
@@ -44,7 +48,8 @@ class ReturSupplierController extends Controller implements HasMiddleware
         $q = trim((string) $request->query('q', ''));
 
         if ($request->filled('penerimaan_id')) {
-            $penerimaan = Penerimaan::with('supplier')->findOrFail($request->integer('penerimaan_id'));
+            $penerimaan = Penerimaan::with(['supplier' => fn ($query) => $query->withTrashed()])
+                ->findOrFail($request->integer('penerimaan_id'));
             $batch = StokBatch::with(['obat', 'penerimaanDetail'])
                 ->whereHas('penerimaanDetail', fn ($query) => $query->where('penerimaan_id', $penerimaan->id))
                 ->where('jumlah_sisa', '>', 0)
@@ -53,10 +58,10 @@ class ReturSupplierController extends Controller implements HasMiddleware
                 ->get();
         }
 
-        $daftarPenerimaan = Penerimaan::with('supplier')
+        $daftarPenerimaan = Penerimaan::with(['supplier' => fn ($query) => $query->withTrashed()])
             ->when($q !== '', fn ($query) => $query->where(function ($b) use ($q) {
                 $b->where('no_faktur', 'like', '%'.$q.'%')
-                    ->orWhereHas('supplier', fn ($s) => $s->where('nama', 'like', '%'.$q.'%'));
+                    ->orWhereHas('supplier', fn ($s) => $s->withTrashed()->where('nama', 'like', '%'.$q.'%'));
             }))
             ->latest('tanggal_terima')
             ->latest('id')
@@ -75,15 +80,23 @@ class ReturSupplierController extends Controller implements HasMiddleware
     {
         abort_unless($retur->status === 'draf', 403, 'Retur yang sudah diproses tidak dapat diubah.');
 
-        $penerimaan = $retur->penerimaan()->with('supplier')->firstOrFail();
+        $retur->load('returSupplierDetail');
+        $penerimaan = Penerimaan::with(['supplier' => fn ($query) => $query->withTrashed()])
+            ->findOrFail($retur->penerimaan_id);
+        $idBatchDraf = $retur->returSupplierDetail->pluck('stok_batch_id')->all();
+
         $batch = StokBatch::with(['obat', 'penerimaanDetail'])
             ->whereHas('penerimaanDetail', fn ($query) => $query->where('penerimaan_id', $penerimaan->id))
-            ->where('jumlah_sisa', '>', 0)
+            ->where(function ($query) use ($idBatchDraf) {
+                $query->where('jumlah_sisa', '>', 0);
+
+                if ($idBatchDraf !== []) {
+                    $query->orWhereIn('id', $idBatchDraf);
+                }
+            })
             ->orderBy('tanggal_kedaluwarsa')
             ->orderBy('id')
             ->get();
-
-        $retur->load('returSupplierDetail');
 
         return view('apotek.retur-supplier.create', [
             'retur' => $retur,
@@ -130,7 +143,7 @@ class ReturSupplierController extends Controller implements HasMiddleware
     public function show(ReturSupplier $retur): View
     {
         $retur->load([
-            'supplier',
+            'supplier' => fn ($query) => $query->withTrashed(),
             'penerimaan',
             'petugas',
             'returSupplierDetail.stokBatch.obat',

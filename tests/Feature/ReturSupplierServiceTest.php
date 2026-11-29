@@ -409,3 +409,21 @@ test('perbarui menolak detail kosong', function () {
 
     expect((float) $retur->fresh()->returSupplierDetail()->firstOrFail()->jumlah)->toBe(3.0);
 });
+
+test('perbarui menolak batch ganda tanpa menghapus rincian lama', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '3'],
+    ]), $user);
+
+    expect(fn () => app(ReturSupplierService::class)->perbarui($retur, dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '1'],
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user))->toThrow(InvalidArgumentException::class, 'sama');
+
+    expect($retur->fresh()->returSupplierDetail()->count())->toBe(1)
+        ->and((float) $retur->fresh()->returSupplierDetail()->firstOrFail()->jumlah)->toBe(3.0);
+});

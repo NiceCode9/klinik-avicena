@@ -143,6 +143,11 @@
                                                 name="detail[{{ $index }}][jumlah]"
                                                 class="form-control form-control-sm"
                                                 value="{{ old("detail.$index.jumlah", $jumlahLama[$item->id] ?? '') }}">
+                                            @if ((float) $item->jumlah_sisa <= 0)
+                                                <div class="form-text text-danger">
+                                                    Sisa 0. Kosongkan jumlah untuk menghapus baris ini.
+                                                </div>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty
