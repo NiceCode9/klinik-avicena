@@ -164,3 +164,57 @@ test('batch kedaluwarsa tampil di form dan boleh dikirim', function () {
     expect($retur->fresh()->status)->toBe('dikirim')
         ->and((float) $batch->fresh()->jumlah_sisa)->toBe(8.0);
 });
+
+test('halaman detail menampilkan nomor, batch, dan tombol sesuai status', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
+    $penerimaan = buatPenerimaanReturUi();
+    $obat = buatObatReturUi();
+    $batch = buatBatchReturUi($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '3']],
+    ], $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-supplier.show', $retur))
+        ->assertOk()
+        ->assertSee($retur->no_retur)
+        ->assertSee($batch->nomor_bets)
+        ->assertSee('Kirim');
+
+    $this->actingAs($apoteker)->post(route('retur-supplier.kirim', $retur));
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-supplier.show', $retur))
+        ->assertOk()
+        ->assertSee('Terima')
+        ->assertSee('Batal');
+});
+
+test('kirim dan batal dari halaman detail mengubah stok', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
+    $penerimaan = buatPenerimaanReturUi();
+    $obat = buatObatReturUi();
+    $batch = buatBatchReturUi($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '3']],
+    ], $apoteker);
+
+    $this->actingAs($apoteker)
+        ->post(route('retur-supplier.kirim', $retur))
+        ->assertRedirect(route('retur-supplier.show', $retur));
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(7.0);
+
+    $this->actingAs($apoteker)
+        ->post(route('retur-supplier.batal', $retur))
+        ->assertRedirect(route('retur-supplier.show', $retur));
+
+    expect($retur->fresh()->status)->toBe('batal')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0);
+});
