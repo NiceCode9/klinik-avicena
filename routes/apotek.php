@@ -3,6 +3,7 @@
 use App\Http\Controllers\Apotek\PenerimaanController;
 use App\Http\Controllers\Apotek\PenjualanUmumController;
 use App\Http\Controllers\Apotek\ResepApotekController;
+use App\Http\Controllers\Apotek\ReturSupplierController;
 use App\Http\Controllers\Apotek\StokController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,14 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::post('penjualan-umum', [PenjualanUmumController::class, 'store'])->name('penjualan-umum.store');
     Route::get('penjualan-umum/pasien/cari', [PenjualanUmumController::class, 'cariPasien'])->name('penjualan-umum.cari-pasien');
     Route::get('penjualan-umum/{penjualan}', [PenjualanUmumController::class, 'show'])->name('penjualan-umum.show');
+
+    Route::get('retur-supplier', [ReturSupplierController::class, 'index'])->name('retur-supplier.index');
+    Route::get('retur-supplier/create', [ReturSupplierController::class, 'create'])->name('retur-supplier.create');
+    Route::post('retur-supplier', [ReturSupplierController::class, 'store'])->name('retur-supplier.store');
+    Route::post('retur-supplier/{retur}/kirim', [ReturSupplierController::class, 'kirim'])->name('retur-supplier.kirim');
+    Route::post('retur-supplier/{retur}/terima', [ReturSupplierController::class, 'terima'])->name('retur-supplier.terima');
+    Route::post('retur-supplier/{retur}/batal', [ReturSupplierController::class, 'batal'])->name('retur-supplier.batal');
+    Route::get('retur-supplier/{retur}', [ReturSupplierController::class, 'show'])->name('retur-supplier.show');
 
     Route::get('obat/cari', [PenerimaanController::class, 'cariObat'])->name('penerimaan.cari-obat');
 
