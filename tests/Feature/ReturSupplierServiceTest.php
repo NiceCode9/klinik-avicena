@@ -11,6 +11,7 @@ use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
 use App\Models\Sys\LogAktivitas;
 use App\Models\User;
+use App\Services\Apotek\Exceptions\StokTidakCukupException;
 use App\Services\Apotek\ReturSupplierService;
 use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -159,4 +160,159 @@ test('dua draf di hari yang sama mendapat nomor berurutan', function () {
 
     expect($pertama->no_retur)->toMatch('/^RS-\d{8}-0001$/')
         ->and($kedua->no_retur)->toMatch('/^RS-\d{8}-0002$/');
+});
+
+test('kirim memotong stok per batch dan mencatat mutasi negatif', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batchA = buatBatchRetur($penerimaan, $obat, '10');
+    $batchB = buatBatchRetur($penerimaan, $obat, '5');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '3'],
+        ['stok_batch_id' => $batchB->id, 'jumlah' => '2'],
+    ]), $user);
+
+    $retur = app(ReturSupplierService::class)->kirim($retur, $user);
+
+    expect($retur->status)->toBe('dikirim')
+        ->and((float) $batchA->fresh()->jumlah_sisa)->toBe(7.0)
+        ->and((float) $batchB->fresh()->jumlah_sisa)->toBe(3.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_supplier')->count())->toBe(2)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_supplier')->where('referensi_tipe', 'apt_retur_supplier')->where('referensi_id', $retur->id)->count())->toBe(2)
+        ->and((float) MutasiStok::where('stok_batch_id', $batchA->id)->where('jenis_mutasi', 'retur_supplier')->sole()->jumlah)->toBe(-3.0);
+});
+
+test('batch kedaluwarsa boleh diretur', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '10', today()->subDay()->toDateString());
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '4'],
+    ], ['alasan' => 'kedaluwarsa']), $user);
+
+    app(ReturSupplierService::class)->kirim($retur, $user);
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(6.0)
+        ->and(MutasiStok::where('stok_batch_id', $batch->id)->where('jenis_mutasi', 'retur_supplier')->exists())->toBeTrue();
+});
+
+test('kirim menolak bila sisa batch berubah sejak draf', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '5');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '5'],
+    ]), $user);
+
+    $batch->update(['jumlah_sisa' => '2']);
+
+    expect(fn () => app(ReturSupplierService::class)->kirim($retur, $user))
+        ->toThrow(StokTidakCukupException::class);
+
+    expect($retur->fresh()->status)->toBe('draf')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(2.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_supplier')->count())->toBe(0);
+});
+
+test('kirim gagal pada baris kedua membatalkan semua potongan', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batchA = buatBatchRetur($penerimaan, $obat, '10');
+    $batchB = buatBatchRetur($penerimaan, $obat, '5');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '2'],
+        ['stok_batch_id' => $batchB->id, 'jumlah' => '5'],
+    ]), $user);
+
+    $batchB->update(['jumlah_sisa' => '1']);
+
+    expect(fn () => app(ReturSupplierService::class)->kirim($retur, $user))
+        ->toThrow(StokTidakCukupException::class);
+
+    expect($retur->fresh()->status)->toBe('draf')
+        ->and((float) $batchA->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and((float) $batchB->fresh()->jumlah_sisa)->toBe(1.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_supplier')->count())->toBe(0);
+});
+
+test('batal dari draf tidak mengubah stok', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '3'],
+    ]), $user);
+
+    $retur = app(ReturSupplierService::class)->batal($retur, $user);
+
+    expect($retur->status)->toBe('batal')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_supplier')->count())->toBe(0);
+});
+
+test('batal dari dikirim mengembalikan stok tepat sekali', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '3'],
+    ]), $user);
+    app(ReturSupplierService::class)->kirim($retur, $user);
+
+    $retur = app(ReturSupplierService::class)->batal($retur, $user);
+
+    expect($retur->status)->toBe('batal')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_supplier')->count())->toBe(2)
+        ->and((float) MutasiStok::where('stok_batch_id', $batch->id)->where('jenis_mutasi', 'retur_supplier')->sum('jumlah'))->toBe(0.0);
+
+    expect(fn () => app(ReturSupplierService::class)->batal($retur, $user))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+test('terima hanya dari dikirim dan tidak mengubah stok', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '3'],
+    ]), $user);
+
+    expect(fn () => app(ReturSupplierService::class)->terima($retur, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    app(ReturSupplierService::class)->kirim($retur, $user);
+    $retur = app(ReturSupplierService::class)->terima($retur, $user);
+
+    expect($retur->status)->toBe('diterima_supplier')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(7.0);
+
+    expect(fn () => app(ReturSupplierService::class)->batal($retur, $user))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+test('kirim dua kali dan kirim setelah terima ditolak', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '10');
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '1'],
+    ]), $user);
+    $retur = app(ReturSupplierService::class)->kirim($retur, $user);
+
+    expect(fn () => app(ReturSupplierService::class)->kirim($retur, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    $retur = app(ReturSupplierService::class)->terima($retur, $user);
+
+    expect(fn () => app(ReturSupplierService::class)->kirim($retur, $user))
+        ->toThrow(InvalidArgumentException::class);
 });

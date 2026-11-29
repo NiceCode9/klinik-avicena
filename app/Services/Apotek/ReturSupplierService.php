@@ -14,6 +14,8 @@ use InvalidArgumentException;
 
 class ReturSupplierService
 {
+    public function __construct(private StokService $stok) {}
+
     /**
      * @param  array{penerimaan_id: int, alasan: string, tanggal: string, catatan?: string|null, detail: array<int, array{stok_batch_id: int, jumlah: string}>}  $data
      */
@@ -82,6 +84,101 @@ class ReturSupplierService
 
             return $retur->refresh();
         });
+    }
+
+    public function kirim(ReturSupplier $retur, User $oleh): ReturSupplier
+    {
+        return DB::transaction(function () use ($retur, $oleh) {
+            $terkunci = ReturSupplier::whereKey($retur->id)->lockForUpdate()->firstOrFail();
+            $this->pastikanStatus($terkunci, 'draf', 'dikirim');
+
+            $detail = $terkunci->returSupplierDetail()->with('stokBatch.obat')->get();
+
+            if ($detail->isEmpty()) {
+                throw new InvalidArgumentException('Retur tidak memiliki rincian batch.');
+            }
+
+            foreach ($detail as $baris) {
+                if ($baris->stokBatch === null) {
+                    throw new InvalidArgumentException('Batch retur tidak ditemukan.');
+                }
+
+                $this->stok->kurangi(
+                    $baris->stokBatch->obat,
+                    (string) $baris->jumlah,
+                    'retur_supplier',
+                    $terkunci,
+                    $oleh,
+                    $baris->stokBatch,
+                );
+            }
+
+            $terkunci->update(['status' => 'dikirim']);
+
+            LogAktivitas::catat($oleh, 'kirim_retur_supplier', 'apt_retur_supplier', $terkunci->id, [
+                'no_retur' => $terkunci->no_retur,
+            ]);
+
+            return $terkunci->refresh();
+        });
+    }
+
+    public function terima(ReturSupplier $retur, User $oleh): ReturSupplier
+    {
+        return DB::transaction(function () use ($retur, $oleh) {
+            $terkunci = ReturSupplier::whereKey($retur->id)->lockForUpdate()->firstOrFail();
+            $this->pastikanStatus($terkunci, 'dikirim', 'diterima supplier');
+
+            $terkunci->update(['status' => 'diterima_supplier']);
+
+            LogAktivitas::catat($oleh, 'terima_retur_supplier', 'apt_retur_supplier', $terkunci->id, [
+                'no_retur' => $terkunci->no_retur,
+            ]);
+
+            return $terkunci->refresh();
+        });
+    }
+
+    public function batal(ReturSupplier $retur, User $oleh): ReturSupplier
+    {
+        return DB::transaction(function () use ($retur, $oleh) {
+            $terkunci = ReturSupplier::whereKey($retur->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status === 'dikirim') {
+                $detail = $terkunci->returSupplierDetail()->with('stokBatch')->get();
+
+                foreach ($detail as $baris) {
+                    if ($baris->stokBatch === null) {
+                        throw new InvalidArgumentException('Batch retur tidak ditemukan.');
+                    }
+
+                    $this->stok->kembalikan(
+                        $baris->stokBatch,
+                        (string) $baris->jumlah,
+                        'retur_supplier',
+                        $terkunci,
+                        $oleh,
+                    );
+                }
+            } elseif ($terkunci->status !== 'draf') {
+                throw new InvalidArgumentException("Retur berstatus {$terkunci->status} tidak dapat dibatalkan.");
+            }
+
+            $terkunci->update(['status' => 'batal']);
+
+            LogAktivitas::catat($oleh, 'batal_retur_supplier', 'apt_retur_supplier', $terkunci->id, [
+                'no_retur' => $terkunci->no_retur,
+            ]);
+
+            return $terkunci->refresh();
+        });
+    }
+
+    private function pastikanStatus(ReturSupplier $retur, string $diharapkan, string $aksi): void
+    {
+        if ($retur->status !== $diharapkan) {
+            throw new InvalidArgumentException("Retur berstatus {$retur->status} tidak dapat {$aksi}.");
+        }
     }
 
     private function nomorRetur(): string
