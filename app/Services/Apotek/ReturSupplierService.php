@@ -9,6 +9,7 @@ use App\Models\Apotek\StokBatch;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -23,41 +24,7 @@ class ReturSupplierService
     {
         return DB::transaction(function () use ($data, $oleh) {
             $penerimaan = Penerimaan::findOrFail($data['penerimaan_id']);
-
-            $baris = collect($data['detail'])
-                ->filter(fn ($item) => isset($item['jumlah'])
-                    && $item['jumlah'] !== ''
-                    && bccomp((string) $item['jumlah'], '0', 2) > 0)
-                ->values();
-
-            if ($baris->isEmpty()) {
-                throw new InvalidArgumentException('Pilih minimal satu batch dengan jumlah lebih dari nol.');
-            }
-
-            $idBatch = $baris->pluck('stok_batch_id');
-
-            if ($idBatch->duplicates()->isNotEmpty()) {
-                throw new InvalidArgumentException('Batch yang sama tidak boleh muncul lebih dari sekali dalam satu retur.');
-            }
-
-            $batchPerId = StokBatch::with(['obat', 'penerimaanDetail'])
-                ->whereIn('id', $idBatch)
-                ->get()
-                ->keyBy('id');
-
-            foreach ($baris as $item) {
-                $batch = $batchPerId->get((int) $item['stok_batch_id']);
-
-                if ($batch === null
-                    || $batch->penerimaanDetail === null
-                    || (int) $batch->penerimaanDetail->penerimaan_id !== (int) $penerimaan->id) {
-                    throw new InvalidArgumentException('Batch bukan bagian dari faktur yang dipilih.');
-                }
-
-                if (bccomp((string) $item['jumlah'], (string) $batch->jumlah_sisa, 2) > 0) {
-                    throw new InvalidArgumentException("Jumlah retur {$batch->obat->nama} melebihi sisa batch.");
-                }
-            }
+            $baris = $this->barisValid($penerimaan, $data['detail']);
 
             $retur = ReturSupplier::create([
                 'no_retur' => $this->nomorRetur(),
@@ -73,8 +40,8 @@ class ReturSupplierService
             foreach ($baris as $item) {
                 ReturSupplierDetail::create([
                     'retur_id' => $retur->id,
-                    'stok_batch_id' => (int) $item['stok_batch_id'],
-                    'jumlah' => (string) $item['jumlah'],
+                    'stok_batch_id' => $item['batch']->id,
+                    'jumlah' => $item['jumlah'],
                 ]);
             }
 
@@ -83,6 +50,49 @@ class ReturSupplierService
             ]);
 
             return $retur->refresh();
+        });
+    }
+
+    /**
+     * @param  array{penerimaan_id: int, alasan: string, tanggal: string, catatan?: string|null, detail: array<int, array{stok_batch_id: int, jumlah: string}>}  $data
+     */
+    public function perbarui(ReturSupplier $retur, array $data, User $oleh): ReturSupplier
+    {
+        return DB::transaction(function () use ($retur, $data, $oleh) {
+            $terkunci = ReturSupplier::whereKey($retur->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'draf') {
+                throw new InvalidArgumentException("Retur berstatus {$terkunci->status} tidak dapat diubah.");
+            }
+
+            if ((int) $data['penerimaan_id'] !== (int) $terkunci->penerimaan_id) {
+                throw new InvalidArgumentException('Faktur asal retur tidak dapat diubah.');
+            }
+
+            $penerimaan = Penerimaan::findOrFail($terkunci->penerimaan_id);
+            $baris = $this->barisValid($penerimaan, $data['detail']);
+
+            $terkunci->update([
+                'alasan' => $data['alasan'],
+                'tanggal' => $data['tanggal'],
+                'catatan' => $data['catatan'] ?? null,
+            ]);
+
+            $terkunci->returSupplierDetail()->delete();
+
+            foreach ($baris as $item) {
+                ReturSupplierDetail::create([
+                    'retur_id' => $terkunci->id,
+                    'stok_batch_id' => $item['batch']->id,
+                    'jumlah' => $item['jumlah'],
+                ]);
+            }
+
+            LogAktivitas::catat($oleh, 'ubah_retur_supplier', 'apt_retur_supplier', $terkunci->id, [
+                'no_retur' => $terkunci->no_retur,
+            ]);
+
+            return $terkunci->refresh();
         });
     }
 
@@ -179,6 +189,50 @@ class ReturSupplierService
         if ($retur->status !== $diharapkan) {
             throw new InvalidArgumentException("Retur berstatus {$retur->status} tidak dapat {$aksi}.");
         }
+    }
+
+    /**
+     * @param  array<int, array{stok_batch_id: int, jumlah: string}>  $detail
+     * @return Collection<int, array{batch: StokBatch, jumlah: string}>
+     */
+    private function barisValid(Penerimaan $penerimaan, array $detail): Collection
+    {
+        $baris = collect($detail)
+            ->filter(fn ($item) => isset($item['jumlah'])
+                && $item['jumlah'] !== ''
+                && bccomp((string) $item['jumlah'], '0', 2) > 0)
+            ->values();
+
+        if ($baris->isEmpty()) {
+            throw new InvalidArgumentException('Pilih minimal satu batch dengan jumlah lebih dari nol.');
+        }
+
+        $idBatch = $baris->pluck('stok_batch_id');
+
+        if ($idBatch->duplicates()->isNotEmpty()) {
+            throw new InvalidArgumentException('Batch yang sama tidak boleh muncul lebih dari sekali dalam satu retur.');
+        }
+
+        $batchPerId = StokBatch::with(['obat', 'penerimaanDetail'])
+            ->whereIn('id', $idBatch)
+            ->get()
+            ->keyBy('id');
+
+        return $baris->map(function ($item) use ($batchPerId, $penerimaan) {
+            $batch = $batchPerId->get((int) $item['stok_batch_id']);
+
+            if ($batch === null
+                || $batch->penerimaanDetail === null
+                || (int) $batch->penerimaanDetail->penerimaan_id !== (int) $penerimaan->id) {
+                throw new InvalidArgumentException('Batch bukan bagian dari faktur yang dipilih.');
+            }
+
+            if (bccomp((string) $item['jumlah'], (string) $batch->jumlah_sisa, 2) > 0) {
+                throw new InvalidArgumentException("Jumlah retur {$batch->obat->nama} melebihi sisa batch.");
+            }
+
+            return ['batch' => $batch, 'jumlah' => (string) $item['jumlah']];
+        })->values();
     }
 
     private function nomorRetur(): string

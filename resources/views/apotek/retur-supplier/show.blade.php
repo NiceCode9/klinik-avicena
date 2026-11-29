@@ -122,6 +122,9 @@
         <a href="{{ route('retur-supplier.index') }}" class="btn btn-secondary">Kembali</a>
 
         @if ($retur->status === 'draf')
+            @izin('apotek.retur_supplier', 'ubah')
+                <a href="{{ route('retur-supplier.edit', $retur) }}" class="btn btn-outline-primary">Ubah</a>
+            @endizin
             <form method="post" action="{{ route('retur-supplier.kirim', $retur) }}"
                 onsubmit="return confirm('Stok akan dipotong sekarang. Lanjutkan?')">
                 @csrf

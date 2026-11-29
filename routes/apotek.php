@@ -30,6 +30,8 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::post('retur-supplier/{retur}/kirim', [ReturSupplierController::class, 'kirim'])->name('retur-supplier.kirim');
     Route::post('retur-supplier/{retur}/terima', [ReturSupplierController::class, 'terima'])->name('retur-supplier.terima');
     Route::post('retur-supplier/{retur}/batal', [ReturSupplierController::class, 'batal'])->name('retur-supplier.batal');
+    Route::get('retur-supplier/{retur}/edit', [ReturSupplierController::class, 'edit'])->name('retur-supplier.edit');
+    Route::put('retur-supplier/{retur}', [ReturSupplierController::class, 'update'])->name('retur-supplier.update');
     Route::get('retur-supplier/{retur}', [ReturSupplierController::class, 'show'])->name('retur-supplier.show');
 
     Route::get('obat/cari', [PenerimaanController::class, 'cariObat'])->name('penerimaan.cari-obat');

@@ -23,7 +23,7 @@ class ReturSupplierController extends Controller implements HasMiddleware
         return [
             new Middleware('izin:apotek.retur_supplier,lihat', only: ['index', 'show']),
             new Middleware('izin:apotek.retur_supplier,tambah', only: ['create', 'store']),
-            new Middleware('izin:apotek.retur_supplier,ubah', only: ['kirim', 'terima', 'batal']),
+            new Middleware('izin:apotek.retur_supplier,ubah', only: ['edit', 'update', 'kirim', 'terima', 'batal']),
         ];
     }
 
@@ -41,26 +41,74 @@ class ReturSupplierController extends Controller implements HasMiddleware
     {
         $penerimaan = null;
         $batch = collect();
+        $q = trim((string) $request->query('q', ''));
 
         if ($request->filled('penerimaan_id')) {
             $penerimaan = Penerimaan::with('supplier')->findOrFail($request->integer('penerimaan_id'));
             $batch = StokBatch::with(['obat', 'penerimaanDetail'])
-                ->whereHas('penerimaanDetail', fn ($q) => $q->where('penerimaan_id', $penerimaan->id))
+                ->whereHas('penerimaanDetail', fn ($query) => $query->where('penerimaan_id', $penerimaan->id))
                 ->where('jumlah_sisa', '>', 0)
                 ->orderBy('tanggal_kedaluwarsa')
                 ->orderBy('id')
                 ->get();
         }
 
+        $daftarPenerimaan = Penerimaan::with('supplier')
+            ->when($q !== '', fn ($query) => $query->where(function ($b) use ($q) {
+                $b->where('no_faktur', 'like', '%'.$q.'%')
+                    ->orWhereHas('supplier', fn ($s) => $s->where('nama', 'like', '%'.$q.'%'));
+            }))
+            ->latest('tanggal_terima')
+            ->latest('id')
+            ->limit(100)
+            ->get();
+
         return view('apotek.retur-supplier.create', [
+            'retur' => null,
             'penerimaan' => $penerimaan,
             'batch' => $batch,
-            'daftarPenerimaan' => Penerimaan::with('supplier')
-                ->latest('tanggal_terima')
-                ->latest('id')
-                ->limit(100)
-                ->get(),
+            'daftarPenerimaan' => $daftarPenerimaan,
         ]);
+    }
+
+    public function edit(ReturSupplier $retur): View
+    {
+        abort_unless($retur->status === 'draf', 403, 'Retur yang sudah diproses tidak dapat diubah.');
+
+        $penerimaan = $retur->penerimaan()->with('supplier')->firstOrFail();
+        $batch = StokBatch::with(['obat', 'penerimaanDetail'])
+            ->whereHas('penerimaanDetail', fn ($query) => $query->where('penerimaan_id', $penerimaan->id))
+            ->where('jumlah_sisa', '>', 0)
+            ->orderBy('tanggal_kedaluwarsa')
+            ->orderBy('id')
+            ->get();
+
+        $retur->load('returSupplierDetail');
+
+        return view('apotek.retur-supplier.create', [
+            'retur' => $retur,
+            'penerimaan' => $penerimaan,
+            'batch' => $batch,
+            'daftarPenerimaan' => collect(),
+        ]);
+    }
+
+    public function update(SimpanReturSupplierRequest $request, ReturSupplier $retur, ReturSupplierService $layanan): RedirectResponse
+    {
+        abort_unless($retur->status === 'draf', 403, 'Retur yang sudah diproses tidak dapat diubah.');
+
+        try {
+            $layanan->perbarui($retur, $request->validated(), $request->user());
+        } catch (InvalidArgumentException|StokTidakCukupException $e) {
+            return redirect()
+                ->route('retur-supplier.edit', $retur)
+                ->withErrors(['retur' => $e->getMessage()])
+                ->withInput();
+        }
+
+        return redirect()
+            ->route('retur-supplier.show', $retur)
+            ->with('sukses', 'Perubahan retur supplier disimpan.');
     }
 
     public function store(SimpanReturSupplierRequest $request, ReturSupplierService $layanan): RedirectResponse

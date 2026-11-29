@@ -40,11 +40,11 @@ Setiap butir mendapat tes di Task 1 atau Task 2.
 1. Stok dipotong saat `kirim`, bukan saat draf dibuat (dikonfirmasi pemilik 29 Nov 2026). Draf adalah dokumen kerja; barang baru keluar saat retur dikirim.
 2. Satu retur hanya untuk satu faktur asal, sesuai kolom `apt_retur_supplier.penerimaan_id`. Faktur dipilih lewat halaman create; supplier mengikuti faktur.
 3. Detail per batch, bukan FEFO. Apoteker memilih batch tertentu karena obat rusak/kedaluwarsa harus bisa diretur dan FEFO justru melewati batch kedaluwarsa.
-4. Draf boleh dibatalkan, tetapi tidak ada fitur ubah draf di 5.7. Salah input berarti batal lalu buat retur baru.
+4. Draf dapat diubah (alasan, tanggal, catatan, dan rincian batch) selama status masih `draf`. Setelah dikirim, retur tidak dapat diubah; koreksi dilakukan lewat batal lalu buat retur baru.
 5. `diterima_supplier` dan `batal` bersifat final. Tidak ada pengembalian stok setelah `diterima_supplier`.
 6. Nomor `RS-YYYYMMDD-NNNN` lewat `sys_pengaturan` kunci `no_retur_supplier_terakhir`, pola `PenjualanUmumService::nomorPenjualan`.
 7. Izin: `lihat` untuk index/show, `tambah` untuk create/store, `ubah` untuk kirim/terima/batal. Apoteker sudah punya `LTU` di `HakAksesAwalSeeder`.
-8. Daftar faktur pada form create dibatasi 100 penerimaan terbaru. Retur biasanya dibuat dekat dengan tanggal penerimaan. Bila faktur lama perlu dicari, itu fitur pencarian terpisah di luar 5.7.
+8. Daftar faktur pada form create menampilkan 100 penerimaan terbaru. Faktur lama dicari lewat kolom pencarian berdasarkan nomor faktur atau nama supplier.
 9. Tidak ada event, job, atau integrasi SATUSEHAT di 5.7.
 
 ## File Structure
@@ -810,6 +810,16 @@ Run: `vendor/bin/pint --format agent app/Services/Apotek/ReturSupplierService.ph
 git add docs/roadmap.md
 git commit -m "docs: tandai fase 5.7 retur supplier selesai"
 ```
+
+---
+
+## Tindak lanjut (29 Nov 2026)
+
+Dua kebutuhan yang tidak tercakup task di atas ditambahkan setelah implementasi awal:
+
+- **Ubah draf**: `ReturSupplierService::perbarui(ReturSupplier, array, User)` hanya untuk status `draf`; faktur asal tidak boleh berubah; rincian diganti dalam satu transaksi tanpa memotong stok. Route `retur-supplier.edit` dan `retur-supplier.update`; view create dipakai ulang dalam mode edit.
+- **Pencarian faktur lama**: form create menerima query `q`, mencari `apt_penerimaan.no_faktur` atau nama supplier, tetap dibatasi 100 hasil.
+- Tes tambahan: 5 tes service `perbarui` dan 4 tes UI (ubah draf, retur terkirim tidak bisa diubah, izin, pencarian faktur ke-101).
 
 ---
 

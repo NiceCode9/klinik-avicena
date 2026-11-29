@@ -128,7 +128,7 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 27 Nov 2026**: banner stok dihitung live tanpa cache; command harian tetap sebagai pemeriksaan dan log (D48).
 **Status 27 Nov 2026**: 5.5 racikan selesai: potong stok bahan atomik, harga batch dan jasa racik flat disnapshot, validasi/serahkan/UI resep racikan dan campuran.
 **Status 28 Nov 2026**: 5.6 penjualan umum selesai: `PenjualanUmumService` (FEFO, detail per batch, harga HNA + PPN + margin disnapshot, total server-side), UI daftar/form/detail, izin `apotek.penjualan`; tagihan tetap dibuat di Fase 6.
-**Status 29 Nov 2026**: 5.7 retur ke supplier selesai: `ReturSupplierService` (draf tanpa potong stok, kirim memotong batch termasuk kedaluwarsa, batal mengembalikan stok, status draf/dikirim/diterima_supplier/batal), UI daftar/form/detail, izin `apotek.retur_supplier`.
+**Status 29 Nov 2026**: 5.7 retur ke supplier selesai: `ReturSupplierService` (draf tanpa potong stok, kirim memotong batch termasuk kedaluwarsa, batal mengembalikan stok, status draf/dikirim/diterima_supplier/batal), UI daftar/form/detail, ubah draf, pencarian faktur lama, izin `apotek.retur_supplier`.
 
 ## Fase 6 — Billing / Kasir
 
