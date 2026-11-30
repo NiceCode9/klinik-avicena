@@ -167,6 +167,17 @@ class OpnameService
                 throw new InvalidArgumentException('Ada batch baru yang belum masuk opname. Muat batch baru terlebih dahulu.');
             }
 
+            $idBatch = $detail->pluck('stok_batch_id');
+            $stale = Opname::where('status', 'final')
+                ->whereKeyNot($terkunci->id)
+                ->where('updated_at', '>', $terkunci->created_at)
+                ->whereHas('opnameDetail', fn ($query) => $query->whereIn('stok_batch_id', $idBatch))
+                ->exists();
+
+            if ($stale) {
+                throw new InvalidArgumentException('Ada opname lain yang difinalkan setelah draf ini dibuat. Buat opname baru.');
+            }
+
             // Urutan lock sama dengan FEFO StokService::kurangi agar tidak deadlock dengan pengeluaran.
             $batchPerId = StokBatch::whereIn('id', $detail->pluck('stok_batch_id'))
                 ->orderBy('obat_id')
@@ -208,14 +219,13 @@ class OpnameService
     }
 
     /**
-     * @param  array<int, array{opname_detail_id: int, stok_fisik: string, keterangan?: string|null}>  $baris
+     * @param  array<int, array{stok_fisik: string, keterangan?: string|null}>  $baris
      */
     private function terapkanDetail(Opname $opname, array $baris): void
     {
         $detail = $opname->opnameDetail()->get()->keyBy('id');
         $idDetail = $detail->keys()->sort()->values()->all();
-        $idKirim = collect($baris)
-            ->pluck('opname_detail_id')
+        $idKirim = collect(array_keys($baris))
             ->map(fn ($id) => (int) $id)
             ->sort()
             ->values()
@@ -225,8 +235,8 @@ class OpnameService
             throw new InvalidArgumentException('Semua detail opname wajib dikirim.');
         }
 
-        foreach ($baris as $item) {
-            $row = $detail->get((int) $item['opname_detail_id']);
+        foreach ($baris as $id => $item) {
+            $row = $detail->get((int) $id);
 
             if ($row === null) {
                 throw new InvalidArgumentException('Detail opname tidak ditemukan pada opname ini.');

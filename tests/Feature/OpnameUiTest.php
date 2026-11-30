@@ -122,8 +122,8 @@ test('update menyimpan stok fisik lalu final mengubah stok', function () {
 
     $this->actingAs($apoteker)->post(route('opname.update', $opname), [
         'detail' => [
-            ['opname_detail_id' => $detail[$batchNaik->id]->id, 'stok_fisik' => '12', 'keterangan' => null],
-            ['opname_detail_id' => $detail[$batchTurun->id]->id, 'stok_fisik' => '7', 'keterangan' => null],
+            $detail[$batchNaik->id]->id => ['stok_fisik' => '12', 'keterangan' => null],
+            $detail[$batchTurun->id]->id => ['stok_fisik' => '7', 'keterangan' => null],
         ],
     ])->assertRedirect(route('opname.show', $opname));
 
@@ -131,8 +131,8 @@ test('update menyimpan stok fisik lalu final mengubah stok', function () {
 
     $this->actingAs($apoteker)->post(route('opname.final', $opname), [
         'detail' => [
-            ['opname_detail_id' => $detail[$batchNaik->id]->id, 'stok_fisik' => '12', 'keterangan' => null],
-            ['opname_detail_id' => $detail[$batchTurun->id]->id, 'stok_fisik' => '7', 'keterangan' => null],
+            $detail[$batchNaik->id]->id => ['stok_fisik' => '12', 'keterangan' => null],
+            $detail[$batchTurun->id]->id => ['stok_fisik' => '7', 'keterangan' => null],
         ],
     ])->assertRedirect(route('opname.show', $opname));
 
@@ -161,19 +161,19 @@ test('opname final tidak menampilkan form dan tidak dapat difinalkan lagi', func
     $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
     $detail = $opname->opnameDetail->firstOrFail();
     app(OpnameService::class)->perbarui($opname, ['detail' => [
-        ['opname_detail_id' => $detail->id, 'stok_fisik' => '8', 'keterangan' => null],
+        $detail->id => ['stok_fisik' => '8', 'keterangan' => null],
     ]], $apoteker);
     app(OpnameService::class)->finalkan($opname, $apoteker);
 
     $this->actingAs($apoteker)
         ->get(route('opname.show', $opname))
         ->assertOk()
-        ->assertDontSee('name="detail[0][stok_fisik]"', false)
+        ->assertDontSee('name="detail[', false)
         ->assertDontSee('Simpan Draf');
 
     $this->actingAs($apoteker)->post(route('opname.final', $opname), [
         'detail' => [
-            ['opname_detail_id' => $detail->id, 'stok_fisik' => '8', 'keterangan' => null],
+            $detail->id => ['stok_fisik' => '8', 'keterangan' => null],
         ],
     ])->assertForbidden();
 
@@ -190,6 +190,55 @@ test('pengguna hanya lihat tidak melihat form input opname', function () {
     $this->actingAs($user)
         ->get(route('opname.show', $opname))
         ->assertOk()
-        ->assertDontSee('name="detail[0][stok_fisik]"', false)
+        ->assertDontSee('name="detail[', false)
         ->assertDontSee('Simpan Draf');
+});
+
+test('form create menampilkan draf aktif dan tidak menampilkan form baru', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('opname.create'))
+        ->assertOk()
+        ->assertSee($opname->no_opname)
+        ->assertDontSee('name="tanggal"', false);
+});
+
+test('muat batch baru menambahkan batch ke draf', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+    $baru = buatBatchOpnameUi($obat, '7');
+
+    $this->actingAs($apoteker)
+        ->post(route('opname.muat-batch', $opname))
+        ->assertRedirect(route('opname.show', $opname));
+
+    $this->actingAs($apoteker)
+        ->get(route('opname.show', $opname))
+        ->assertOk()
+        ->assertSee($baru->nomor_bets);
+});
+
+test('batal draf mengubah status dan mengizinkan opname baru', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    $batch = buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+
+    $this->actingAs($apoteker)
+        ->post(route('opname.batal', $opname))
+        ->assertRedirect(route('opname.show', $opname));
+
+    expect($opname->fresh()->status)->toBe('batal')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0);
+
+    $this->actingAs($apoteker)
+        ->get(route('opname.create'))
+        ->assertOk()
+        ->assertSee('name="tanggal"', false);
 });

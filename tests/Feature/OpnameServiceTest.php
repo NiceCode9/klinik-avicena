@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Apotek\OpnameService;
 use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -71,8 +72,7 @@ function dataFisikOpname(Opname $opname, array $fisikPerBatch): array
     $baris = [];
 
     foreach ($fisikPerBatch as $batchId => $fisik) {
-        $baris[] = [
-            'opname_detail_id' => $detail[$batchId]->id,
+        $baris[$detail[$batchId]->id] = [
             'stok_fisik' => $fisik,
             'keterangan' => null,
         ];
@@ -156,7 +156,7 @@ test('perbarui menolak detail dari opname lain', function () {
     ]);
 
     expect(fn () => app(OpnameService::class)->perbarui($opnameA, ['detail' => [
-        ['opname_detail_id' => $detailB->id, 'stok_fisik' => '3', 'keterangan' => null],
+        $detailB->id => ['stok_fisik' => '3', 'keterangan' => null],
     ]], $user))->toThrow(InvalidArgumentException::class);
 });
 
@@ -309,7 +309,7 @@ test('perbarui menolak kiriman detail yang tidak lengkap', function () {
     $detailA = $opname->opnameDetail()->where('stok_batch_id', $batchA->id)->sole();
 
     expect(fn () => app(OpnameService::class)->perbarui($opname, ['detail' => [
-        ['opname_detail_id' => $detailA->id, 'stok_fisik' => '8', 'keterangan' => null],
+        $detailA->id => ['stok_fisik' => '8', 'keterangan' => null],
     ]], $user))->toThrow(InvalidArgumentException::class, 'wajib');
 
     expect((float) $detailA->fresh()->stok_fisik)->toBe(10.0)
@@ -325,7 +325,7 @@ test('finalkan menolak kiriman detail yang tidak lengkap', function () {
     $detailA = $opname->opnameDetail()->where('stok_batch_id', $batchA->id)->sole();
 
     expect(fn () => app(OpnameService::class)->finalkan($opname, $user, ['detail' => [
-        ['opname_detail_id' => $detailA->id, 'stok_fisik' => '8', 'keterangan' => null],
+        $detailA->id => ['stok_fisik' => '8', 'keterangan' => null],
     ]]))->toThrow(InvalidArgumentException::class, 'wajib');
 
     expect($opname->fresh()->status)->toBe('draf')
@@ -419,4 +419,33 @@ test('final menolak batch baru sampai dimuat', function () {
 
     expect($opname->status)->toBe('final')
         ->and($opname->opnameDetail()->count())->toBe(2);
+});
+
+test('final menolak draf yang didahului opname final lain pada batch yang sama', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batch = buatBatchOpname($obat, '10');
+    $draf = app(OpnameService::class)->simpan(dataOpname(), $user);
+
+    $final = Opname::create([
+        'no_opname' => 'OP-LAMA',
+        'tanggal' => today(),
+        'apoteker_id' => $user->id,
+        'status' => 'final',
+    ]);
+    OpnameDetail::create([
+        'opname_id' => $final->id,
+        'stok_batch_id' => $batch->id,
+        'stok_sistem' => '10',
+        'stok_fisik' => '10',
+        'selisih' => '0.00',
+    ]);
+    DB::table('apt_opname')
+        ->where('id', $final->id)
+        ->update(['updated_at' => now()->addMinute()]);
+
+    expect(fn () => app(OpnameService::class)->finalkan($draf, $user))
+        ->toThrow(InvalidArgumentException::class, 'opname lain');
+
+    expect($draf->fresh()->status)->toBe('draf');
 });

@@ -39,6 +39,8 @@
                     <div>
                         @if ($opname->status === 'final')
                             <span class="badge bg-success">Final</span>
+                        @elseif ($opname->status === 'batal')
+                            <span class="badge bg-secondary">Dibatalkan</span>
                         @else
                             <span class="badge bg-secondary">Draf</span>
                         @endif
@@ -79,19 +81,17 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach ($opname->opnameDetail as $index => $detail)
+                                @foreach ($opname->opnameDetail as $detail)
                                     <tr>
                                         <td>{{ $detail->stokBatch?->obat?->nama ?? '-' }}</td>
                                         <td>{{ $detail->stokBatch?->nomor_bets ?? '-' }}</td>
                                         <td>{{ $detail->stokBatch?->tanggal_kedaluwarsa?->format('d-m-Y') ?? '-' }}</td>
                                         <td class="text-end">{{ number_format($detail->stok_sistem, 2, ',', '.') }}</td>
                                         <td>
-                                            <input type="hidden" name="detail[{{ $index }}][opname_detail_id]"
-                                                value="{{ $detail->id }}">
                                             <input type="number" step="0.01" min="0"
-                                                name="detail[{{ $index }}][stok_fisik]"
+                                                name="detail[{{ $detail->id }}][stok_fisik]"
                                                 class="form-control form-control-sm"
-                                                value="{{ old("detail.$index.stok_fisik", $detail->stok_fisik) }}">
+                                                value="{{ old("detail.{$detail->id}.stok_fisik", $detail->stok_fisik) }}">
                                             @if (bccomp((string) $detail->stokBatch?->jumlah_sisa, (string) $detail->stok_sistem, 2) !== 0)
                                                 <div class="form-text text-warning">
                                                     Stok sistem berubah: snapshot
@@ -103,9 +103,9 @@
                                         </td>
                                         <td class="text-end">{{ number_format($detail->selisih, 2, ',', '.') }}</td>
                                         <td>
-                                            <input type="text" name="detail[{{ $index }}][keterangan]" maxlength="255"
+                                            <input type="text" name="detail[{{ $detail->id }}][keterangan]" maxlength="255"
                                                 class="form-control form-control-sm"
-                                                value="{{ old("detail.$index.keterangan", $detail->keterangan) }}">
+                                                value="{{ old("detail.{$detail->id}.keterangan", $detail->keterangan) }}">
                                         </td>
                                     </tr>
                                 @endforeach
@@ -116,7 +116,6 @@
             </div>
 
             <div class="d-flex gap-2">
-                <a href="{{ route('opname.index') }}" class="btn btn-secondary">Kembali</a>
                 <button type="submit" class="btn btn-primary">Simpan Draf</button>
                 <button type="submit" class="btn btn-danger"
                     formaction="{{ route('opname.final', $opname) }}"
@@ -125,6 +124,19 @@
                 </button>
             </div>
         </form>
+
+        <div class="d-flex gap-2 mt-2">
+            <a href="{{ route('opname.index') }}" class="btn btn-secondary">Kembali</a>
+            <form method="post" action="{{ route('opname.muat-batch', $opname) }}">
+                @csrf
+                <button type="submit" class="btn btn-outline-primary">Muat Batch Baru</button>
+            </form>
+            <form method="post" action="{{ route('opname.batal', $opname) }}"
+                onsubmit="return confirm('Batalkan draf opname ini?')">
+                @csrf
+                <button type="submit" class="btn btn-outline-danger">Batal</button>
+            </form>
+        </div>
     @else
         @include('apotek.opname._tabel-final')
         <a href="{{ route('opname.index') }}" class="btn btn-secondary">Kembali</a>

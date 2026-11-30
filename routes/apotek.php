@@ -46,6 +46,8 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::get('opname/create', [OpnameController::class, 'create'])->name('opname.create');
     Route::post('opname', [OpnameController::class, 'store'])->name('opname.store');
     Route::post('opname/{opname}/final', [OpnameController::class, 'final'])->name('opname.final');
+    Route::post('opname/{opname}/muat-batch', [OpnameController::class, 'muatBatch'])->name('opname.muat-batch');
+    Route::post('opname/{opname}/batal', [OpnameController::class, 'batal'])->name('opname.batal');
     Route::post('opname/{opname}', [OpnameController::class, 'update'])->name('opname.update');
     Route::get('opname/{opname}', [OpnameController::class, 'show'])->name('opname.show');
 

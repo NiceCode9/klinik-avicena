@@ -22,7 +22,7 @@ class OpnameController extends Controller implements HasMiddleware
         return [
             new Middleware('izin:apotek.opname,lihat', only: ['index', 'show']),
             new Middleware('izin:apotek.opname,tambah', only: ['create', 'store']),
-            new Middleware('izin:apotek.opname,ubah', only: ['update', 'final']),
+            new Middleware('izin:apotek.opname,ubah', only: ['update', 'final', 'muatBatch', 'batal']),
         ];
     }
 
@@ -39,7 +39,9 @@ class OpnameController extends Controller implements HasMiddleware
 
     public function create(): View
     {
-        return view('apotek.opname.create');
+        return view('apotek.opname.create', [
+            'drafAktif' => Opname::where('status', 'draf')->latest('id')->first(),
+        ]);
     }
 
     public function store(SimpanOpnameRequest $request, OpnameService $layanan): RedirectResponse
@@ -102,5 +104,31 @@ class OpnameController extends Controller implements HasMiddleware
         return redirect()
             ->route('opname.show', $opname)
             ->with('sukses', 'Opname difinalkan. Stok sudah disesuaikan.');
+    }
+
+    public function batal(Opname $opname, OpnameService $layanan, Request $request): RedirectResponse
+    {
+        abort_unless($opname->status === 'draf', 403, 'Opname sudah final.');
+
+        try {
+            $layanan->batal($opname, $request->user());
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('opname.show', $opname)->withErrors(['opname' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('opname.show', $opname)
+            ->with('sukses', 'Draf opname dibatalkan.');
+    }
+
+    public function muatBatch(Opname $opname, OpnameService $layanan, Request $request): RedirectResponse
+    {
+        abort_unless($opname->status === 'draf', 403, 'Opname sudah final.');
+
+        $jumlah = $layanan->muatBatchBaru($opname, $request->user());
+
+        return redirect()
+            ->route('opname.show', $opname)
+            ->with('sukses', $jumlah > 0 ? "{$jumlah} batch baru ditambahkan." : 'Tidak ada batch baru.');
     }
 }

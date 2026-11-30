@@ -40,6 +40,8 @@
                                 <td>
                                     @if ($opname->status === 'final')
                                         <span class="badge bg-success">Final</span>
+                                    @elseif ($opname->status === 'batal')
+                                        <span class="badge bg-secondary">Dibatalkan</span>
                                     @else
                                         <span class="badge bg-secondary">Draf</span>
                                     @endif
