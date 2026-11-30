@@ -21,7 +21,9 @@ class OpnameService
     public function simpan(array $data, User $oleh): Opname
     {
         return DB::transaction(function () use ($data, $oleh) {
-            if (Opname::where('status', 'draf')->exists()) {
+            $penghitung = $this->kunciPenomoran();
+
+            if (Opname::where('status', 'draf')->lockForUpdate()->first() !== null) {
                 throw new InvalidArgumentException('Masih ada draf opname. Selesaikan atau batalkan draf tersebut.');
             }
 
@@ -36,7 +38,7 @@ class OpnameService
             }
 
             $opname = Opname::create([
-                'no_opname' => $this->nomorOpname(),
+                'no_opname' => $this->nomorOpname($penghitung),
                 'tanggal' => $data['tanggal'],
                 'apoteker_id' => $oleh->id,
                 'status' => 'draf',
@@ -163,14 +165,15 @@ class OpnameService
                 throw new InvalidArgumentException('Opname tidak memiliki rincian batch.');
             }
 
-            if (StokBatch::whereNotIn('id', $detail->pluck('stok_batch_id'))->exists()) {
+            if (StokBatch::whereNotIn('id', $detail->pluck('stok_batch_id'))->lockForUpdate()->first() !== null) {
                 throw new InvalidArgumentException('Ada batch baru yang belum masuk opname. Muat batch baru terlebih dahulu.');
             }
 
             $idBatch = $detail->pluck('stok_batch_id');
             $stale = Opname::where('status', 'final')
                 ->whereKeyNot($terkunci->id)
-                ->where('updated_at', '>', $terkunci->created_at)
+                ->whereNotNull('finalized_pada')
+                ->where('finalized_pada', '>', $terkunci->created_at)
                 ->whereHas('opnameDetail', fn ($query) => $query->whereIn('stok_batch_id', $idBatch))
                 ->exists();
 
@@ -208,7 +211,10 @@ class OpnameService
                 }
             }
 
-            $terkunci->update(['status' => 'final']);
+            $terkunci->update([
+                'status' => 'final',
+                'finalized_pada' => now()->format('Y-m-d H:i:s.u'),
+            ]);
 
             LogAktivitas::catat($oleh, 'final_opname', 'apt_opname', $terkunci->id, [
                 'no_opname' => $terkunci->no_opname,
@@ -256,10 +262,9 @@ class OpnameService
         }
     }
 
-    private function nomorOpname(): string
+    private function kunciPenomoran(): Pengaturan
     {
         $sekarang = now();
-        $tanggal = $sekarang->format('Ymd');
 
         Pengaturan::insertOrIgnore([
             'kunci' => 'no_opname_terakhir',
@@ -269,9 +274,14 @@ class OpnameService
             'updated_at' => $sekarang,
         ]);
 
-        $penghitung = Pengaturan::where('kunci', 'no_opname_terakhir')
+        return Pengaturan::where('kunci', 'no_opname_terakhir')
             ->lockForUpdate()
             ->firstOrFail();
+    }
+
+    private function nomorOpname(Pengaturan $penghitung): string
+    {
+        $tanggal = now()->format('Ymd');
 
         [$tanggalTerakhir, $nomorTerakhir] = array_pad(
             explode(':', (string) $penghitung->nilai, 2),

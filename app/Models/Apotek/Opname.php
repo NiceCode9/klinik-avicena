@@ -15,6 +15,7 @@ class Opname extends ModelDasar
     {
         return [
             'tanggal' => 'date',
+            'finalized_pada' => 'datetime',
         ];
     }
 

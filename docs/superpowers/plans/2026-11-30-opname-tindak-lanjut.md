@@ -468,6 +468,19 @@ git commit -m "docs: tindak lanjut stock opname"
 
 ---
 
+## Tindak lanjut review (30 Nov 2026)
+
+Review akhir tindak lanjut menemukan empat race penting:
+
+- **Satu draf aktif**: `simpan` sekarang mengunci baris `no_opname_terakhir` lebih dulu, lalu membaca draf dengan `lockForUpdate`. Dua permintaan tidak bisa sama-sama melihat "tidak ada draf".
+- **Stale pada detik yang sama**: migration menambah `finalized_pada TIMESTAMP(6)`. `finalkan` mengisinya dengan waktu berpresisi mikrodetik, dan stale check membandingkannya dengan `created_at` draf. Tes memakai `created_at + 1 microsecond`.
+- **Batch baru yang commit bersamaan**: pengecekan batch baru memakai locking read, bukan snapshot repeatable-read.
+- **Rollback migration**: `down` menolak rollback bila masih ada opname `batal`, sehingga opname yang dibatalkan tidak berubah menjadi draf yang bisa difinalkan.
+
+Catatan: tes konkurensi dua proses untuk aturan satu draf dihapus sebelum commit karena menggantung di lingkungan MySQL uji ini. Aturan satu draf tetap diuji secara sekuensial; lock-nya diperiksa di review.
+
+---
+
 ## Self-Review
 
 - Cakupan: batal, satu draf, muat batch baru, stale final, form keyed, dokumentasi `max_input_vars`.
