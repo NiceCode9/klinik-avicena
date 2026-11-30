@@ -2,6 +2,7 @@
 
 use App\Models\Apotek\MutasiStok;
 use App\Models\Apotek\Opname;
+use App\Models\Apotek\OpnameDetail;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\PenerimaanDetail;
 use App\Models\Apotek\PenjualanUmum;
@@ -138,10 +139,21 @@ test('perbarui menyimpan stok fisik dan menghitung selisih snapshot', function (
 test('perbarui menolak detail dari opname lain', function () {
     $user = User::factory()->create();
     $obat = buatObatOpname();
-    buatBatchOpname($obat, '10');
+    $batch = buatBatchOpname($obat, '10');
     $opnameA = app(OpnameService::class)->simpan(dataOpname(), $user);
-    $opnameB = app(OpnameService::class)->simpan(dataOpname(), $user);
-    $detailB = $opnameB->opnameDetail()->firstOrFail();
+    $opnameB = Opname::create([
+        'no_opname' => 'OP-LAIN',
+        'tanggal' => today(),
+        'apoteker_id' => $user->id,
+        'status' => 'draf',
+    ]);
+    $detailB = OpnameDetail::create([
+        'opname_id' => $opnameB->id,
+        'stok_batch_id' => $batch->id,
+        'stok_sistem' => '10',
+        'stok_fisik' => '10',
+        'selisih' => '0.00',
+    ]);
 
     expect(fn () => app(OpnameService::class)->perbarui($opnameA, ['detail' => [
         ['opname_detail_id' => $detailB->id, 'stok_fisik' => '3', 'keterangan' => null],
@@ -165,6 +177,7 @@ test('dua draf di hari yang sama mendapat nomor berurutan', function () {
     buatBatchOpname($obat, '10');
 
     $pertama = app(OpnameService::class)->simpan(dataOpname(), $user);
+    app(OpnameService::class)->batal($pertama, $user);
     $kedua = app(OpnameService::class)->simpan(dataOpname(), $user);
 
     expect($pertama->no_opname)->toMatch('/^OP-\d{8}-0001$/')
@@ -335,4 +348,75 @@ test('finalkan dengan data menyimpan fisik dan final dalam satu panggilan', func
         ->and((float) $opname->opnameDetail()->where('stok_batch_id', $batch->id)->sole()->stok_fisik)->toBe(8.0)
         ->and((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
         ->and(MutasiStok::where('jenis_mutasi', 'opname_minus')->where('jumlah', '-2.00')->exists())->toBeTrue();
+});
+
+test('batal hanya untuk draf dan tidak mengubah stok', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batch = buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+
+    $opname = app(OpnameService::class)->batal($opname, $user);
+
+    expect($opname->status)->toBe('batal')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and(MutasiStok::whereIn('jenis_mutasi', ['opname_plus', 'opname_minus'])->count())->toBe(0)
+        ->and(LogAktivitas::where('aksi', 'batal_opname')->where('data_id', $opname->id)->exists())->toBeTrue();
+
+    expect(fn () => app(OpnameService::class)->batal($opname, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(fn () => app(OpnameService::class)->finalkan($opname, $user))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+test('draf kedua ditolak selama draf pertama aktif', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    buatBatchOpname($obat, '10');
+    $pertama = app(OpnameService::class)->simpan(dataOpname(), $user);
+
+    expect(fn () => app(OpnameService::class)->simpan(dataOpname(), $user))
+        ->toThrow(InvalidArgumentException::class, 'draf');
+
+    app(OpnameService::class)->batal($pertama, $user);
+    $kedua = app(OpnameService::class)->simpan(dataOpname(), $user);
+
+    expect($kedua->status)->toBe('draf');
+});
+
+test('muat batch baru menambahkan batch yang belum tercakup tanpa mengubah stok', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    $baru = buatBatchOpname($obat, '7');
+
+    $jumlah = app(OpnameService::class)->muatBatchBaru($opname, $user);
+
+    $detail = $opname->fresh()->opnameDetail()->where('stok_batch_id', $baru->id)->sole();
+
+    expect($jumlah)->toBe(1)
+        ->and((float) $detail->stok_sistem)->toBe(7.0)
+        ->and((float) $detail->stok_fisik)->toBe(7.0)
+        ->and((float) $detail->selisih)->toBe(0.0)
+        ->and((float) $baru->fresh()->jumlah_sisa)->toBe(7.0)
+        ->and(app(OpnameService::class)->muatBatchBaru($opname, $user))->toBe(0);
+});
+
+test('final menolak batch baru sampai dimuat', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    buatBatchOpname($obat, '5');
+
+    expect(fn () => app(OpnameService::class)->finalkan($opname, $user))
+        ->toThrow(InvalidArgumentException::class, 'batch baru');
+
+    app(OpnameService::class)->muatBatchBaru($opname, $user);
+    $opname = app(OpnameService::class)->finalkan($opname, $user);
+
+    expect($opname->status)->toBe('final')
+        ->and($opname->opnameDetail()->count())->toBe(2);
 });

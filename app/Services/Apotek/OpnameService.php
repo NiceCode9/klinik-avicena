@@ -21,6 +21,10 @@ class OpnameService
     public function simpan(array $data, User $oleh): Opname
     {
         return DB::transaction(function () use ($data, $oleh) {
+            if (Opname::where('status', 'draf')->exists()) {
+                throw new InvalidArgumentException('Masih ada draf opname. Selesaikan atau batalkan draf tersebut.');
+            }
+
             $batch = StokBatch::with('obat')
                 ->orderBy('obat_id')
                 ->orderBy('tanggal_kedaluwarsa')
@@ -80,6 +84,63 @@ class OpnameService
         });
     }
 
+    public function batal(Opname $opname, User $oleh): Opname
+    {
+        return DB::transaction(function () use ($opname, $oleh) {
+            $terkunci = Opname::whereKey($opname->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'draf') {
+                throw new InvalidArgumentException("Opname berstatus {$terkunci->status} tidak dapat dibatalkan.");
+            }
+
+            $terkunci->update(['status' => 'batal']);
+
+            LogAktivitas::catat($oleh, 'batal_opname', 'apt_opname', $terkunci->id, [
+                'no_opname' => $terkunci->no_opname,
+            ]);
+
+            return $terkunci->refresh();
+        });
+    }
+
+    public function muatBatchBaru(Opname $opname, User $oleh): int
+    {
+        return DB::transaction(function () use ($opname, $oleh) {
+            $terkunci = Opname::whereKey($opname->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'draf') {
+                throw new InvalidArgumentException("Opname berstatus {$terkunci->status} tidak dapat dimuat batch baru.");
+            }
+
+            $idAda = $terkunci->opnameDetail()->pluck('stok_batch_id')->all();
+            $baru = StokBatch::whereNotIn('id', $idAda)
+                ->orderBy('obat_id')
+                ->orderBy('tanggal_kedaluwarsa')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($baru as $batch) {
+                OpnameDetail::create([
+                    'opname_id' => $terkunci->id,
+                    'stok_batch_id' => $batch->id,
+                    'stok_sistem' => (string) $batch->jumlah_sisa,
+                    'stok_fisik' => (string) $batch->jumlah_sisa,
+                    'selisih' => '0.00',
+                    'keterangan' => null,
+                ]);
+            }
+
+            if ($baru->isNotEmpty()) {
+                LogAktivitas::catat($oleh, 'muat_batch_opname', 'apt_opname', $terkunci->id, [
+                    'no_opname' => $terkunci->no_opname,
+                    'jumlah' => $baru->count(),
+                ]);
+            }
+
+            return $baru->count();
+        });
+    }
+
     /**
      * @param  array{detail: array<int, array{opname_detail_id: int, stok_fisik: string, keterangan?: string|null}>}  $data
      */
@@ -100,6 +161,10 @@ class OpnameService
 
             if ($detail->isEmpty()) {
                 throw new InvalidArgumentException('Opname tidak memiliki rincian batch.');
+            }
+
+            if (StokBatch::whereNotIn('id', $detail->pluck('stok_batch_id'))->exists()) {
+                throw new InvalidArgumentException('Ada batch baru yang belum masuk opname. Muat batch baru terlebih dahulu.');
             }
 
             // Urutan lock sama dengan FEFO StokService::kurangi agar tidak deadlock dengan pengeluaran.
