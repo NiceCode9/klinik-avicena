@@ -102,6 +102,7 @@ class ReturPasienService
             LogAktivitas::catat($oleh, 'tambah_retur_pasien', 'apt_retur_pasien', $retur->id, [
                 'no_retur' => $retur->no_retur,
                 'total_pengembalian' => $total,
+                'obat_utuh' => true,
             ]);
 
             return $retur->refresh();
@@ -120,13 +121,18 @@ class ReturPasienService
             $this->pastikanDiizinkan();
 
             if ($terkunci->resep_id !== null) {
-                $sumber = Resep::with('pemeriksaan.kunjungan')->findOrFail($terkunci->resep_id);
+                $sumber = Resep::with('pemeriksaan.kunjungan')
+                    ->whereKey($terkunci->resep_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
                 if ($sumber->status !== 'diserahkan') {
                     throw new InvalidArgumentException('Resep sumber tidak lagi berstatus diserahkan.');
                 }
             } elseif ($terkunci->penjualan_id !== null) {
-                $sumber = PenjualanUmum::findOrFail($terkunci->penjualan_id);
+                $sumber = PenjualanUmum::whereKey($terkunci->penjualan_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
                 if (! in_array($sumber->status, ['menunggu_bayar', 'lunas'], true)) {
                     throw new InvalidArgumentException('Penjualan sumber tidak dapat diretur.');
@@ -137,7 +143,7 @@ class ReturPasienService
 
             $this->pastikanTagihanBelumLunas($sumber);
 
-            $barisSumber = $this->barisSumber($sumber)->keyBy('stok_batch_id');
+            $barisSumber = $this->barisSumber($sumber, true)->keyBy('stok_batch_id');
             $detail = $terkunci->returPasienDetail()->get();
 
             if ($detail->isEmpty()) {
@@ -172,6 +178,7 @@ class ReturPasienService
 
             LogAktivitas::catat($oleh, 'setujui_retur_pasien', 'apt_retur_pasien', $terkunci->id, [
                 'no_retur' => $terkunci->no_retur,
+                'obat_utuh' => true,
             ]);
 
             ReturPasienDisetujui::dispatch($terkunci->refresh());
@@ -214,7 +221,7 @@ class ReturPasienService
     /**
      * @return Collection<int, array{stok_batch_id: int, obat: Obat, batch: StokBatch, jumlah_sumber: string, sudah_retur: string, tersedia: string, harga_satuan: string}>
      */
-    private function barisSumber(Resep|PenjualanUmum $sumber): Collection
+    private function barisSumber(Resep|PenjualanUmum $sumber, bool $locking = false): Collection
     {
         $grup = $sumber instanceof Resep
             ? PengeluaranResep::whereHas('resepItem', fn ($query) => $query->where('resep_id', $sumber->id))
@@ -226,7 +233,11 @@ class ReturPasienService
                 ->get()
                 ->groupBy('stok_batch_id');
 
-        return $grup->map(function (Collection $baris) use ($sumber) {
+        $idBatch = $grup->keys();
+
+        $sudahReturPerBatch = $this->sudahReturPerBatch($sumber, $idBatch, $locking);
+
+        return $grup->map(function (Collection $baris) use ($sumber, $sudahReturPerBatch) {
             $pertama = $baris->first();
             $jumlahSumber = '0';
             $nilaiSumber = '0';
@@ -241,19 +252,7 @@ class ReturPasienService
                 ? number_format(round((float) bcdiv($nilaiSumber, $jumlahSumber, 6), 2), 2, '.', '')
                 : '0.00';
 
-            $sudahRetur = ReturPasienDetail::query()
-                ->where('stok_batch_id', $pertama->stok_batch_id)
-                ->whereHas('retur', function ($query) use ($sumber) {
-                    $query->whereNotNull('disetujui_oleh');
-
-                    if ($sumber instanceof Resep) {
-                        $query->where('resep_id', $sumber->id);
-                    } else {
-                        $query->where('penjualan_id', $sumber->id);
-                    }
-                })
-                ->sum('jumlah');
-            $sudahRetur = bcadd((string) $sudahRetur, '0', 2);
+            $sudahRetur = bcadd((string) ($sudahReturPerBatch->get($pertama->stok_batch_id) ?? '0'), '0', 2);
 
             $tersedia = bcsub($jumlahSumber, $sudahRetur, 2);
 
@@ -271,6 +270,52 @@ class ReturPasienService
                 'harga_satuan' => $hargaSatuan,
             ];
         })->values();
+    }
+
+    /**
+     * @param  Collection<int, int|string>  $idBatch
+     * @return Collection<int|string, int|float|string>
+     */
+    private function sudahReturPerBatch(Resep|PenjualanUmum $sumber, Collection $idBatch, bool $locking): Collection
+    {
+        if (! $locking) {
+            return ReturPasienDetail::query()
+                ->whereIn('stok_batch_id', $idBatch)
+                ->whereHas('retur', function ($query) use ($sumber) {
+                    $query->whereNotNull('disetujui_oleh');
+
+                    if ($sumber instanceof Resep) {
+                        $query->where('resep_id', $sumber->id);
+                    } else {
+                        $query->where('penjualan_id', $sumber->id);
+                    }
+                })
+                ->groupBy('stok_batch_id')
+                ->selectRaw('stok_batch_id, SUM(jumlah) as total')
+                ->pluck('total', 'stok_batch_id');
+        }
+
+        $headerIds = ReturPasien::query()
+            ->whereNotNull('disetujui_oleh')
+            ->when(
+                $sumber instanceof Resep,
+                fn ($query) => $query->where('resep_id', $sumber->id),
+                fn ($query) => $query->where('penjualan_id', $sumber->id),
+            )
+            ->lockForUpdate()
+            ->pluck('id');
+
+        if ($headerIds->isEmpty()) {
+            return collect();
+        }
+
+        return ReturPasienDetail::query()
+            ->whereIn('retur_id', $headerIds)
+            ->whereIn('stok_batch_id', $idBatch)
+            ->lockForUpdate()
+            ->get(['stok_batch_id', 'jumlah'])
+            ->groupBy('stok_batch_id')
+            ->map(fn (Collection $baris) => $baris->sum('jumlah'));
     }
 
     private function pastikanDiizinkan(): void

@@ -481,3 +481,23 @@ test('event ReturPasienDisetujui terpancar setelah commit', function () {
 
     Event::assertDispatched(ReturPasienDisetujui::class, fn ($event) => $event->retur->id === $retur->id);
 });
+
+test('setujui menolak bila pengaturan dinonaktifkan setelah draf', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    Pengaturan::where('kunci', 'retur_pasien_diizinkan')->update(['nilai' => '0']);
+
+    expect(fn () => app(ReturPasienService::class)->setujui($retur, $user))
+        ->toThrow(InvalidArgumentException::class, 'tidak diizinkan');
+
+    expect($retur->fresh()->disetujui_oleh)->toBeNull()
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(6.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(0);
+});
