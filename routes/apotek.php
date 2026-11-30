@@ -3,6 +3,7 @@
 use App\Http\Controllers\Apotek\PenerimaanController;
 use App\Http\Controllers\Apotek\PenjualanUmumController;
 use App\Http\Controllers\Apotek\ResepApotekController;
+use App\Http\Controllers\Apotek\ReturPasienController;
 use App\Http\Controllers\Apotek\ReturSupplierController;
 use App\Http\Controllers\Apotek\StokController;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,12 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::get('retur-supplier/{retur}/edit', [ReturSupplierController::class, 'edit'])->name('retur-supplier.edit');
     Route::put('retur-supplier/{retur}', [ReturSupplierController::class, 'update'])->name('retur-supplier.update');
     Route::get('retur-supplier/{retur}', [ReturSupplierController::class, 'show'])->name('retur-supplier.show');
+
+    Route::get('retur-pasien', [ReturPasienController::class, 'index'])->name('retur-pasien.index');
+    Route::get('retur-pasien/create', [ReturPasienController::class, 'create'])->name('retur-pasien.create');
+    Route::post('retur-pasien', [ReturPasienController::class, 'store'])->name('retur-pasien.store');
+    Route::post('retur-pasien/{retur}/setujui', [ReturPasienController::class, 'setujui'])->name('retur-pasien.setujui');
+    Route::get('retur-pasien/{retur}', [ReturPasienController::class, 'show'])->name('retur-pasien.show');
 
     Route::get('obat/cari', [PenerimaanController::class, 'cariObat'])->name('penerimaan.cari-obat');
 
