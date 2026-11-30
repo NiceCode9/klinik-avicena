@@ -95,6 +95,9 @@ Selalu FormRequest. NIK: 16 digit angka. Pesan Indonesia (`lang/id/validation.ph
 - Tombol aksi dibungkus `@izin(...)`. Konfirmasi untuk aksi destruktif.
 - Tabel besar: pagination server-side. Autocomplete (pasien, obat, ICD-10) lewat endpoint JSON ringan berizin.
 
+## Konfigurasi server
+- Stock opname mengirim dua input per batch. Set `max_input_vars` minimal 5000 di `php.ini`/vhost agar opname ratusan batch tidak terpotong.
+
 ## Pengujian
 - PHPUnit/Pest + MySQL. Factory untuk model utama. `RefreshDatabase` + seeder minimal (peran, poli, menu).
 - Prioritas tes: antrean, stok/FEFO/racikan/retur/opname, tagihan, penguncian, transisi status, izin, job SATUSEHAT (dengan fake client).
