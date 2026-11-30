@@ -179,3 +179,17 @@ test('opname final tidak menampilkan form dan tidak dapat difinalkan lagi', func
 
     expect((float) $batch->fresh()->jumlah_sisa)->toBe(8.0);
 });
+
+test('pengguna hanya lihat tidak melihat form input opname', function () {
+    $user = penggunaHanyaLihat('apotek.opname');
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+
+    $this->actingAs($user)
+        ->get(route('opname.show', $opname))
+        ->assertOk()
+        ->assertDontSee('name="detail[0][stok_fisik]"', false)
+        ->assertDontSee('Simpan Draf');
+});

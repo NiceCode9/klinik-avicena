@@ -154,8 +154,14 @@ PHP;
         }
     }
 
-    expect($hasil[0]->exitCode())->toBe(0)
-        ->and($hasil[1]->exitCode())->toBe(0);
+    expect([
+        $hasil[0]->exitCode(),
+        trim($hasil[0]->output()),
+        trim($hasil[0]->errorOutput()),
+        $hasil[1]->exitCode(),
+        trim($hasil[1]->output()),
+        trim($hasil[1]->errorOutput()),
+    ])->toBe([0, 'ok', '', 0, 'tolak', '']);
 
     $keluaran = collect($hasil)
         ->map(fn ($hasil) => trim($hasil->output()))
@@ -167,4 +173,4 @@ PHP;
         ->and(ReturPasien::whereNotNull('disetujui_oleh')->count())->toBe(1)
         ->and((float) $batch->fresh()->jumlah_sisa)->toBe(9.0)
         ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(1);
-});
+})->group('concurrency');

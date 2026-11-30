@@ -286,3 +286,53 @@ test('final dari draf kedua memakai saldo terbaru dan tidak menggandakan mutasi'
     expect((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
         ->and(MutasiStok::where('stok_batch_id', $batch->id)->where('jenis_mutasi', 'opname_minus')->count())->toBe(1);
 });
+
+test('perbarui menolak kiriman detail yang tidak lengkap', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batchA = buatBatchOpname($obat, '10');
+    $batchB = buatBatchOpname($obat, '5');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    $detailA = $opname->opnameDetail()->where('stok_batch_id', $batchA->id)->sole();
+
+    expect(fn () => app(OpnameService::class)->perbarui($opname, ['detail' => [
+        ['opname_detail_id' => $detailA->id, 'stok_fisik' => '8', 'keterangan' => null],
+    ]], $user))->toThrow(InvalidArgumentException::class, 'wajib');
+
+    expect((float) $detailA->fresh()->stok_fisik)->toBe(10.0)
+        ->and((float) $opname->fresh()->opnameDetail()->where('stok_batch_id', $batchB->id)->sole()->stok_fisik)->toBe(5.0);
+});
+
+test('finalkan menolak kiriman detail yang tidak lengkap', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batchA = buatBatchOpname($obat, '10');
+    $batchB = buatBatchOpname($obat, '5');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    $detailA = $opname->opnameDetail()->where('stok_batch_id', $batchA->id)->sole();
+
+    expect(fn () => app(OpnameService::class)->finalkan($opname, $user, ['detail' => [
+        ['opname_detail_id' => $detailA->id, 'stok_fisik' => '8', 'keterangan' => null],
+    ]]))->toThrow(InvalidArgumentException::class, 'wajib');
+
+    expect($opname->fresh()->status)->toBe('draf')
+        ->and((float) $batchA->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and((float) $batchB->fresh()->jumlah_sisa)->toBe(5.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'opname_minus')->count())->toBe(0);
+});
+
+test('finalkan dengan data menyimpan fisik dan final dalam satu panggilan', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batch = buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+
+    $opname = app(OpnameService::class)->finalkan($opname, $user, dataFisikOpname($opname, [
+        $batch->id => '8',
+    ]));
+
+    expect($opname->status)->toBe('final')
+        ->and((float) $opname->opnameDetail()->where('stok_batch_id', $batch->id)->sole()->stok_fisik)->toBe(8.0)
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'opname_minus')->where('jumlah', '-2.00')->exists())->toBeTrue();
+});

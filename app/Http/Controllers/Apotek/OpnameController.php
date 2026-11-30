@@ -7,7 +7,9 @@ use App\Http\Requests\Apotek\PerbaruiOpnameRequest;
 use App\Http\Requests\Apotek\SimpanOpnameRequest;
 use App\Models\Apotek\Opname;
 use App\Services\Apotek\OpnameService;
+use App\Services\IzinService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
@@ -53,14 +55,17 @@ class OpnameController extends Controller implements HasMiddleware
             ->with('sukses', 'Draf opname berhasil dibuat.');
     }
 
-    public function show(Opname $opname): View
+    public function show(Request $request, Opname $opname): View
     {
         $opname->load([
             'apoteker',
             'opnameDetail.stokBatch.obat',
         ]);
 
-        return view('apotek.opname.show', compact('opname'));
+        return view('apotek.opname.show', [
+            'opname' => $opname,
+            'bolehUbah' => IzinService::boleh($request->user(), 'apotek.opname', 'ubah'),
+        ]);
     }
 
     public function update(PerbaruiOpnameRequest $request, Opname $opname, OpnameService $layanan): RedirectResponse
@@ -86,8 +91,7 @@ class OpnameController extends Controller implements HasMiddleware
         abort_unless($opname->status === 'draf', 403, 'Opname sudah final.');
 
         try {
-            $layanan->perbarui($opname, $request->validated(), $request->user());
-            $layanan->finalkan($opname, $request->user());
+            $layanan->finalkan($opname, $request->user(), $request->validated());
         } catch (InvalidArgumentException $e) {
             return redirect()
                 ->route('opname.show', $opname)

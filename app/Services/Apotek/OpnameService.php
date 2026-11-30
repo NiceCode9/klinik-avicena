@@ -70,27 +70,7 @@ class OpnameService
                 throw new InvalidArgumentException("Opname berstatus {$terkunci->status} tidak dapat diubah.");
             }
 
-            $detail = $terkunci->opnameDetail()->get()->keyBy('id');
-
-            foreach ($data['detail'] as $item) {
-                $baris = $detail->get((int) $item['opname_detail_id']);
-
-                if ($baris === null) {
-                    throw new InvalidArgumentException('Detail opname tidak ditemukan pada opname ini.');
-                }
-
-                $fisik = (string) $item['stok_fisik'];
-
-                if (bccomp($fisik, '0', 2) < 0) {
-                    throw new InvalidArgumentException('Stok fisik tidak boleh negatif.');
-                }
-
-                $baris->update([
-                    'stok_fisik' => $fisik,
-                    'selisih' => bcsub($fisik, (string) $baris->stok_sistem, 2),
-                    'keterangan' => $item['keterangan'] ?? null,
-                ]);
-            }
+            $this->terapkanDetail($terkunci, $data['detail']);
 
             LogAktivitas::catat($oleh, 'simpan_opname', 'apt_opname', $terkunci->id, [
                 'no_opname' => $terkunci->no_opname,
@@ -100,13 +80,20 @@ class OpnameService
         });
     }
 
-    public function finalkan(Opname $opname, User $oleh): Opname
+    /**
+     * @param  array{detail: array<int, array{opname_detail_id: int, stok_fisik: string, keterangan?: string|null}>}  $data
+     */
+    public function finalkan(Opname $opname, User $oleh, ?array $data = null): Opname
     {
-        return DB::transaction(function () use ($opname, $oleh) {
+        return DB::transaction(function () use ($opname, $oleh, $data) {
             $terkunci = Opname::whereKey($opname->id)->lockForUpdate()->firstOrFail();
 
             if ($terkunci->status !== 'draf') {
                 throw new InvalidArgumentException("Opname berstatus {$terkunci->status} tidak dapat difinalkan.");
+            }
+
+            if ($data !== null) {
+                $this->terapkanDetail($terkunci, $data['detail']);
             }
 
             $detail = $terkunci->opnameDetail()->orderBy('id')->get();
@@ -115,7 +102,10 @@ class OpnameService
                 throw new InvalidArgumentException('Opname tidak memiliki rincian batch.');
             }
 
+            // Urutan lock sama dengan FEFO StokService::kurangi agar tidak deadlock dengan pengeluaran.
             $batchPerId = StokBatch::whereIn('id', $detail->pluck('stok_batch_id'))
+                ->orderBy('obat_id')
+                ->orderBy('tanggal_kedaluwarsa')
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
@@ -150,6 +140,45 @@ class OpnameService
 
             return $terkunci->refresh();
         });
+    }
+
+    /**
+     * @param  array<int, array{opname_detail_id: int, stok_fisik: string, keterangan?: string|null}>  $baris
+     */
+    private function terapkanDetail(Opname $opname, array $baris): void
+    {
+        $detail = $opname->opnameDetail()->get()->keyBy('id');
+        $idDetail = $detail->keys()->sort()->values()->all();
+        $idKirim = collect($baris)
+            ->pluck('opname_detail_id')
+            ->map(fn ($id) => (int) $id)
+            ->sort()
+            ->values()
+            ->all();
+
+        if ($idDetail !== $idKirim) {
+            throw new InvalidArgumentException('Semua detail opname wajib dikirim.');
+        }
+
+        foreach ($baris as $item) {
+            $row = $detail->get((int) $item['opname_detail_id']);
+
+            if ($row === null) {
+                throw new InvalidArgumentException('Detail opname tidak ditemukan pada opname ini.');
+            }
+
+            $fisik = (string) $item['stok_fisik'];
+
+            if (bccomp($fisik, '0', 2) < 0) {
+                throw new InvalidArgumentException('Stok fisik tidak boleh negatif.');
+            }
+
+            $row->update([
+                'stok_fisik' => $fisik,
+                'selisih' => bcsub($fisik, (string) $row->stok_sistem, 2),
+                'keterangan' => $item['keterangan'] ?? null,
+            ]);
+        }
     }
 
     private function nomorOpname(): string
