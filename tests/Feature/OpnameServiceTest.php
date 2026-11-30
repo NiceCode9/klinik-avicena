@@ -4,6 +4,7 @@ use App\Models\Apotek\MutasiStok;
 use App\Models\Apotek\Opname;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\PenerimaanDetail;
+use App\Models\Apotek\PenjualanUmum;
 use App\Models\Apotek\StokBatch;
 use App\Models\Master\KategoriObat;
 use App\Models\Master\Obat;
@@ -168,4 +169,120 @@ test('dua draf di hari yang sama mendapat nomor berurutan', function () {
 
     expect($pertama->no_opname)->toMatch('/^OP-\d{8}-0001$/')
         ->and($kedua->no_opname)->toMatch('/^OP-\d{8}-0002$/');
+});
+
+test('final membuat mutasi plus dan minus sesuai selisih', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batchNaik = buatBatchOpname($obat, '10');
+    $batchTurun = buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    app(OpnameService::class)->perbarui($opname, dataFisikOpname($opname, [
+        $batchNaik->id => '12',
+        $batchTurun->id => '7',
+    ]), $user);
+
+    $opname = app(OpnameService::class)->finalkan($opname, $user);
+
+    expect($opname->status)->toBe('final')
+        ->and((float) $batchNaik->fresh()->jumlah_sisa)->toBe(12.0)
+        ->and((float) $batchTurun->fresh()->jumlah_sisa)->toBe(7.0)
+        ->and(MutasiStok::where('stok_batch_id', $batchNaik->id)->where('jenis_mutasi', 'opname_plus')->where('jumlah', '2.00')->exists())->toBeTrue()
+        ->and(MutasiStok::where('stok_batch_id', $batchTurun->id)->where('jenis_mutasi', 'opname_minus')->where('jumlah', '-3.00')->exists())->toBeTrue()
+        ->and(LogAktivitas::where('aksi', 'final_opname')->where('data_id', $opname->id)->exists())->toBeTrue();
+});
+
+test('final tidak membuat mutasi untuk selisih nol', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batch = buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+
+    app(OpnameService::class)->finalkan($opname, $user);
+
+    expect(MutasiStok::whereIn('jenis_mutasi', ['opname_plus', 'opname_minus'])->count())->toBe(0)
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0);
+});
+
+test('final menghitung ulang dari saldo terbaru bila stok berubah setelah draf', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batch = buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    app(OpnameService::class)->perbarui($opname, dataFisikOpname($opname, [
+        $batch->id => '8',
+    ]), $user);
+
+    $penjualan = PenjualanUmum::create([
+        'no_penjualan' => 'PJ-'.Str::upper(Str::random(8)),
+        'tanggal' => today(),
+        'status' => 'draf',
+    ]);
+    app(StokService::class)->kurangi($obat, '3', 'penjualan_umum', $penjualan);
+
+    $opname = app(OpnameService::class)->finalkan($opname, $user);
+    $detail = $opname->opnameDetail()->where('stok_batch_id', $batch->id)->sole();
+
+    expect((float) $detail->stok_sistem)->toBe(7.0)
+        ->and((float) $detail->selisih)->toBe(1.0)
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
+        ->and(MutasiStok::where('stok_batch_id', $batch->id)->where('jenis_mutasi', 'opname_plus')->where('jumlah', '1.00')->exists())->toBeTrue();
+});
+
+test('final menjaga invarian jumlah sisa sama dengan jumlah mutasi', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batchA = buatBatchOpname($obat, '10');
+    $batchB = buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    app(OpnameService::class)->perbarui($opname, dataFisikOpname($opname, [
+        $batchA->id => '12',
+        $batchB->id => '7',
+    ]), $user);
+
+    app(OpnameService::class)->finalkan($opname, $user);
+
+    foreach ([$batchA, $batchB] as $batch) {
+        $mutasi = (string) MutasiStok::where('stok_batch_id', $batch->id)->sum('jumlah');
+
+        expect(bccomp((string) $batch->fresh()->jumlah_sisa, $mutasi, 2))->toBe(0);
+    }
+});
+
+test('final tidak dapat diulang dan draf final tidak dapat diubah', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batch = buatBatchOpname($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpname(), $user);
+    app(OpnameService::class)->perbarui($opname, dataFisikOpname($opname, [
+        $batch->id => '8',
+    ]), $user);
+    app(OpnameService::class)->finalkan($opname, $user);
+
+    expect(fn () => app(OpnameService::class)->finalkan($opname, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(fn () => app(OpnameService::class)->perbarui($opname, dataFisikOpname($opname, [
+        $batch->id => '5',
+    ]), $user))->toThrow(InvalidArgumentException::class);
+
+    expect($opname->fresh()->status)->toBe('final')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'opname_minus')->count())->toBe(1);
+});
+
+test('final dari draf kedua memakai saldo terbaru dan tidak menggandakan mutasi', function () {
+    $user = User::factory()->create();
+    $obat = buatObatOpname();
+    $batch = buatBatchOpname($obat, '10');
+    $pertama = app(OpnameService::class)->simpan(dataOpname(), $user);
+    app(OpnameService::class)->perbarui($pertama, dataFisikOpname($pertama, [$batch->id => '8']), $user);
+    app(OpnameService::class)->finalkan($pertama, $user);
+
+    $kedua = app(OpnameService::class)->simpan(dataOpname(), $user);
+    app(OpnameService::class)->perbarui($kedua, dataFisikOpname($kedua, [$batch->id => '8']), $user);
+    app(OpnameService::class)->finalkan($kedua, $user);
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
+        ->and(MutasiStok::where('stok_batch_id', $batch->id)->where('jenis_mutasi', 'opname_minus')->count())->toBe(1);
 });

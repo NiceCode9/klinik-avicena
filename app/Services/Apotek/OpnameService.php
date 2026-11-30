@@ -100,6 +100,58 @@ class OpnameService
         });
     }
 
+    public function finalkan(Opname $opname, User $oleh): Opname
+    {
+        return DB::transaction(function () use ($opname, $oleh) {
+            $terkunci = Opname::whereKey($opname->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'draf') {
+                throw new InvalidArgumentException("Opname berstatus {$terkunci->status} tidak dapat difinalkan.");
+            }
+
+            $detail = $terkunci->opnameDetail()->orderBy('id')->get();
+
+            if ($detail->isEmpty()) {
+                throw new InvalidArgumentException('Opname tidak memiliki rincian batch.');
+            }
+
+            $batchPerId = StokBatch::whereIn('id', $detail->pluck('stok_batch_id'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($detail as $baris) {
+                $batch = $batchPerId->get($baris->stok_batch_id);
+
+                if ($batch === null) {
+                    throw new InvalidArgumentException('Batch opname tidak ditemukan.');
+                }
+
+                $sistem = (string) $batch->jumlah_sisa;
+                $fisik = (string) $baris->stok_fisik;
+                $selisih = bcsub($fisik, $sistem, 2);
+
+                $baris->update([
+                    'stok_sistem' => $sistem,
+                    'selisih' => $selisih,
+                ]);
+
+                if (bccomp($selisih, '0', 2) !== 0) {
+                    $this->stok->sesuaikan($batch, $fisik, $terkunci, $oleh);
+                }
+            }
+
+            $terkunci->update(['status' => 'final']);
+
+            LogAktivitas::catat($oleh, 'final_opname', 'apt_opname', $terkunci->id, [
+                'no_opname' => $terkunci->no_opname,
+            ]);
+
+            return $terkunci->refresh();
+        });
+    }
+
     private function nomorOpname(): string
     {
         $sekarang = now();
