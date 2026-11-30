@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Services\Apotek;
+
+use App\Models\Apotek\Opname;
+use App\Models\Apotek\OpnameDetail;
+use App\Models\Apotek\StokBatch;
+use App\Models\Sys\LogAktivitas;
+use App\Models\Sys\Pengaturan;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class OpnameService
+{
+    public function __construct(private StokService $stok) {}
+
+    /**
+     * @param  array{tanggal: string, catatan?: string|null}  $data
+     */
+    public function simpan(array $data, User $oleh): Opname
+    {
+        return DB::transaction(function () use ($data, $oleh) {
+            $batch = StokBatch::with('obat')
+                ->orderBy('obat_id')
+                ->orderBy('tanggal_kedaluwarsa')
+                ->orderBy('id')
+                ->get();
+
+            if ($batch->isEmpty()) {
+                throw new InvalidArgumentException('Tidak ada batch untuk diopname.');
+            }
+
+            $opname = Opname::create([
+                'no_opname' => $this->nomorOpname(),
+                'tanggal' => $data['tanggal'],
+                'apoteker_id' => $oleh->id,
+                'status' => 'draf',
+                'catatan' => $data['catatan'] ?? null,
+            ]);
+
+            foreach ($batch as $item) {
+                OpnameDetail::create([
+                    'opname_id' => $opname->id,
+                    'stok_batch_id' => $item->id,
+                    'stok_sistem' => (string) $item->jumlah_sisa,
+                    'stok_fisik' => (string) $item->jumlah_sisa,
+                    'selisih' => '0.00',
+                    'keterangan' => null,
+                ]);
+            }
+
+            LogAktivitas::catat($oleh, 'mulai_opname', 'apt_opname', $opname->id, [
+                'no_opname' => $opname->no_opname,
+            ]);
+
+            return $opname->refresh();
+        });
+    }
+
+    /**
+     * @param  array{detail: array<int, array{opname_detail_id: int, stok_fisik: string, keterangan?: string|null}>}  $data
+     */
+    public function perbarui(Opname $opname, array $data, User $oleh): Opname
+    {
+        return DB::transaction(function () use ($opname, $data, $oleh) {
+            $terkunci = Opname::whereKey($opname->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'draf') {
+                throw new InvalidArgumentException("Opname berstatus {$terkunci->status} tidak dapat diubah.");
+            }
+
+            $detail = $terkunci->opnameDetail()->get()->keyBy('id');
+
+            foreach ($data['detail'] as $item) {
+                $baris = $detail->get((int) $item['opname_detail_id']);
+
+                if ($baris === null) {
+                    throw new InvalidArgumentException('Detail opname tidak ditemukan pada opname ini.');
+                }
+
+                $fisik = (string) $item['stok_fisik'];
+
+                if (bccomp($fisik, '0', 2) < 0) {
+                    throw new InvalidArgumentException('Stok fisik tidak boleh negatif.');
+                }
+
+                $baris->update([
+                    'stok_fisik' => $fisik,
+                    'selisih' => bcsub($fisik, (string) $baris->stok_sistem, 2),
+                    'keterangan' => $item['keterangan'] ?? null,
+                ]);
+            }
+
+            LogAktivitas::catat($oleh, 'simpan_opname', 'apt_opname', $terkunci->id, [
+                'no_opname' => $terkunci->no_opname,
+            ]);
+
+            return $terkunci->refresh();
+        });
+    }
+
+    private function nomorOpname(): string
+    {
+        $sekarang = now();
+        $tanggal = $sekarang->format('Ymd');
+
+        Pengaturan::insertOrIgnore([
+            'kunci' => 'no_opname_terakhir',
+            'nilai' => '0',
+            'keterangan' => 'Nomor stock opname terakhir (otomatis)',
+            'created_at' => $sekarang,
+            'updated_at' => $sekarang,
+        ]);
+
+        $penghitung = Pengaturan::where('kunci', 'no_opname_terakhir')
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        [$tanggalTerakhir, $nomorTerakhir] = array_pad(
+            explode(':', (string) $penghitung->nilai, 2),
+            2,
+            '0',
+        );
+
+        $nomor = $tanggalTerakhir === $tanggal ? ((int) $nomorTerakhir) + 1 : 1;
+
+        $penghitung->update(['nilai' => "{$tanggal}:{$nomor}"]);
+
+        return sprintf('OP-%s-%04d', $tanggal, $nomor);
+    }
+}
