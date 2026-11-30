@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers\Apotek;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Apotek\PerbaruiOpnameRequest;
+use App\Http\Requests\Apotek\SimpanOpnameRequest;
+use App\Models\Apotek\Opname;
+use App\Services\Apotek\OpnameService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\View\View;
+use InvalidArgumentException;
+
+class OpnameController extends Controller implements HasMiddleware
+{
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('izin:apotek.opname,lihat', only: ['index', 'show']),
+            new Middleware('izin:apotek.opname,tambah', only: ['create', 'store']),
+            new Middleware('izin:apotek.opname,ubah', only: ['update', 'final']),
+        ];
+    }
+
+    public function index(): View
+    {
+        return view('apotek.opname.index', [
+            'data' => Opname::with('apoteker')
+                ->withCount('opnameDetail')
+                ->latest('tanggal')
+                ->latest('id')
+                ->paginate(20),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('apotek.opname.create');
+    }
+
+    public function store(SimpanOpnameRequest $request, OpnameService $layanan): RedirectResponse
+    {
+        try {
+            $opname = $layanan->simpan($request->validated(), $request->user());
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['opname' => $e->getMessage()])->withInput();
+        }
+
+        return redirect()
+            ->route('opname.show', $opname)
+            ->with('sukses', 'Draf opname berhasil dibuat.');
+    }
+
+    public function show(Opname $opname): View
+    {
+        $opname->load([
+            'apoteker',
+            'opnameDetail.stokBatch.obat',
+        ]);
+
+        return view('apotek.opname.show', compact('opname'));
+    }
+
+    public function update(PerbaruiOpnameRequest $request, Opname $opname, OpnameService $layanan): RedirectResponse
+    {
+        abort_unless($opname->status === 'draf', 403, 'Opname sudah final.');
+
+        try {
+            $layanan->perbarui($opname, $request->validated(), $request->user());
+        } catch (InvalidArgumentException $e) {
+            return redirect()
+                ->route('opname.show', $opname)
+                ->withErrors(['opname' => $e->getMessage()])
+                ->withInput();
+        }
+
+        return redirect()
+            ->route('opname.show', $opname)
+            ->with('sukses', 'Stok fisik opname disimpan.');
+    }
+
+    public function final(PerbaruiOpnameRequest $request, Opname $opname, OpnameService $layanan): RedirectResponse
+    {
+        abort_unless($opname->status === 'draf', 403, 'Opname sudah final.');
+
+        try {
+            $layanan->perbarui($opname, $request->validated(), $request->user());
+            $layanan->finalkan($opname, $request->user());
+        } catch (InvalidArgumentException $e) {
+            return redirect()
+                ->route('opname.show', $opname)
+                ->withErrors(['opname' => $e->getMessage()])
+                ->withInput();
+        }
+
+        return redirect()
+            ->route('opname.show', $opname)
+            ->with('sukses', 'Opname difinalkan. Stok sudah disesuaikan.');
+    }
+}

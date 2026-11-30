@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Apotek\OpnameController;
 use App\Http\Controllers\Apotek\PenerimaanController;
 use App\Http\Controllers\Apotek\PenjualanUmumController;
 use App\Http\Controllers\Apotek\ResepApotekController;
@@ -40,6 +41,13 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::post('retur-pasien', [ReturPasienController::class, 'store'])->name('retur-pasien.store');
     Route::post('retur-pasien/{retur}/setujui', [ReturPasienController::class, 'setujui'])->name('retur-pasien.setujui');
     Route::get('retur-pasien/{retur}', [ReturPasienController::class, 'show'])->name('retur-pasien.show');
+
+    Route::get('opname', [OpnameController::class, 'index'])->name('opname.index');
+    Route::get('opname/create', [OpnameController::class, 'create'])->name('opname.create');
+    Route::post('opname', [OpnameController::class, 'store'])->name('opname.store');
+    Route::post('opname/{opname}/final', [OpnameController::class, 'final'])->name('opname.final');
+    Route::post('opname/{opname}', [OpnameController::class, 'update'])->name('opname.update');
+    Route::get('opname/{opname}', [OpnameController::class, 'show'])->name('opname.show');
 
     Route::get('obat/cari', [PenerimaanController::class, 'cariObat'])->name('penerimaan.cari-obat');
 
