@@ -130,6 +130,7 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 28 Nov 2026**: 5.6 penjualan umum selesai: `PenjualanUmumService` (FEFO, detail per batch, harga HNA + PPN + margin disnapshot, total server-side), UI daftar/form/detail, izin `apotek.penjualan`; tagihan tetap dibuat di Fase 6.
 **Status 29 Nov 2026**: 5.7 retur ke supplier selesai: `ReturSupplierService` (draf tanpa potong stok, kirim memotong batch termasuk kedaluwarsa, batal mengembalikan stok, status draf/dikirim/diterima_supplier/batal), UI daftar/form/detail, ubah draf, pencarian faktur lama, izin `apotek.retur_supplier`.
 **Status 30 Nov 2026**: 5.8 retur dari pasien selesai: `ReturPasienService` (sumber resep/penjualan, draf tanpa stok, setujui mengembalikan batch asal, tolak tagihan lunas sesuai Q4, event `ReturPasienDisetujui`), UI daftar/form/detail, izin `apotek.retur_pasien`.
+**Status 30 Nov 2026**: 5.9 stock opname selesai: `OpnameService` (snapshot semua batch saat draf, input stok fisik, final menghitung ulang dari saldo terbaru, mutasi `opname_plus`/`opname_minus` lewat `StokService::sesuaikan`, final immutable), UI daftar/form/detail, izin `apotek.opname`.
 
 ## Fase 6 — Billing / Kasir
 
