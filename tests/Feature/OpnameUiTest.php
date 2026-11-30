@@ -8,6 +8,7 @@ use App\Models\Master\KategoriObat;
 use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
+use App\Services\Apotek\OpnameService;
 use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -94,4 +95,87 @@ test('pengguna hanya lihat tidak dapat membuat opname', function () {
 
     $this->actingAs($user)->get(route('opname.index'))->assertOk();
     $this->actingAs($user)->get(route('opname.create'))->assertForbidden();
+});
+
+test('halaman detail menampilkan snapshot dan form stok fisik', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    $batch = buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('opname.show', $opname))
+        ->assertOk()
+        ->assertSee($opname->no_opname)
+        ->assertSee($batch->nomor_bets)
+        ->assertSee('Simpan Draf')
+        ->assertSee('Final');
+});
+
+test('update menyimpan stok fisik lalu final mengubah stok', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    $batchNaik = buatBatchOpnameUi($obat, '10');
+    $batchTurun = buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+    $detail = $opname->opnameDetail->keyBy('stok_batch_id');
+
+    $this->actingAs($apoteker)->post(route('opname.update', $opname), [
+        'detail' => [
+            ['opname_detail_id' => $detail[$batchNaik->id]->id, 'stok_fisik' => '12', 'keterangan' => null],
+            ['opname_detail_id' => $detail[$batchTurun->id]->id, 'stok_fisik' => '7', 'keterangan' => null],
+        ],
+    ])->assertRedirect(route('opname.show', $opname));
+
+    expect((float) $batchNaik->fresh()->jumlah_sisa)->toBe(10.0);
+
+    $this->actingAs($apoteker)->post(route('opname.final', $opname), [
+        'detail' => [
+            ['opname_detail_id' => $detail[$batchNaik->id]->id, 'stok_fisik' => '12', 'keterangan' => null],
+            ['opname_detail_id' => $detail[$batchTurun->id]->id, 'stok_fisik' => '7', 'keterangan' => null],
+        ],
+    ])->assertRedirect(route('opname.show', $opname));
+
+    expect($opname->fresh()->status)->toBe('final')
+        ->and((float) $batchNaik->fresh()->jumlah_sisa)->toBe(12.0)
+        ->and((float) $batchTurun->fresh()->jumlah_sisa)->toBe(7.0);
+});
+
+test('halaman draf menampilkan peringatan bila stok sistem berubah', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    $batch = buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+    $batch->update(['jumlah_sisa' => '7']);
+
+    $this->actingAs($apoteker)
+        ->get(route('opname.show', $opname))
+        ->assertOk()
+        ->assertSee('Stok sistem berubah');
+});
+
+test('opname final tidak menampilkan form dan tidak dapat difinalkan lagi', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.opname']);
+    $obat = buatObatOpnameUi();
+    $batch = buatBatchOpnameUi($obat, '10');
+    $opname = app(OpnameService::class)->simpan(dataOpnameUi(), $apoteker);
+    $detail = $opname->opnameDetail->firstOrFail();
+    app(OpnameService::class)->perbarui($opname, ['detail' => [
+        ['opname_detail_id' => $detail->id, 'stok_fisik' => '8', 'keterangan' => null],
+    ]], $apoteker);
+    app(OpnameService::class)->finalkan($opname, $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('opname.show', $opname))
+        ->assertOk()
+        ->assertDontSee('name="detail[0][stok_fisik]"', false)
+        ->assertDontSee('Simpan Draf');
+
+    $this->actingAs($apoteker)->post(route('opname.final', $opname), [
+        'detail' => [
+            ['opname_detail_id' => $detail->id, 'stok_fisik' => '8', 'keterangan' => null],
+        ],
+    ])->assertForbidden();
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(8.0);
 });
