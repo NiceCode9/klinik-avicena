@@ -20,6 +20,7 @@ use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Apotek\PenjualanUmumService;
+use App\Services\Apotek\ReturPasienService;
 use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -216,4 +217,75 @@ test('pengguna hanya lihat tidak dapat membuat retur', function () {
 
     $this->actingAs($user)->get(route('retur-pasien.index'))->assertOk();
     $this->actingAs($user)->get(route('retur-pasien.create'))->assertForbidden();
+});
+
+test('halaman detail menampilkan nomor, sumber, batch, dan tombol setujui', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_pasien']);
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasienUi();
+    $batch = buatBatchReturPasienUi($obat, '10');
+    $penjualan = buatPenjualanReturPasienUi($pasien, $apoteker, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan([
+        'pasien_id' => $pasien->id,
+        'sumber_tipe' => 'penjualan',
+        'sumber_id' => $penjualan->id,
+        'alasan' => 'Obat tidak cocok',
+        'tanggal' => today()->toDateString(),
+        'obat_utuh' => true,
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '2']],
+    ], $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-pasien.show', $retur))
+        ->assertOk()
+        ->assertSee($retur->no_retur)
+        ->assertSee($penjualan->no_penjualan)
+        ->assertSee($batch->nomor_bets)
+        ->assertSee('Setujui');
+});
+
+test('setujui dari halaman detail menambah stok batch asal', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_pasien']);
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasienUi();
+    $batch = buatBatchReturPasienUi($obat, '10');
+    $penjualan = buatPenjualanReturPasienUi($pasien, $apoteker, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan([
+        'pasien_id' => $pasien->id,
+        'sumber_tipe' => 'penjualan',
+        'sumber_id' => $penjualan->id,
+        'alasan' => 'Obat tidak cocok',
+        'tanggal' => today()->toDateString(),
+        'obat_utuh' => true,
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '2']],
+    ], $apoteker);
+
+    $this->actingAs($apoteker)
+        ->post(route('retur-pasien.setujui', $retur))
+        ->assertRedirect(route('retur-pasien.show', $retur));
+
+    expect($retur->fresh()->disetujui_oleh)->toBe($apoteker->id)
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(8.0);
+});
+
+test('retur yang sudah disetujui tidak dapat disetujui lagi', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_pasien']);
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasienUi();
+    $batch = buatBatchReturPasienUi($obat, '10');
+    $penjualan = buatPenjualanReturPasienUi($pasien, $apoteker, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan([
+        'pasien_id' => $pasien->id,
+        'sumber_tipe' => 'penjualan',
+        'sumber_id' => $penjualan->id,
+        'alasan' => 'Obat tidak cocok',
+        'tanggal' => today()->toDateString(),
+        'obat_utuh' => true,
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '2']],
+    ], $apoteker);
+    app(ReturPasienService::class)->setujui($retur, $apoteker);
+
+    $this->actingAs($apoteker)->post(route('retur-pasien.setujui', $retur))->assertForbidden();
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(8.0);
 });
