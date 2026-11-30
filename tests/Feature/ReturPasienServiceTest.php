@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\ReturPasienDisetujui;
 use App\Models\Apotek\MutasiStok;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\PenerimaanDetail;
@@ -26,6 +27,7 @@ use App\Services\Apotek\PenjualanUmumService;
 use App\Services\Apotek\ReturPasienService;
 use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -332,4 +334,150 @@ test('dua draf di hari yang sama mendapat nomor berurutan', function () {
 
     expect($pertama->no_retur)->toMatch('/^RP-\d{8}-0001$/')
         ->and($kedua->no_retur)->toMatch('/^RP-\d{8}-0002$/');
+});
+
+test('setujui menambah stok ke batch asal dan mengisi penyetuju', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    $retur = app(ReturPasienService::class)->setujui($retur, $user);
+
+    expect($retur->disetujui_oleh)->toBe($user->id)
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(1)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->where('referensi_tipe', 'apt_retur_pasien')->where('referensi_id', $retur->id)->exists())->toBeTrue()
+        ->and(LogAktivitas::where('aksi', 'setujui_retur_pasien')->where('data_id', $retur->id)->exists())->toBeTrue();
+});
+
+test('setujui menolak tagihan yang menjadi lunas setelah draf', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+    buatTagihanLunasReturPasien($penjualan);
+
+    expect(fn () => app(ReturPasienService::class)->setujui($retur, $user))
+        ->toThrow(InvalidArgumentException::class, 'lunas');
+
+    expect($retur->fresh()->disetujui_oleh)->toBeNull()
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(6.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(0);
+});
+
+test('stok kembali ke batch asal untuk sumber resep', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $batch->update(['jumlah_sisa' => '0']);
+    $resep = buatResepReturPasien($pasien, [['obat' => $obat, 'batch' => $batch, 'jumlah' => '10', 'harga' => '15000']]);
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'resep', $resep->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '3'],
+    ]), $user);
+
+    app(ReturPasienService::class)->setujui($retur, $user);
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(3.0)
+        ->and((float) MutasiStok::where('stok_batch_id', $batch->id)->where('jenis_mutasi', 'retur_pasien')->sole()->jumlah)->toBe(3.0);
+});
+
+test('setujui menolak bila jumlah retur melebihi sisa setelah retur lain disetujui', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+
+    $pertama = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '3'],
+    ]), $user);
+    $kedua = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    app(ReturPasienService::class)->setujui($pertama, $user);
+
+    expect(fn () => app(ReturPasienService::class)->setujui($kedua, $user))
+        ->toThrow(InvalidArgumentException::class, 'melebihi');
+
+    expect($kedua->fresh()->disetujui_oleh)->toBeNull()
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(9.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(1);
+});
+
+test('setujui kedua kali ditolak dan stok tidak bertambah dua kali', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+    app(ReturPasienService::class)->setujui($retur, $user);
+
+    expect(fn () => app(ReturPasienService::class)->setujui($retur, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect((float) $batch->fresh()->jumlah_sisa)->toBe(8.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(1);
+});
+
+test('persetujuan gagal pada baris kedua tidak menambah stok baris pertama', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obatA = buatObatReturPasien();
+    $obatB = buatObatReturPasien();
+    $batchA = buatBatchReturPasien($obatA, '10');
+    $batchB = buatBatchReturPasien($obatB, '10');
+    $penjualan = app(PenjualanUmumService::class)->simpan([
+        'pasien_id' => $pasien->id,
+        'detail' => [
+            ['obat_id' => $obatA->id, 'jumlah' => '2'],
+            ['obat_id' => $obatB->id, 'jumlah' => '2'],
+        ],
+    ], $user);
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '1'],
+        ['stok_batch_id' => $batchB->id, 'jumlah' => '2'],
+    ]), $user);
+
+    $pesaing = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batchB->id, 'jumlah' => '2'],
+    ]), $user);
+    app(ReturPasienService::class)->setujui($pesaing, $user);
+
+    expect(fn () => app(ReturPasienService::class)->setujui($retur, $user))
+        ->toThrow(InvalidArgumentException::class, 'melebihi');
+
+    expect($retur->fresh()->disetujui_oleh)->toBeNull()
+        ->and((float) $batchA->fresh()->jumlah_sisa)->toBe(8.0)
+        ->and((float) $batchB->fresh()->jumlah_sisa)->toBe(10.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->where('referensi_id', $retur->id)->count())->toBe(0);
+});
+
+test('event ReturPasienDisetujui terpancar setelah commit', function () {
+    Event::fake([ReturPasienDisetujui::class]);
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    app(ReturPasienService::class)->setujui($retur, $user);
+
+    Event::assertDispatched(ReturPasienDisetujui::class, fn ($event) => $event->retur->id === $retur->id);
 });

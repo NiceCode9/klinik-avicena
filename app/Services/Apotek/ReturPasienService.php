@@ -2,6 +2,7 @@
 
 namespace App\Services\Apotek;
 
+use App\Events\ReturPasienDisetujui;
 use App\Models\Apotek\PengeluaranResep;
 use App\Models\Apotek\PenjualanUmum;
 use App\Models\Apotek\PenjualanUmumDetail;
@@ -104,6 +105,78 @@ class ReturPasienService
             ]);
 
             return $retur->refresh();
+        });
+    }
+
+    public function setujui(ReturPasien $retur, User $oleh): ReturPasien
+    {
+        return DB::transaction(function () use ($retur, $oleh) {
+            $terkunci = ReturPasien::whereKey($retur->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->disetujui_oleh !== null) {
+                throw new InvalidArgumentException('Retur pasien sudah disetujui.');
+            }
+
+            $this->pastikanDiizinkan();
+
+            if ($terkunci->resep_id !== null) {
+                $sumber = Resep::with('pemeriksaan.kunjungan')->findOrFail($terkunci->resep_id);
+
+                if ($sumber->status !== 'diserahkan') {
+                    throw new InvalidArgumentException('Resep sumber tidak lagi berstatus diserahkan.');
+                }
+            } elseif ($terkunci->penjualan_id !== null) {
+                $sumber = PenjualanUmum::findOrFail($terkunci->penjualan_id);
+
+                if (! in_array($sumber->status, ['menunggu_bayar', 'lunas'], true)) {
+                    throw new InvalidArgumentException('Penjualan sumber tidak dapat diretur.');
+                }
+            } else {
+                throw new InvalidArgumentException('Sumber retur tidak ditemukan.');
+            }
+
+            $this->pastikanTagihanBelumLunas($sumber);
+
+            $barisSumber = $this->barisSumber($sumber)->keyBy('stok_batch_id');
+            $detail = $terkunci->returPasienDetail()->get();
+
+            if ($detail->isEmpty()) {
+                throw new InvalidArgumentException('Retur tidak memiliki rincian batch.');
+            }
+
+            foreach ($detail as $baris) {
+                $sumberBaris = $barisSumber->get((int) $baris->stok_batch_id);
+
+                if ($sumberBaris === null) {
+                    throw new InvalidArgumentException('Batch bukan bagian dari sumber retur.');
+                }
+
+                if (bccomp((string) $baris->jumlah, (string) $sumberBaris['tersedia'], 2) > 0) {
+                    throw new InvalidArgumentException("Jumlah retur {$sumberBaris['obat']->nama} melebihi jumlah yang dapat diretur.");
+                }
+            }
+
+            foreach ($detail as $baris) {
+                $sumberBaris = $barisSumber->get((int) $baris->stok_batch_id);
+
+                $this->stok->kembalikan(
+                    $sumberBaris['batch'],
+                    (string) $baris->jumlah,
+                    'retur_pasien',
+                    $terkunci,
+                    $oleh,
+                );
+            }
+
+            $terkunci->update(['disetujui_oleh' => $oleh->id]);
+
+            LogAktivitas::catat($oleh, 'setujui_retur_pasien', 'apt_retur_pasien', $terkunci->id, [
+                'no_retur' => $terkunci->no_retur,
+            ]);
+
+            ReturPasienDisetujui::dispatch($terkunci->refresh());
+
+            return $terkunci->refresh();
         });
     }
 
