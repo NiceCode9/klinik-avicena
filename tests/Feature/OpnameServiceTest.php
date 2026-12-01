@@ -442,7 +442,7 @@ test('final menolak draf yang didahului opname final lain pada batch yang sama',
     ]);
     DB::table('apt_opname')
         ->where('id', $final->id)
-        ->update(['finalized_pada' => $draf->created_at->copy()->addMicrosecond()->format('Y-m-d H:i:s.u')]);
+        ->update(['difinalkan_pada' => $draf->created_at->copy()->addMicrosecond()->format('Y-m-d H:i:s.u')]);
 
     expect(fn () => app(OpnameService::class)->finalkan($draf, $user))
         ->toThrow(InvalidArgumentException::class, 'opname lain');

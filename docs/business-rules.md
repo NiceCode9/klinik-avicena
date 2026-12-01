@@ -125,7 +125,7 @@ Penerimaan **tidak menghitung harga jual** dan `apt_stok_batch` tidak menyimpan 
 Tanpa resep, untuk umum. Membuat kunjungan `apotek_umum` (opsional pasien) atau penjualan tanpa kunjungan, memotong stok FEFO (mutasi `penjualan_umum`), lalu tagihan `jenis = farmasi`. Harga jual dihitung saat penjualan dengan rumus §8.5 dan disnapshot ke `apt_penjualan_umum_detail.harga_satuan`; margin kosong menolak transaksi. Detail penjualan **satu baris per batch**, sehingga `subtotal = jumlah × harga_satuan` per baris dan tidak perlu rata-rata. Pembeli umum hanya membayar harga jual obat; tanpa biaya periksa, embalase, jasa racik, uang kopi, atau simpanan.
 
 ### 8.7 Stock opname
-Header `apt_opname` (`draf → final`), detail per batch: `stok_sistem`, `stok_fisik`, `selisih = fisik − sistem`. Saat **final**: untuk selisih ≠ 0 buat mutasi `opname_plus/opname_minus`, set `jumlah_sisa = stok_fisik`. Setelah final tidak bisa diubah.
+Header `apt_opname` (`draf | final | batal`), detail per batch: `stok_sistem`, `stok_fisik`, `selisih = fisik − sistem`. Hanya satu draf aktif dalam satu waktu. Saat **final**: untuk selisih ≠ 0 buat mutasi `opname_plus/opname_minus`, set `jumlah_sisa = stok_fisik`, isi `difinalkan_pada`. Setelah final tidak bisa diubah. Draf dapat dibatalkan; status batal tidak mengubah stok dan tidak dapat difinalkan.
 
 ### 8.8 Pengaturan apotek
 - `sys_pengaturan` menyimpan `embalase`, `uang_kopi`, `simpanan_default`, dan `biaya_jasa_racik`. Margin obat TIDAK di sini; sumbernya `mtr_obat.margin_persen` (D47). `margin_*` lama tidak dibaca lagi.

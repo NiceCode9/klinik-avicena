@@ -75,8 +75,11 @@ class PenerimaanService
                 );
             }
 
-            $total = $ppn === null ? $subtotal : bcmul($subtotal, $this->faktor($ppn), 2);
-            $penerimaan->update(['total' => bcadd($total, '0', 2)]);
+            $total = $ppn === null
+                ? $subtotal
+                : number_format(round((float) bcmul($subtotal, $this->faktor($ppn), 6), 2), 2, '.', '');
+
+            $penerimaan->update(['total' => $total]);
 
             LogAktivitas::catat($oleh, 'terima_obat', 'apt_penerimaan', $penerimaan->id);
 

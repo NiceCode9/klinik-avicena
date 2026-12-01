@@ -144,6 +144,17 @@ test('total faktur memakai ppn bila diisi', function () {
     expect($penerimaan->total)->toBe('22200.00');
 });
 
+test('ppn dibulatkan ke dua desimal pada pecahan sen', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $data = dataPenerimaan($supplier, [barisPenerimaan($obat, '1', '50.05')], ['ppn_persen' => '11']);
+    $penerimaan = app(PenerimaanService::class)->simpan($data, $oleh);
+
+    expect($penerimaan->total)->toBe('55.56');
+});
+
 test('ppn kosong berarti hna sudah termasuk ppn', function () {
     $supplier = Supplier::create(['nama' => 'PT Farma']);
     $obat = buatObatPenerimaan();

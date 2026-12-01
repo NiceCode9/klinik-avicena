@@ -10,7 +10,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('apt_opname', function (Blueprint $table) {
-            $table->timestamp('finalized_pada', 6)->nullable()->after('status');
+            $table->timestamp('difinalkan_pada', 6)->nullable()->after('status');
         });
 
         DB::statement("ALTER TABLE apt_opname MODIFY status ENUM('draf','final','batal') NOT NULL DEFAULT 'draf'");
@@ -25,7 +25,7 @@ return new class extends Migration
         DB::statement("ALTER TABLE apt_opname MODIFY status ENUM('draf','final') NOT NULL DEFAULT 'draf'");
 
         Schema::table('apt_opname', function (Blueprint $table) {
-            $table->dropColumn('finalized_pada');
+            $table->dropColumn('difinalkan_pada');
         });
     }
 };

@@ -62,7 +62,7 @@ L = lihat, T = tambah, U = ubah, H = hapus. Admin: semua menu penuh.
 
 Tidak ada peran selain admin yang diberi hak `hapus` (H) secara default — data medis/transaksi tidak dihapus.
 
-> **Rencana 30 Okt 2026 (belum dikerjakan):** pembayaran pindah ke `apotek.kasir` dan `lab.kasir`; setoran dokter di `apotek.setoran_dokter`; shift di `apotek.shift` dan `lab.shift`. Kode menu ini belum ada di `config/menu.php`; tambahkan saat implementasi. Peran `kasir` tetap ada di database tetapi tidak diberi menu (D37/D38).
+> **Rencana 30 Okt 2026 (belum dikerjakan):** pembayaran pindah ke `apotek.kasir` dan `lab.kasir`; setoran dokter di `apotek.setoran_dokter`; shift di `apotek.shift` dan `lab.shift`. Kode menu dan izinnya sudah disiapkan, tetapi route-nya belum ada; sidebar menyembunyikan menu yang route-nya belum terdaftar sampai route dibuat pada Fase 6. Peran `kasir` tetap ada di database tetapi tidak diberi menu (D37/D38).
 
 > **Status 21 Okt 2026:** `lab.spesimen` sudah diberikan ke `petugas_lab` (LTU), tetapi rutenya belum dibuat. Menu `master.nakes`, `master.lokasi`, `satusehat.sinkronisasi`, dan `satusehat.pemetaan` juga sudah terdaftar di `config/menu.php` tanpa rute/controller; sementara hanya `admin` yang memegang aksesnya lewat `menu:sinkron`.
 

@@ -473,7 +473,7 @@ git commit -m "docs: tindak lanjut stock opname"
 Review akhir tindak lanjut menemukan empat race penting:
 
 - **Satu draf aktif**: `simpan` sekarang mengunci baris `no_opname_terakhir` lebih dulu, lalu membaca draf dengan `lockForUpdate`. Dua permintaan tidak bisa sama-sama melihat "tidak ada draf".
-- **Stale pada detik yang sama**: migration menambah `finalized_pada TIMESTAMP(6)`. `finalkan` mengisinya dengan waktu berpresisi mikrodetik, dan stale check membandingkannya dengan `created_at` draf. Tes memakai `created_at + 1 microsecond`.
+- **Stale pada detik yang sama**: migration menambah `difinalkan_pada TIMESTAMP(6)`. `finalkan` mengisinya dengan waktu berpresisi mikrodetik, dan stale check membandingkannya dengan `created_at` draf. Tes memakai `created_at + 1 microsecond`.
 - **Batch baru yang commit bersamaan**: pengecekan batch baru memakai locking read, bukan snapshot repeatable-read.
 - **Rollback migration**: `down` menolak rollback bila masih ada opname `batal`, sehingga opname yang dibatalkan tidak berubah menjadi draf yang bisa difinalkan.
 

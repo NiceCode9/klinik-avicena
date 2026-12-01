@@ -90,3 +90,13 @@ test('sidebar hanya menampilkan menu yang boleh dilihat', function () {
         ->assertOk()
         ->assertSee('Hak Akses');
 });
+
+test('sidebar menyembunyikan menu yang route-nya belum terdaftar', function () {
+    $this->withoutVite();
+    buatMenu('uji.tanpa_route', 'tidak-ada.index', 'Menu Tanpa Route');
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'uji.tanpa_route']))
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee('Menu Tanpa Route');
+});

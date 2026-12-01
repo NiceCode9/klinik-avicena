@@ -108,7 +108,7 @@
                                 <td class="text-end">{{ number_format($detail->jumlah, 2, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format($detail->stokBatch?->harga_beli ?? 0, 0, ',', '.') }}</td>
                                 <td class="text-end">
-                                    {{ number_format((float) bcmul((string) $detail->jumlah, (string) ($detail->stokBatch?->harga_beli ?? '0'), 2), 0, ',', '.') }}
+                                    {{ number_format((float) $detail->nilai_baris, 0, ',', '.') }}
                                 </td>
                             </tr>
                         @endforeach

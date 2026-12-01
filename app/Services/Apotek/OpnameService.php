@@ -65,7 +65,7 @@ class OpnameService
     }
 
     /**
-     * @param  array{detail: array<int, array{opname_detail_id: int, stok_fisik: string, keterangan?: string|null}>}  $data
+     * @param  array{detail: array<int, array{stok_fisik: string, keterangan?: string|null}>}  $data
      */
     public function perbarui(Opname $opname, array $data, User $oleh): Opname
     {
@@ -144,7 +144,7 @@ class OpnameService
     }
 
     /**
-     * @param  array{detail: array<int, array{opname_detail_id: int, stok_fisik: string, keterangan?: string|null}>}  $data
+     * @param  array{detail: array<int, array{stok_fisik: string, keterangan?: string|null}>}  $data
      */
     public function finalkan(Opname $opname, User $oleh, ?array $data = null): Opname
     {
@@ -172,8 +172,8 @@ class OpnameService
             $idBatch = $detail->pluck('stok_batch_id');
             $stale = Opname::where('status', 'final')
                 ->whereKeyNot($terkunci->id)
-                ->whereNotNull('finalized_pada')
-                ->where('finalized_pada', '>', $terkunci->created_at)
+                ->whereNotNull('difinalkan_pada')
+                ->where('difinalkan_pada', '>', $terkunci->created_at)
                 ->whereHas('opnameDetail', fn ($query) => $query->whereIn('stok_batch_id', $idBatch))
                 ->exists();
 
@@ -213,7 +213,7 @@ class OpnameService
 
             $terkunci->update([
                 'status' => 'final',
-                'finalized_pada' => now()->format('Y-m-d H:i:s.u'),
+                'difinalkan_pada' => now()->format('Y-m-d H:i:s.u'),
             ]);
 
             LogAktivitas::catat($oleh, 'final_opname', 'apt_opname', $terkunci->id, [

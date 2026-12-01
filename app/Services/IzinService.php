@@ -7,6 +7,7 @@ use App\Models\Sys\Menu;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
 use InvalidArgumentException;
 
 class IzinService
@@ -51,7 +52,7 @@ class IzinService
         Cache::forget(self::kunci($peranId));
     }
 
-    /** Pohon menu sidebar yang hanya berisi menu yang boleh dilihat pengguna. */
+    /** Pohon menu sidebar yang hanya berisi menu yang boleh dilihat pengguna dan route-nya sudah terdaftar. */
     public static function pohonMenu(?User $pengguna): Collection
     {
         if (! $pengguna) {
@@ -59,7 +60,7 @@ class IzinService
         }
 
         $izin = self::untukPeran($pengguna->peran_id);
-        $bisa = fn (Menu $m) => $m->rute && ($izin[$m->kode]['lihat'] ?? false);
+        $bisa = fn (Menu $m) => $m->rute && Route::has($m->rute) && ($izin[$m->kode]['lihat'] ?? false);
 
         $semua = Menu::where('aktif', true)->orderBy('urutan')->get();
         $anak = $semua->whereNotNull('induk_id')->filter($bisa)->groupBy('induk_id');
