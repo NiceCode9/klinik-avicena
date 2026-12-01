@@ -10,6 +10,7 @@ use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\Pengaturan;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * Pembentukan tagihan farmasi dan lab (D36/D37/D42, business-rules §9).
@@ -21,6 +22,11 @@ class TagihanService
     {
         return DB::transaction(function () use ($sumber) {
             $sumber = $this->kunciSumber($sumber);
+
+            if ($sumber instanceof Kunjungan && $sumber->jenis_kunjungan !== 'poli') {
+                throw new InvalidArgumentException('Tagihan farmasi hanya untuk kunjungan poli atau penjualan umum.');
+            }
+
             $tagihan = $this->tagihan($sumber, 'farmasi');
             $this->pastikanBelumLunas($tagihan);
 
@@ -73,17 +79,19 @@ class TagihanService
                 return null;
             }
 
+            $detail = PermintaanDetail::whereIn('permintaan_id', $permintaan->where('dikunci', true)->pluck('id'))
+                ->with('pemeriksaanLab')
+                ->get();
+
             if ($permintaan->contains(fn ($baris) => ! $baris->dikunci)) {
+                $this->bersihkanDetailLab($terkunci, $detail->pluck('id')->all());
+
                 return null;
             }
 
             $tagihan = $this->tagihan($terkunci, 'lab');
             // shortcut: permintaan lab baru setelah tagihan lab lunas ditolak; dukung tagihan tambahan bila alur itu dibutuhkan.
             $this->pastikanBelumLunas($tagihan);
-
-            $detail = PermintaanDetail::whereHas('permintaan', function ($query) use ($terkunci) {
-                $query->where('kunjungan_id', $terkunci->id)->where('status', '!=', 'batal');
-            })->with('pemeriksaanLab')->get();
 
             foreach ($detail as $baris) {
                 $this->simpanDetail($tagihan, [
@@ -146,6 +154,25 @@ class TagihanService
         $tagihan->delete();
     }
 
+    /** @param  array<int, int>  $idDetail */
+    private function bersihkanDetailLab(Kunjungan $kunjungan, array $idDetail): void
+    {
+        $tagihan = Tagihan::where(['kunjungan_id' => $kunjungan->id, 'jenis' => 'lab'])
+            ->lockForUpdate()
+            ->first();
+
+        if ($tagihan === null || $tagihan->status === 'lunas' || $tagihan->pembayaran()->exists()) {
+            return;
+        }
+
+        TagihanDetail::where('tagihan_id', $tagihan->id)
+            ->where('komponen', 'lab')
+            ->when($idDetail !== [], fn ($query) => $query->whereNotIn('referensi_id', $idDetail))
+            ->delete();
+
+        $this->hitungTotal($tagihan);
+    }
+
     private function kunciSumber(Kunjungan|PenjualanUmum $sumber): Kunjungan|PenjualanUmum
     {
         $kelas = $sumber::class;
@@ -176,20 +203,25 @@ class TagihanService
     private function simpanDetail(Tagihan $tagihan, array $data): TagihanDetail
     {
         $jumlah = (string) ($data['jumlah'] ?? '1');
-        $harga = (string) $data['harga_satuan'];
+        $harga = bcadd((string) $data['harga_satuan'], '0', 2);
+
+        $kunci = [
+            'tagihan_id' => $tagihan->id,
+            'komponen' => $data['komponen'],
+        ];
+
+        if (! in_array($data['komponen'], ['uang_kopi', 'simpanan'], true)) {
+            $kunci['referensi_tipe'] = $data['referensi_tipe'] ?? null;
+            $kunci['referensi_id'] = $data['referensi_id'] ?? null;
+        }
 
         return TagihanDetail::updateOrCreate(
-            [
-                'tagihan_id' => $tagihan->id,
-                'komponen' => $data['komponen'],
-                'referensi_tipe' => $data['referensi_tipe'] ?? null,
-                'referensi_id' => $data['referensi_id'] ?? null,
-            ],
+            $kunci,
             [
                 'deskripsi' => $data['deskripsi'],
                 'jumlah' => $jumlah,
-                'harga_satuan' => bcadd($harga, '0', 2),
-                'subtotal' => bcmul($jumlah, $harga, 2),
+                'harga_satuan' => $harga,
+                'subtotal' => bcadd(bcmul($jumlah, $harga, 6), '0.005', 2),
             ],
         );
     }

@@ -127,6 +127,16 @@ test('susunFarmasi penjualan umum membuat tagihan farmasi tanpa biaya poli', fun
         ->and($tagihan->tagihanDetail()->count())->toBe(0);
 });
 
+test('susunFarmasi menolak kunjungan non-poli', function () {
+    [$kunjungan] = buatKunjunganTagihan();
+    $kunjungan->update(['jenis_kunjungan' => 'lab_mandiri']);
+
+    expect(fn () => app(TagihanService::class)->susunFarmasi($kunjungan))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(Tagihan::where('kunjungan_id', $kunjungan->id)->exists())->toBeFalse();
+});
+
 test('susunFarmasi ulang tidak menghapus baris obat yang ditambahkan layanan apotek', function () {
     [$kunjungan] = buatKunjunganTagihan(75000);
     $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
@@ -234,6 +244,22 @@ test('susunLab menghapus baris lab dari permintaan yang dibatalkan selama tagiha
         ->and((string) $tagihan->total)->toBe('20000.00');
 });
 
+test('susunLab membersihkan baris batal walau ada permintaan lain yang belum terkunci', function () {
+    [$kunjungan] = buatKunjunganTagihan();
+    buatPermintaanLabTagihan($kunjungan, [20000]);
+    $dibatalkan = buatPermintaanLabTagihan($kunjungan, [15000]);
+    $tagihan = app(TagihanService::class)->susunLab($kunjungan);
+
+    expect((string) $tagihan->total)->toBe('35000.00');
+
+    $dibatalkan->update(['status' => 'batal']);
+    buatPermintaanLabTagihan($kunjungan, [10000], false);
+
+    expect(app(TagihanService::class)->susunLab($kunjungan))->toBeNull()
+        ->and($tagihan->fresh()->tagihanDetail()->count())->toBe(1)
+        ->and((string) $tagihan->fresh()->total)->toBe('20000.00');
+});
+
 test('susunLab menghapus tagihan lab yang belum lunas saat semua permintaan dibatalkan', function () {
     [$kunjungan] = buatKunjunganTagihan();
     $permintaan = buatPermintaanLabTagihan($kunjungan, [20000]);
@@ -291,6 +317,46 @@ test('total selalu subtotal dikurangi diskon dengan bcmath', function () {
 
     expect((string) $tagihan->subtotal)->toBe('5000.45')
         ->and((string) $tagihan->total)->toBe('4500.40');
+});
+
+test('tambahDetail memperbarui uang kopi dan simpanan tanpa menggandakan baris', function () {
+    Pengaturan::create(['kunci' => 'uang_kopi', 'nilai' => '5000']);
+    Pengaturan::create(['kunci' => 'simpanan_default', 'nilai' => '10000']);
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    app(TagihanService::class)->tambahDetail($tagihan, [
+        'komponen' => 'uang_kopi',
+        'deskripsi' => 'Uang kopi',
+        'harga_satuan' => '7000',
+    ]);
+    app(TagihanService::class)->tambahDetail($tagihan, [
+        'komponen' => 'simpanan',
+        'deskripsi' => 'Simpanan',
+        'harga_satuan' => '12000',
+    ]);
+
+    app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    expect($tagihan->tagihanDetail()->where('komponen', 'uang_kopi')->count())->toBe(1)
+        ->and($tagihan->tagihanDetail()->where('komponen', 'simpanan')->count())->toBe(1)
+        ->and((string) $tagihan->tagihanDetail()->where('komponen', 'uang_kopi')->first()->harga_satuan)->toBe('7000.00')
+        ->and((string) $tagihan->tagihanDetail()->where('komponen', 'simpanan')->first()->harga_satuan)->toBe('12000.00')
+        ->and((string) $tagihan->refresh()->total)->toBe('69000.00');
+});
+
+test('subtotal detail dibulatkan ke dua desimal untuk jumlah pecahan', function () {
+    [$kunjungan] = buatKunjunganTagihan(1000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    $detail = app(TagihanService::class)->tambahDetail($tagihan, [
+        'komponen' => 'lainnya',
+        'deskripsi' => 'Biaya pecahan',
+        'jumlah' => '1.5',
+        'harga_satuan' => '10.01',
+    ]);
+
+    expect((string) $detail->subtotal)->toBe('15.02');
 });
 
 test('tagihan dianggap lunas saat jumlah pembayaran mencapai total', function () {
