@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Apotek\KasirController;
 use App\Http\Controllers\Apotek\OpnameController;
 use App\Http\Controllers\Apotek\PenerimaanController;
 use App\Http\Controllers\Apotek\PenjualanUmumController;
@@ -11,6 +12,13 @@ use Illuminate\Support\Facades\Route;
 
 // Di routes/web.php tambahkan:  require __DIR__ . '/apotek.php';
 Route::middleware('auth')->prefix('apotek')->group(function () {
+    Route::get('kasir', [KasirController::class, 'index'])->name('apotek-kasir.index');
+    Route::get('kasir/kwitansi/{pembayaran}', [KasirController::class, 'kwitansi'])->name('apotek-kasir.kwitansi');
+    Route::post('kasir/buka-shift', [KasirController::class, 'bukaShift'])->name('apotek-kasir.buka-shift');
+    Route::post('kasir/tutup-shift', [KasirController::class, 'tutupShift'])->name('apotek-kasir.tutup-shift');
+    Route::get('kasir/{tagihan}/bayar', [KasirController::class, 'formBayar'])->name('apotek-kasir.bayar.form');
+    Route::post('kasir/{tagihan}/bayar', [KasirController::class, 'bayar'])->name('apotek-kasir.bayar');
+
     Route::get('resep', [ResepApotekController::class, 'index'])->name('apotek-resep.index');
     Route::get('resep/{resep}', [ResepApotekController::class, 'show'])->name('apotek-resep.show');
     Route::post('resep/{resep}/validasi', [ResepApotekController::class, 'validasi'])->name('apotek-resep.validasi');
