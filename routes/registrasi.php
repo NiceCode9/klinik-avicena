@@ -4,6 +4,7 @@ use App\Http\Controllers\Master\AntreanController;
 use App\Http\Controllers\Master\KunjunganController;
 use App\Http\Controllers\Master\LabAntreanController;
 use App\Http\Controllers\Master\LabHasilController;
+use App\Http\Controllers\Master\LabKasirController;
 use App\Http\Controllers\Master\LabMandiriController;
 use App\Http\Controllers\Master\PasienController;
 use App\Http\Controllers\Master\PemeriksaanController;
@@ -81,4 +82,13 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::post('lab-hasil/{permintaan}/kunci', [LabHasilController::class, 'kunci'])->name('lab-hasil.kunci');
 
     Route::get('lab-hasil/{permintaan}/cetak', [LabHasilController::class, 'cetak'])->name('lab-hasil.cetak');
+});
+
+Route::middleware('auth')->prefix('lab')->group(function () {
+    Route::get('kasir', [LabKasirController::class, 'index'])->name('lab-kasir.index');
+    Route::get('kasir/kwitansi/{pembayaran}', [LabKasirController::class, 'kwitansi'])->name('lab-kasir.kwitansi');
+    Route::post('kasir/buka-shift', [LabKasirController::class, 'bukaShift'])->name('lab-kasir.buka-shift');
+    Route::post('kasir/tutup-shift', [LabKasirController::class, 'tutupShift'])->name('lab-kasir.tutup-shift');
+    Route::get('kasir/{tagihan}/bayar', [LabKasirController::class, 'formBayar'])->name('lab-kasir.bayar.form');
+    Route::post('kasir/{tagihan}/bayar', [LabKasirController::class, 'bayar'])->name('lab-kasir.bayar');
 });
