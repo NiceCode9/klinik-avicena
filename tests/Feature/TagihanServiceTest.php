@@ -3,6 +3,7 @@
 use App\Models\Apotek\PenjualanUmum;
 use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Tagihan;
+use App\Models\Billing\TagihanDetail;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Lab\Permintaan;
 use App\Models\Lab\PermintaanDetail;
@@ -167,6 +168,47 @@ test('tagihan lab lunas tidak bisa disusun ulang', function () {
 
     expect(fn () => app(TagihanService::class)->susunLab($kunjungan))
         ->toThrow(DataTerkunciException::class);
+});
+
+test('susunLab menghapus baris lab dari permintaan yang dibatalkan selama tagihan belum lunas', function () {
+    [$kunjungan] = buatKunjunganTagihan();
+    buatPermintaanLabTagihan($kunjungan, [20000]);
+    $dibatalkan = buatPermintaanLabTagihan($kunjungan, [15000]);
+
+    $tagihan = app(TagihanService::class)->susunLab($kunjungan);
+    expect((string) $tagihan->total)->toBe('35000.00');
+
+    $dibatalkan->update(['status' => 'batal']);
+
+    $tagihan = app(TagihanService::class)->susunLab($kunjungan);
+
+    expect($tagihan->tagihanDetail()->count())->toBe(1)
+        ->and((string) $tagihan->total)->toBe('20000.00');
+});
+
+test('susunLab menghapus tagihan lab yang belum lunas saat semua permintaan dibatalkan', function () {
+    [$kunjungan] = buatKunjunganTagihan();
+    $permintaan = buatPermintaanLabTagihan($kunjungan, [20000]);
+    app(TagihanService::class)->susunLab($kunjungan);
+
+    $permintaan->update(['status' => 'batal']);
+
+    expect(app(TagihanService::class)->susunLab($kunjungan))->toBeNull()
+        ->and(Tagihan::where('kunjungan_id', $kunjungan->id)->where('jenis', 'lab')->exists())->toBeFalse()
+        ->and(TagihanDetail::where('komponen', 'lab')->exists())->toBeFalse();
+});
+
+test('susunLab tidak menghapus baris lab saat tagihan lab sudah lunas', function () {
+    [$kunjungan] = buatKunjunganTagihan();
+    buatPermintaanLabTagihan($kunjungan, [20000]);
+    $dibatalkan = buatPermintaanLabTagihan($kunjungan, [15000]);
+    $tagihan = app(TagihanService::class)->susunLab($kunjungan);
+    $dibatalkan->update(['status' => 'batal']);
+    $tagihan->update(['status' => 'lunas']);
+
+    expect(fn () => app(TagihanService::class)->susunLab($kunjungan))
+        ->toThrow(DataTerkunciException::class)
+        ->and($tagihan->tagihanDetail()->count())->toBe(2);
 });
 
 test('satu kunjungan memiliki satu tagihan farmasi dan satu tagihan lab', function () {

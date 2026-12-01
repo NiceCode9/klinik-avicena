@@ -60,7 +60,13 @@ class TagihanService
                 ->lockForUpdate()
                 ->get(['id', 'dikunci', 'status']);
 
-            if ($permintaan->isEmpty() || $permintaan->contains(fn ($baris) => ! $baris->dikunci)) {
+            if ($permintaan->isEmpty()) {
+                $this->hapusTagihanLab($terkunci);
+
+                return null;
+            }
+
+            if ($permintaan->contains(fn ($baris) => ! $baris->dikunci)) {
                 return null;
             }
 
@@ -81,6 +87,11 @@ class TagihanService
                     'harga_satuan' => $baris->tarif,
                 ]);
             }
+
+            TagihanDetail::where('tagihan_id', $tagihan->id)
+                ->where('komponen', 'lab')
+                ->whereNotIn('referensi_id', $detail->pluck('id')->all())
+                ->delete();
 
             $this->hitungTotal($tagihan);
 
@@ -113,6 +124,19 @@ class TagihanService
         $dibayar = $tagihan->pembayaran()->sum('jumlah_bayar') ?: '0';
 
         return bccomp((string) $dibayar, (string) $tagihan->total, 2) >= 0;
+    }
+
+    private function hapusTagihanLab(Kunjungan $kunjungan): void
+    {
+        $tagihan = Tagihan::where(['kunjungan_id' => $kunjungan->id, 'jenis' => 'lab'])->lockForUpdate()->first();
+
+        if ($tagihan === null) {
+            return;
+        }
+
+        $this->pastikanBelumLunas($tagihan);
+        TagihanDetail::where('tagihan_id', $tagihan->id)->delete();
+        $tagihan->delete();
     }
 
     private function kunciSumber(Kunjungan|PenjualanUmum $sumber): Kunjungan|PenjualanUmum
