@@ -140,6 +140,7 @@ Header `apt_opname` (`draf | final | batal`), detail per batch: `stok_sistem`, `
 - Tagihan lab berisi tarif pemeriksaan dari `lab_permintaan_detail` saat hasil dikunci.
 - Penjualan umum memakai tagihan `farmasi` dengan komponen `obat` saja.
 - Detail memakai `referensi_tipe/id` agar pembentukan ulang tidak menggandakan baris (`updateOrCreate`).
+- Tagihan lab yang belum lunas mengikuti permintaan lab: baris `lab` dari permintaan yang dibatalkan dihapus saat tagihan disusun ulang. Bila semua permintaan kunjungan dibatalkan, tagihan lab yang belum lunas dihapus beserta rinciannya. Tagihan lunas tidak diubah (`DataTerkunciException`).
 
 ### 9.2 Komponen tagihan farmasi
 - `konsultasi` ← `erm_pemeriksaan.tarif_konsultasi` (snapshot; default `mtr_dokter.tarif_konsultasi`, dokter boleh mengubah untuk kunjungan itu). Selalu ada untuk pasien poli, termasuk tanpa resep.

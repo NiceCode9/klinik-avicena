@@ -148,6 +148,7 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Selesai bila**: satu kunjungan dapat punya tagihan farmasi dan lab yang terpisah; pembayaran hanya saat shift terbuka; setoran dokter = biaya periksa lunas pada shift; laporan lab dan apotek tidak tercampur.
 
 **Status 30 Okt 2026**: revisi alur D34–D43 disetujui. `TagihanService` (6.1) ditarik ke **4B.2** karena dipakai Fase 3/4/5. Sisa 6.2–6.6 dikerjakan setelah Fase 5; migration dimulai di 4B.1.
+**Status 1 Des 2026**: 6.1 selesai: `TagihanService::susunLab` menghapus baris lab dari permintaan yang dibatalkan dan menghapus tagihan lab yang belum lunas saat semua permintaan dibatalkan (tagihan lunas tetap dilindungi, `DataTerkunciException`); 14 tes `TagihanServiceTest` hijau. Penjualan umum belum terhubung ke tagihan (Fase 6).
 
 ## Fase 7 — Integrasi SATUSEHAT (dipecah)
 | Sub-fase | Isi | Ukuran |

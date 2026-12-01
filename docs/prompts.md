@@ -722,6 +722,26 @@ Tes: bayar tanpa shift ditolak; transfer tanpa bank/pengirim ditolak; lunas farm
 lunas lab tidak mengubah hasil; kurang bayar tidak menyelesaikan; atomik; setelah lunas upaya ubah ditolak.
 ```
 
+### 6.2b Integrasi Penjualan Umum ke Tagihan Farmasi
+Protokol sesi (PEMBUKA) berlaku.
+Tugas: sambungkan penjualan umum (5.6) ke tagihan farmasi.
+(a) App\Services\Billing\TagihanService::susunFarmasi(PenjualanUmum): untuk penjualan, buat/perbarui tagihan
+    jenis=farmasi dengan penjualan_umum_id; komponen=obat, satu baris per apt_penjualan_umum_detail
+    (referensi_tipe='apt_penjualan_umum_detail', referensi_id=id baris, harga_satuan dari snapshot baris).
+    Tanpa konsultasi, embalase, jasa_racik, uang_kopi, simpanan.
+(b) App\Services\Apotek\PenjualanUmumService::simpan: panggil susunFarmasi di dalam transaksi yang sama
+    dengan penyimpanan penjualan, sehingga tagihan langsung tersedia untuk kasir.
+Dokumen: business-rules §8.6, §9.1–9.2, §10 no.5–6; decisions D36, D37, D47; database.md (bil_tagihan,
+bil_tagihan_detail, apt_penjualan_umum_detail).
+Aturan: subtotal = Σ baris obat; total = subtotal − diskon; total tagihan sama dengan total penjualan;
+harga hanya dari snapshot, tidak dihitung ulang; idempoten; tanpa pasien tetap membuat tagihan;
+penjualan dan tagihan dibuat dalam satu transaksi (gagal salah satu, keduanya batal).
+Tes: penjualan membuat tagihan farmasi dengan penjualan_umum_id; satu baris obat per batch;
+total tagihan = total penjualan; tidak ada komponen selain obat; tanpa pasien tetap membuat tagihan;
+gagal di tengah tidak menyisakan penjualan tanpa tagihan; susunFarmasi idempoten;
+tagihan lunas tidak bisa disusun ulang.
+Di luar lingkup: UI kasir (6.3), pembayaran (6.2), status kunjungan apotek_umum (6.2), alur batal penjualan.
+
 ### 6.3 UI Kasir Apotek & Lab
 ```
 Protokol sesi (PEMBUKA) berlaku.
