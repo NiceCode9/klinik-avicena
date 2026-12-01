@@ -461,6 +461,30 @@ test('sesuaikan tagihan retur idempoten', function () {
         ->and((string) $tagihan->fresh()->total)->toBe($totalAwal);
 });
 
+test('retur ditolak bila total tagihan menjadi negatif setelah diskon', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $tagihan = $penjualan->tagihan()->firstOrFail();
+    $tagihan->update(['diskon' => '40000', 'total' => '8000']);
+
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    expect(fn () => app(ReturPasienService::class)->setujui($retur, $user))
+        ->toThrow(InvalidArgumentException::class, 'melebihi sisa tagihan');
+
+    expect($retur->fresh()->disetujui_oleh)->toBeNull()
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(6.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(0)
+        ->and(TagihanDetail::where('referensi_tipe', 'apt_retur_pasien_detail')->count())->toBe(0)
+        ->and((string) $tagihan->fresh()->subtotal)->toBe('48000.00')
+        ->and((string) $tagihan->fresh()->total)->toBe('8000.00');
+});
+
 test('setujui menolak tagihan yang menjadi lunas setelah draf', function () {
     $user = User::factory()->create();
     $pasien = Pasien::factory()->create();

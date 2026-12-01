@@ -219,6 +219,12 @@ class ReturPasienService
                     'harga_satuan' => bcsub('0', (string) $baris->nilai_kembali, 2),
                 ]);
             }
+
+            $tagihan->refresh();
+
+            if (bccomp((string) $tagihan->total, '0', 2) < 0) {
+                throw new InvalidArgumentException('Nilai retur melebihi sisa tagihan setelah diskon. Kurangi jumlah retur atau sesuaikan diskon.');
+            }
         });
     }
 
