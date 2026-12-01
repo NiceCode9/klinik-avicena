@@ -149,6 +149,7 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 
 **Status 30 Okt 2026**: revisi alur D34–D43 disetujui. `TagihanService` (6.1) ditarik ke **4B.2** karena dipakai Fase 3/4/5. Sisa 6.2–6.6 dikerjakan setelah Fase 5; migration dimulai di 4B.1.
 **Status 1 Des 2026**: 6.1 selesai: `TagihanService::susunLab` menghapus baris lab dari permintaan yang dibatalkan dan menghapus tagihan lab yang belum lunas saat semua permintaan dibatalkan (tagihan lunas tetap dilindungi, `DataTerkunciException`); 14 tes `TagihanServiceTest` hijau. Penjualan umum belum terhubung ke tagihan (Fase 6).
+**Tindak lanjut 6.1 (1 Des 2026)**: `susunFarmasi` menghapus baris `konsultasi`/`uang_kopi`/`simpanan` yang sudah tidak berlaku selama tagihan belum lunas; baris `obat`/`embalase`/`jasa_racik` tetap milik `ResepApotekService`; 18 tes `TagihanServiceTest` hijau. Sub-item 6.2–6.6 belum dikerjakan.
 
 ## Fase 7 — Integrasi SATUSEHAT (dipecah)
 | Sub-fase | Isi | Ukuran |
