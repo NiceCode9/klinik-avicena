@@ -127,6 +127,54 @@ test('susunFarmasi penjualan umum membuat tagihan farmasi tanpa biaya poli', fun
         ->and($tagihan->tagihanDetail()->count())->toBe(0);
 });
 
+test('susunFarmasi ulang tidak menghapus baris obat yang ditambahkan layanan apotek', function () {
+    [$kunjungan] = buatKunjunganTagihan(75000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+    app(TagihanService::class)->tambahDetail($tagihan, [
+        'komponen' => 'obat',
+        'referensi_tipe' => 'erm_resep_item',
+        'referensi_id' => 1,
+        'deskripsi' => 'Paracetamol',
+        'harga_satuan' => '12000',
+    ]);
+
+    app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    expect($tagihan->tagihanDetail()->where('komponen', 'obat')->count())->toBe(1)
+        ->and((string) $tagihan->refresh()->total)->toBe('87000.00');
+});
+
+test('susunFarmasi membuang konsultasi yang menunjuk pemeriksaan lama', function () {
+    [$kunjungan, $pemeriksaanLama] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    $pemeriksaanBaru = Pemeriksaan::factory()->create([
+        'kunjungan_id' => $kunjungan->id,
+        'poli_id' => $pemeriksaanLama->poli_id,
+        'dokter_id' => $pemeriksaanLama->dokter_id,
+        'tarif_konsultasi' => 60000,
+    ]);
+
+    app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    $konsultasi = $tagihan->tagihanDetail()->where('komponen', 'konsultasi')->get();
+
+    expect($konsultasi)->toHaveCount(1)
+        ->and($konsultasi->first()->referensi_id)->toBe($pemeriksaanBaru->id)
+        ->and((string) $konsultasi->first()->harga_satuan)->toBe('60000.00');
+});
+
+test('uang kopi tetap memakai snapshot pengaturan saat tagihan pertama dibentuk', function () {
+    Pengaturan::create(['kunci' => 'uang_kopi', 'nilai' => '5000']);
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    Pengaturan::where('kunci', 'uang_kopi')->update(['nilai' => '7000']);
+    app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    expect((string) $tagihan->tagihanDetail()->where('komponen', 'uang_kopi')->first()->harga_satuan)->toBe('5000.00');
+});
+
 test('susunLab membuat rincian dari snapshot tarif permintaan', function () {
     [$kunjungan] = buatKunjunganTagihan();
     buatPermintaanLabTagihan($kunjungan, [30000, 15000]);

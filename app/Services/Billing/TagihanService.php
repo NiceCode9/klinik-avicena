@@ -24,22 +24,29 @@ class TagihanService
             $tagihan = $this->tagihan($sumber, 'farmasi');
             $this->pastikanBelumLunas($tagihan);
 
+            $idDipertahankan = [];
+
             if ($sumber instanceof Kunjungan && $sumber->jenis_kunjungan === 'poli') {
                 $pemeriksaan = $sumber->pemeriksaan()->orderByDesc('id')->first();
 
                 if ($pemeriksaan !== null) {
-                    $this->simpanDetail($tagihan, [
+                    $idDipertahankan[] = $this->simpanDetail($tagihan, [
                         'komponen' => 'konsultasi',
                         'referensi_tipe' => 'erm_pemeriksaan',
                         'referensi_id' => $pemeriksaan->id,
                         'deskripsi' => 'Biaya periksa',
                         'harga_satuan' => $pemeriksaan->tarif_konsultasi ?? '0',
-                    ]);
+                    ])->id;
                 }
 
-                $this->detailSekali($tagihan, 'uang_kopi', 'Uang kopi', $this->nilaiPengaturan('uang_kopi'));
-                $this->detailSekali($tagihan, 'simpanan', 'Simpanan', $this->nilaiPengaturan('simpanan_default'));
+                $idDipertahankan[] = $this->detailSekali($tagihan, 'uang_kopi', 'Uang kopi', $this->nilaiPengaturan('uang_kopi'))->id;
+                $idDipertahankan[] = $this->detailSekali($tagihan, 'simpanan', 'Simpanan', $this->nilaiPengaturan('simpanan_default'))->id;
             }
+
+            TagihanDetail::where('tagihan_id', $tagihan->id)
+                ->whereIn('komponen', ['konsultasi', 'uang_kopi', 'simpanan'])
+                ->whereNotIn('id', $idDipertahankan)
+                ->delete();
 
             $this->hitungTotal($tagihan);
 
@@ -187,9 +194,9 @@ class TagihanService
         );
     }
 
-    private function detailSekali(Tagihan $tagihan, string $komponen, string $deskripsi, string $harga): void
+    private function detailSekali(Tagihan $tagihan, string $komponen, string $deskripsi, string $harga): TagihanDetail
     {
-        TagihanDetail::firstOrCreate(
+        return TagihanDetail::firstOrCreate(
             ['tagihan_id' => $tagihan->id, 'komponen' => $komponen],
             [
                 'referensi_tipe' => 'tagihan',
