@@ -16,13 +16,17 @@ use App\Models\Master\Pasien;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
+use App\Services\Billing\TagihanService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class ReturPasienService
 {
-    public function __construct(private StokService $stok) {}
+    public function __construct(
+        private StokService $stok,
+        private TagihanService $tagihan,
+    ) {}
 
     /**
      * @param  array{pasien_id: int, sumber_tipe: string, sumber_id: int, alasan: string, tanggal: string, obat_utuh: bool, detail: array<int, array{stok_batch_id: int, jumlah: string}>}  $data
@@ -175,6 +179,7 @@ class ReturPasienService
             }
 
             $terkunci->update(['disetujui_oleh' => $oleh->id]);
+            $this->sesuaikanTagihan($terkunci->refresh());
 
             LogAktivitas::catat($oleh, 'setujui_retur_pasien', 'apt_retur_pasien', $terkunci->id, [
                 'no_retur' => $terkunci->no_retur,
@@ -185,6 +190,61 @@ class ReturPasienService
 
             return $terkunci->refresh();
         });
+    }
+
+    public function sesuaikanTagihan(ReturPasien $retur): void
+    {
+        DB::transaction(function () use ($retur) {
+            $terkunci = ReturPasien::whereKey($retur->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->disetujui_oleh === null) {
+                throw new InvalidArgumentException('Retur pasien belum disetujui.');
+            }
+
+            $sumber = $this->sumberRetur($terkunci);
+            $this->pastikanTagihanBelumLunas($sumber);
+            $tagihan = $this->tagihanSumber($sumber);
+
+            if ($tagihan === null) {
+                return;
+            }
+
+            foreach ($terkunci->returPasienDetail()->with('obat')->get() as $baris) {
+                $this->tagihan->tambahDetail($tagihan, [
+                    'komponen' => 'obat',
+                    'referensi_tipe' => 'apt_retur_pasien_detail',
+                    'referensi_id' => $baris->id,
+                    'deskripsi' => 'Retur '.($baris->obat?->nama ?? 'obat'),
+                    'jumlah' => '1',
+                    'harga_satuan' => bcsub('0', (string) $baris->nilai_kembali, 2),
+                ]);
+            }
+        });
+    }
+
+    private function sumberRetur(ReturPasien $retur): Resep|PenjualanUmum
+    {
+        if ($retur->resep_id !== null) {
+            return Resep::with('pemeriksaan.kunjungan')
+                ->whereKey($retur->resep_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+        }
+
+        if ($retur->penjualan_id !== null) {
+            return PenjualanUmum::whereKey($retur->penjualan_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+        }
+
+        throw new InvalidArgumentException('Sumber retur tidak ditemukan.');
+    }
+
+    private function tagihanSumber(Resep|PenjualanUmum $sumber): ?Tagihan
+    {
+        return $sumber instanceof Resep
+            ? Tagihan::where('kunjungan_id', $sumber->pemeriksaan->kunjungan_id)->where('jenis', 'farmasi')->first()
+            : Tagihan::where('penjualan_umum_id', $sumber->id)->where('jenis', 'farmasi')->first();
     }
 
     /**
@@ -327,9 +387,7 @@ class ReturPasienService
 
     private function pastikanTagihanBelumLunas(Resep|PenjualanUmum $sumber): void
     {
-        $tagihan = $sumber instanceof Resep
-            ? Tagihan::where('kunjungan_id', $sumber->pemeriksaan->kunjungan_id)->where('jenis', 'farmasi')->first()
-            : Tagihan::where('penjualan_umum_id', $sumber->id)->first();
+        $tagihan = $this->tagihanSumber($sumber);
 
         if ($tagihan !== null && ($tagihan->status === 'lunas' || $tagihan->pembayaran()->exists())) {
             throw new InvalidArgumentException('Tagihan sumber sudah lunas. Retur pasien tidak diizinkan (Q4).');

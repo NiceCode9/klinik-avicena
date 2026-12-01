@@ -154,6 +154,7 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 1 Des 2026**: 6.2b penjualan umum terhubung ke tagihan farmasi: satu baris obat per batch penjualan memakai `jumlah=1` dan subtotal snapshot, tanpa komponen lain, idempoten, tagihan lunas dilindungi, dan penjualan/tagihan dibuat dalam satu transaksi. 15 tes `PenjualanUmumServiceTest` hijau.
 **Status 1 Des 2026**: 6.4 `ShiftService` (buka/tutup/paksaTutup) dan `SetoranDokterService` (rekap/catat) selesai; shift dikunci per akun, setoran unik per shift/dokter, rekap memakai pembayaran pelunasan; 11 tes hijau.
 **Status 1 Des 2026**: 6.3 kasir Apotek dan Lab selesai: daftar tagihan per jenis, form pembayaran tunai/transfer, buka/tutup shift, kwitansi cetak, ringkasan setoran dokter di kasir Apotek; menu `apotek.kasir` dan `lab.kasir` aktif; 15 tes UI hijau.
+**Status 1 Des 2026**: 6.5 retur pasien menyesuaikan tagihan: baris pengurang `obat` dari `apt_retur_pasien_detail`, idempoten, tagihan lunas tetap ditolak Q4, total dihitung ulang; 22 tes `ReturPasienServiceTest` hijau.
 
 ## Fase 7 — Integrasi SATUSEHAT (dipecah)
 | Sub-fase | Isi | Ukuran |

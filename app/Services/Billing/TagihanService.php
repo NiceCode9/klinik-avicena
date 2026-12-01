@@ -240,13 +240,17 @@ class TagihanService
             $kunci['referensi_id'] = $data['referensi_id'] ?? null;
         }
 
+        $subtotal = bcmul($jumlah, $harga, 6);
+
         return TagihanDetail::updateOrCreate(
             $kunci,
             [
                 'deskripsi' => $data['deskripsi'],
                 'jumlah' => $jumlah,
                 'harga_satuan' => $harga,
-                'subtotal' => bcadd(bcmul($jumlah, $harga, 6), '0.005', 2),
+                'subtotal' => bccomp($subtotal, '0', 6) < 0
+                    ? bcsub($subtotal, '0.005', 2)
+                    : bcadd($subtotal, '0.005', 2),
             ],
         );
     }

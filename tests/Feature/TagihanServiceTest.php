@@ -359,6 +359,23 @@ test('subtotal detail dibulatkan ke dua desimal untuk jumlah pecahan', function 
     expect((string) $detail->subtotal)->toBe('15.02');
 });
 
+test('subtotal detail negatif tidak kehilangan satu sen', function () {
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    $detail = app(TagihanService::class)->tambahDetail($tagihan, [
+        'komponen' => 'obat',
+        'referensi_tipe' => 'apt_retur_pasien_detail',
+        'referensi_id' => 99,
+        'deskripsi' => 'Retur obat',
+        'jumlah' => '1',
+        'harga_satuan' => '-15000',
+    ]);
+
+    expect((string) $detail->subtotal)->toBe('-15000.00')
+        ->and((string) $tagihan->refresh()->total)->toBe('35000.00');
+});
+
 test('tagihan dianggap lunas saat jumlah pembayaran mencapai total', function () {
     [$kunjungan] = buatKunjunganTagihan(75000);
     $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);

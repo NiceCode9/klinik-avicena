@@ -9,6 +9,7 @@ use App\Models\Apotek\PenjualanUmum;
 use App\Models\Apotek\ReturPasien;
 use App\Models\Apotek\StokBatch;
 use App\Models\Billing\Tagihan;
+use App\Models\Billing\TagihanDetail;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
@@ -147,6 +148,32 @@ function buatTagihanLunasReturPasien(Resep|PenjualanUmum $sumber): Tagihan
         'total' => '0',
         'status' => 'lunas',
     ]);
+}
+
+function buatTagihanResepReturPasien(Resep $resep, string $total): Tagihan
+{
+    $tagihan = Tagihan::create([
+        'no_tagihan' => 'TG-'.Str::upper(Str::random(8)),
+        'kunjungan_id' => $resep->pemeriksaan->kunjungan_id,
+        'jenis' => 'farmasi',
+        'subtotal' => $total,
+        'diskon' => '0',
+        'total' => $total,
+        'status' => 'belum_bayar',
+    ]);
+
+    TagihanDetail::create([
+        'tagihan_id' => $tagihan->id,
+        'komponen' => 'obat',
+        'referensi_tipe' => 'erm_resep_item',
+        'referensi_id' => null,
+        'deskripsi' => 'Obat',
+        'jumlah' => '1',
+        'harga_satuan' => $total,
+        'subtotal' => $total,
+    ]);
+
+    return $tagihan;
 }
 
 function dataReturPasien(Pasien $pasien, string $tipe, int $id, array $detail, array $ganti = []): array
@@ -361,6 +388,79 @@ test('setujui menambah stok ke batch asal dan mengisi penyetuju', function () {
         ->and(LogAktivitas::where('aksi', 'setujui_retur_pasien')->where('data_id', $retur->id)->exists())->toBeTrue();
 });
 
+test('setujui menyesuaikan tagihan penjualan dengan baris pengurang', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $tagihan = $penjualan->tagihan()->firstOrFail();
+    $totalAwal = (string) $tagihan->total;
+
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    app(ReturPasienService::class)->setujui($retur, $user);
+
+    $detailRetur = $retur->returPasienDetail()->sole();
+    $baris = $tagihan->fresh()->tagihanDetail()->where('referensi_tipe', 'apt_retur_pasien_detail')->sole();
+
+    expect((string) $baris->subtotal)->toBe('-24000.00')
+        ->and((string) $baris->harga_satuan)->toBe('-24000.00')
+        ->and($baris->komponen)->toBe('obat')
+        ->and($baris->referensi_id)->toBe($detailRetur->id)
+        ->and((string) $tagihan->fresh()->subtotal)->toBe(bcsub($totalAwal, '24000', 2))
+        ->and((string) $tagihan->fresh()->total)->toBe(bcsub($totalAwal, '24000', 2))
+        ->and($tagihan->fresh()->status)->toBe('belum_bayar');
+});
+
+test('setujui menyesuaikan tagihan resep dengan baris pengurang', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $resep = buatResepReturPasien($pasien, [
+        ['obat' => $obat, 'batch' => $batch, 'jumlah' => '4', 'harga' => '12000'],
+    ]);
+    $tagihan = buatTagihanResepReturPasien($resep, '48000');
+
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'resep', $resep->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    app(ReturPasienService::class)->setujui($retur, $user);
+
+    $baris = $tagihan->fresh()->tagihanDetail()->where('referensi_tipe', 'apt_retur_pasien_detail')->sole();
+
+    expect((string) $baris->subtotal)->toBe('-24000.00')
+        ->and((string) $tagihan->fresh()->total)->toBe('24000.00');
+});
+
+test('sesuaikan tagihan retur idempoten', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    app(ReturPasienService::class)->setujui($retur, $user);
+
+    $tagihan = $penjualan->tagihan()->firstOrFail();
+    $baris = $tagihan->tagihanDetail()->where('referensi_tipe', 'apt_retur_pasien_detail')->sole();
+    $totalAwal = (string) $tagihan->fresh()->total;
+
+    app(ReturPasienService::class)->sesuaikanTagihan($retur);
+
+    expect($tagihan->fresh()->tagihanDetail()->where('referensi_tipe', 'apt_retur_pasien_detail')->count())->toBe(1)
+        ->and($tagihan->fresh()->tagihanDetail()->where('referensi_tipe', 'apt_retur_pasien_detail')->sole()->id)->toBe($baris->id)
+        ->and((string) $tagihan->fresh()->total)->toBe($totalAwal);
+});
+
 test('setujui menolak tagihan yang menjadi lunas setelah draf', function () {
     $user = User::factory()->create();
     $pasien = Pasien::factory()->create();
@@ -377,7 +477,8 @@ test('setujui menolak tagihan yang menjadi lunas setelah draf', function () {
 
     expect($retur->fresh()->disetujui_oleh)->toBeNull()
         ->and((float) $batch->fresh()->jumlah_sisa)->toBe(6.0)
-        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(0);
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(0)
+        ->and(TagihanDetail::where('referensi_tipe', 'apt_retur_pasien_detail')->count())->toBe(0);
 });
 
 test('stok kembali ke batch asal untuk sumber resep', function () {
