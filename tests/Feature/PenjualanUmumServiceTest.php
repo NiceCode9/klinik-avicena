@@ -17,6 +17,8 @@ use App\Models\User;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
 use App\Services\Apotek\PenjualanUmumService;
 use App\Services\Apotek\StokService;
+use App\Services\Billing\TagihanService;
+use App\Services\Erm\Exceptions\DataTerkunciException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 
@@ -220,10 +222,11 @@ test('tanpa pasien memakai nama pembeli dan nomor berurutan', function () {
         ->and($pertama->pasien_id)->toBeNull()
         ->and($pertama->nama_pembeli)->toBe('Budi')
         ->and($pertama->no_penjualan)->toMatch('/^PJ-\d{8}-0001$/')
-        ->and($kedua->no_penjualan)->toMatch('/^PJ-\d{8}-0002$/');
+        ->and($kedua->no_penjualan)->toMatch('/^PJ-\d{8}-0002$/')
+        ->and(Tagihan::where('penjualan_umum_id', $pertama->id)->exists())->toBeTrue();
 });
 
-test('penjualan tidak membuat tagihan dan hanya berisi komponen obat', function () {
+test('penjualan membuat tagihan farmasi hanya dengan komponen obat', function () {
     $user = User::factory()->create();
     $obat = buatObatJual('20.00');
     buatBatchJual($obat, '10', '10000', '10');
@@ -233,9 +236,103 @@ test('penjualan tidak membuat tagihan dan hanya berisi komponen obat', function 
         'detail' => [['obat_id' => $obat->id, 'jumlah' => '2']],
     ], $user);
 
-    expect(Tagihan::count())->toBe(0)
+    $tagihan = Tagihan::sole();
+    $baris = $penjualan->penjualanUmumDetail()->sole();
+    $detail = $tagihan->tagihanDetail()->sole();
+
+    expect($tagihan->penjualan_umum_id)->toBe($penjualan->id)
+        ->and($tagihan->kunjungan_id)->toBeNull()
+        ->and($tagihan->jenis)->toBe('farmasi')
+        ->and($tagihan->tagihanDetail()->where('komponen', '!=', 'obat')->count())->toBe(0)
+        ->and((string) $tagihan->subtotal)->toBe((string) $penjualan->total)
+        ->and((string) $tagihan->total)->toBe((string) $penjualan->total)
+        ->and($detail->komponen)->toBe('obat')
+        ->and($detail->referensi_tipe)->toBe('apt_penjualan_umum_detail')
+        ->and($detail->referensi_id)->toBe($baris->id)
+        ->and((string) $detail->jumlah)->toBe('1.00')
+        ->and((string) $detail->harga_satuan)->toBe((string) $baris->subtotal)
+        ->and((string) $detail->subtotal)->toBe((string) $baris->subtotal)
         ->and((float) $penjualan->total)->toBe(26400.0)
         ->and((float) $penjualan->total)->toBe((float) $penjualan->penjualanUmumDetail()->sum('subtotal'));
+});
+
+test('satu baris obat per batch penjualan', function () {
+    $user = User::factory()->create();
+    $obat = buatObatJual();
+    buatBatchJual($obat, '3', '10000', null, today()->addMonth()->toDateString());
+    buatBatchJual($obat, '10', '10000', null, today()->addYear()->toDateString());
+
+    $penjualan = app(PenjualanUmumService::class)->simpan([
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '5']],
+    ], $user);
+
+    $tagihan = Tagihan::sole();
+    $idJual = $penjualan->penjualanUmumDetail()->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+    $idReferensi = $tagihan->tagihanDetail()->orderBy('id')->pluck('referensi_id')->map(fn ($id) => (int) $id)->all();
+
+    expect($penjualan->penjualanUmumDetail()->count())->toBe(2)
+        ->and($tagihan->tagihanDetail()->count())->toBe(2)
+        ->and($idReferensi)->toBe($idJual)
+        ->and((string) $tagihan->total)->toBe((string) $penjualan->total);
+});
+
+test('gagal membuat tagihan membatalkan seluruh penjualan', function () {
+    $user = User::factory()->create();
+    $obat = buatObatJual();
+    $batch = buatBatchJual($obat, '10', '10000');
+
+    $this->mock(TagihanService::class, function ($mock) {
+        $mock->shouldReceive('susunFarmasi')->once()->andThrow(new RuntimeException('gagal tagihan'));
+    });
+
+    expect(fn () => app(PenjualanUmumService::class)->simpan([
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '2']],
+    ], $user))->toThrow(RuntimeException::class, 'gagal tagihan');
+
+    expect(PenjualanUmum::count())->toBe(0)
+        ->and(PenjualanUmumDetail::count())->toBe(0)
+        ->and(Tagihan::count())->toBe(0)
+        ->and(MutasiStok::where('jenis_mutasi', 'penjualan_umum')->count())->toBe(0)
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0);
+});
+
+test('susunFarmasi penjualan umum idempoten', function () {
+    $user = User::factory()->create();
+    $obat = buatObatJual();
+    buatBatchJual($obat, '10', '10000');
+
+    $penjualan = app(PenjualanUmumService::class)->simpan([
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '2']],
+    ], $user);
+
+    $tagihan = Tagihan::sole();
+    $idAwal = $tagihan->tagihanDetail()->pluck('id')->sort()->values()->all();
+
+    app(TagihanService::class)->susunFarmasi($penjualan);
+
+    expect(Tagihan::count())->toBe(1)
+        ->and($tagihan->fresh()->tagihanDetail()->count())->toBe(1)
+        ->and($tagihan->fresh()->tagihanDetail()->pluck('id')->sort()->values()->all())->toBe($idAwal)
+        ->and((string) $tagihan->fresh()->total)->toBe((string) $penjualan->total);
+});
+
+test('tagihan penjualan umum yang lunas tidak bisa disusun ulang', function () {
+    $user = User::factory()->create();
+    $obat = buatObatJual();
+    buatBatchJual($obat, '10', '10000');
+
+    $penjualan = app(PenjualanUmumService::class)->simpan([
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '2']],
+    ], $user);
+
+    Tagihan::sole()->update(['status' => 'lunas']);
+
+    expect(fn () => app(TagihanService::class)->susunFarmasi($penjualan))
+        ->toThrow(DataTerkunciException::class);
 });
 
 test('obat sama di dua baris input dijumlahkan tanpa menggandakan harga', function () {

@@ -11,6 +11,7 @@ use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
+use App\Services\Billing\TagihanService;
 use App\Services\Registrasi\KunjunganService;
 use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,7 @@ class PenjualanUmumService
         private HargaJualService $harga,
         private KunjunganService $kunjungan,
         private StatusKunjunganService $status,
+        private TagihanService $tagihan,
     ) {}
 
     /**
@@ -95,6 +97,7 @@ class PenjualanUmumService
             }
 
             $penjualan->update(['total' => $total]);
+            $this->tagihan->susunFarmasi($penjualan);
 
             if ($kunjungan instanceof Kunjungan) {
                 $this->status->pindahkan($kunjungan, 'farmasi', $oleh);

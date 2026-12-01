@@ -49,6 +49,31 @@ class TagihanService
                 $idDipertahankan[] = $this->detailSekali($tagihan, 'simpanan', 'Simpanan', $this->nilaiPengaturan('simpanan_default'))->id;
             }
 
+            if ($sumber instanceof PenjualanUmum) {
+                $detail = $sumber->penjualanUmumDetail()->with('obat')->orderBy('id')->get();
+
+                foreach ($detail as $baris) {
+                    $idDipertahankan[] = $this->simpanDetail($tagihan, [
+                        'komponen' => 'obat',
+                        'referensi_tipe' => 'apt_penjualan_umum_detail',
+                        'referensi_id' => $baris->id,
+                        'deskripsi' => $baris->obat?->nama ?? 'Obat',
+                        'jumlah' => '1',
+                        'harga_satuan' => (string) $baris->subtotal,
+                    ])->id;
+                }
+
+                TagihanDetail::where('tagihan_id', $tagihan->id)
+                    ->where('komponen', '!=', 'obat')
+                    ->delete();
+
+                TagihanDetail::where('tagihan_id', $tagihan->id)
+                    ->where('komponen', 'obat')
+                    ->where('referensi_tipe', 'apt_penjualan_umum_detail')
+                    ->when($detail->isNotEmpty(), fn ($query) => $query->whereNotIn('referensi_id', $detail->pluck('id')->all()))
+                    ->delete();
+            }
+
             TagihanDetail::where('tagihan_id', $tagihan->id)
                 ->whereIn('komponen', ['konsultasi', 'uang_kopi', 'simpanan'])
                 ->whereNotIn('id', $idDipertahankan)

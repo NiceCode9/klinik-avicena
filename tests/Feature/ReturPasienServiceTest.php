@@ -131,10 +131,16 @@ function buatPenjualanReturPasien(Pasien $pasien, User $user, Obat $obat, StokBa
 
 function buatTagihanLunasReturPasien(Resep|PenjualanUmum $sumber): Tagihan
 {
+    if ($sumber instanceof PenjualanUmum) {
+        $tagihan = Tagihan::where('penjualan_umum_id', $sumber->id)->firstOrFail();
+        $tagihan->update(['status' => 'lunas']);
+
+        return $tagihan;
+    }
+
     return Tagihan::create([
         'no_tagihan' => 'TG-'.Str::upper(Str::random(8)),
-        'kunjungan_id' => $sumber instanceof Resep ? $sumber->pemeriksaan->kunjungan_id : null,
-        'penjualan_umum_id' => $sumber instanceof PenjualanUmum ? $sumber->id : null,
+        'kunjungan_id' => $sumber->pemeriksaan->kunjungan_id,
         'jenis' => 'farmasi',
         'subtotal' => '0',
         'diskon' => '0',
