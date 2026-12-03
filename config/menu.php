@@ -44,6 +44,13 @@ return [
         ['kode' => 'apotek.setoran_dokter', 'nama' => 'Setoran Dokter',         'rute' => 'apotek-setoran-dokter.index'],
     ]],
 
+    ['kode' => 'laporan', 'nama' => 'Laporan', 'ikon' => 'bi-clipboard-data', 'anak' => [
+        ['kode' => 'laporan.shift',          'nama' => 'Rekap Shift',      'rute' => 'laporan-shift.index'],
+        ['kode' => 'laporan.apotek',         'nama' => 'Penjualan Apotek', 'rute' => 'laporan-apotek.index'],
+        ['kode' => 'laporan.lab',            'nama' => 'Pendapatan Lab',   'rute' => 'laporan-lab.index'],
+        ['kode' => 'laporan.setoran_dokter', 'nama' => 'Setoran Dokter',   'rute' => 'laporan-setoran-dokter.index'],
+    ]],
+
     ['kode' => 'master', 'nama' => 'Data Master', 'ikon' => 'bi-database', 'anak' => [
         ['kode' => 'master.dokter',          'nama' => 'Dokter',          'rute' => 'dokter.index'],
         ['kode' => 'master.poli',            'nama' => 'Poli',            'rute' => 'poli.index'],

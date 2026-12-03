@@ -1,0 +1,11 @@
+<?php
+
+use App\Http\Controllers\Laporan\LaporanController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->prefix('laporan')->group(function () {
+    Route::get('shift', [LaporanController::class, 'shift'])->name('laporan-shift.index');
+    Route::get('apotek', [LaporanController::class, 'apotek'])->name('laporan-apotek.index');
+    Route::get('lab', [LaporanController::class, 'lab'])->name('laporan-lab.index');
+    Route::get('setoran-dokter', [LaporanController::class, 'setoranDokter'])->name('laporan-setoran-dokter.index');
+});

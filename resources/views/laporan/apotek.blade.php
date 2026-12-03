@@ -1,0 +1,83 @@
+@extends('layouts.app')
+
+@section('title', 'Penjualan Apotek')
+@section('page-title', 'Penjualan Apotek')
+
+@section('content')
+    @include('laporan._filter')
+
+    @php($sumber = $hasil['sumber'])
+
+    <div class="card">
+        <div class="card-header">Ringkasan Penjualan</div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sumber</th>
+                            <th class="text-end">Pendapatan</th>
+                            <th class="text-end">HPP</th>
+                            <th class="text-end">Laba Kotor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (['poli' => 'Poli', 'umum' => 'Umum', 'jasa' => 'Jasa & embalase', 'retur' => 'Retur'] as $kunci => $label)
+                            <tr>
+                                <td>{{ $label }}</td>
+                                <td class="text-end">{{ number_format((float) $sumber[$kunci]['pendapatan'], 0, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format((float) $sumber[$kunci]['hpp'], 0, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format((float) $sumber[$kunci]['laba'], 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td>Neto</td>
+                            <td class="text-end">{{ number_format((float) $hasil['neto']['pendapatan'], 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format((float) $hasil['neto']['hpp'], 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format((float) $hasil['neto']['laba'], 0, ',', '.') }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer text-muted small">
+            Tagihan dibatalkan: {{ number_format((float) $hasil['dibatalkan'], 0, ',', '.') }}
+            &middot;
+            Tagihan farmasi belum dibayar (termasuk konsultasi): {{ number_format((float) $hasil['belum_dibayar'], 0, ',', '.') }}
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">Penjualan per Golongan Obat</div>
+        <div class="card-body p-0">
+            @if ($hasil['golongan']->isEmpty())
+                <p class="text-muted p-3 mb-0">Belum ada data pada rentang ini.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Golongan</th>
+                                <th class="text-end">Pendapatan</th>
+                                <th class="text-end">HPP</th>
+                                <th class="text-end">Laba Kotor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($hasil['golongan'] as $item)
+                                <tr>
+                                    <td>{{ str_replace('_', ' ', $item['golongan']) }}</td>
+                                    <td class="text-end">{{ number_format((float) $item['pendapatan'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format((float) $item['hpp'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format((float) $item['laba'], 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+@endsection
