@@ -88,7 +88,7 @@ class ReturPasienService
 
             foreach ($detail as $item) {
                 $baris = $barisSumber->get((int) $item['stok_batch_id']);
-                $nilai = number_format(round((float) bcmul((string) $item['jumlah'], (string) $baris['harga_satuan'], 6), 2), 2, '.', '');
+                $nilai = bcadd(bcmul((string) $item['jumlah'], (string) $baris['harga_satuan'], 6), '0.005', 2);
 
                 ReturPasienDetail::create([
                     'retur_id' => $retur->id,
@@ -189,7 +189,7 @@ class ReturPasienService
             ReturPasienDisetujui::dispatch($terkunci->refresh());
 
             return $terkunci->refresh();
-        });
+        }, 3);
     }
 
     public function sesuaikanTagihan(ReturPasien $retur): void
@@ -315,7 +315,7 @@ class ReturPasienService
             }
 
             $hargaSatuan = bccomp($jumlahSumber, '0', 2) > 0
-                ? number_format(round((float) bcdiv($nilaiSumber, $jumlahSumber, 6), 2), 2, '.', '')
+                ? bcadd(bcdiv($nilaiSumber, $jumlahSumber, 6), '0.005', 2)
                 : '0.00';
 
             $sudahRetur = bcadd((string) ($sudahReturPerBatch->get($pertama->stok_batch_id) ?? '0'), '0', 2);

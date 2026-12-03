@@ -489,3 +489,21 @@ test('batalkan penjualan umum menandai penjualan batal', function () {
     expect($tagihan->fresh()->status)->toBe('batal')
         ->and($penjualan->fresh()->status)->toBe('batal');
 });
+
+test('ringkasan bayar menghitung sudah dibayar dan sisa', function () {
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+    $metode = MetodeBayar::create(['nama' => 'Tunai', 'aktif' => true]);
+
+    Pembayaran::create([
+        'tagihan_id' => $tagihan->id,
+        'metode_bayar_id' => $metode->id,
+        'jumlah_bayar' => '10000',
+        'kembalian' => '0',
+        'kasir_id' => User::factory()->create()->id,
+        'dibayar_pada' => now(),
+    ]);
+
+    expect(app(TagihanService::class)->ringkasanBayar($tagihan->refresh()))
+        ->toBe(['dibayar' => '10000.00', 'sisa' => '40000.00']);
+});

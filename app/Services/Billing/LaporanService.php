@@ -2,7 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -11,10 +10,6 @@ use Illuminate\Support\Facades\DB;
 
 class LaporanService
 {
-    public function __construct(
-        private SetoranDokterService $setoran,
-    ) {}
-
     /**
      * @return Collection<int, array{shift_id: int, kasir_id: int, kasir: string, metode: string, dibuka: string, ditutup: ?string, jumlah: string}>
      */
@@ -229,33 +224,11 @@ class LaporanService
     }
 
     /**
-     * @return Collection<int, array<string, mixed>>
+     * Total kolom 'jumlah' dengan bcmath, agar tidak bergantung pada float.
      */
-    public function setoranDokter(CarbonInterface $dari, CarbonInterface $sampai, ?int $shiftId = null): Collection
+    public function total(Collection $baris): string
     {
-        $awal = Carbon::instance($dari)->startOfDay();
-        $akhir = Carbon::instance($sampai)->endOfDay();
-
-        $shift = Shift::query()
-            ->whereHas('pembayaran', fn ($query) => $query->whereBetween('dibayar_pada', [$awal, $akhir]))
-            ->when($shiftId !== null, fn ($query) => $query->whereKey($shiftId))
-            ->with('pengguna')
-            ->orderBy('dibuka_pada')
-            ->get();
-
-        $hasil = collect();
-
-        foreach ($shift as $barisShift) {
-            foreach ($this->setoran->rekap($barisShift) as $baris) {
-                $hasil->push($baris + [
-                    'shift_id' => $barisShift->id,
-                    'kasir' => $barisShift->pengguna?->nama ?? '-',
-                    'dibuka' => $barisShift->dibuka_pada?->format('d-m-Y H:i'),
-                ]);
-            }
-        }
-
-        return $hasil;
+        return $baris->reduce(fn (string $total, array $item) => bcadd($total, (string) $item['jumlah'], 2), '0.00');
     }
 
     private function dua(mixed $nilai): string

@@ -65,12 +65,12 @@ class LabKasirController extends Controller implements HasMiddleware
         $this->pastikanTagihan($tagihan);
         $tagihan->load(['tagihanDetail', 'kunjungan.pasien', 'penjualanUmum.pasien', 'pembayaran']);
 
-        $dibayar = bcadd((string) $tagihan->pembayaran->sum('jumlah_bayar'), '0', 2);
+        $ringkasan = $this->tagihan->ringkasanBayar($tagihan);
 
         return view('kasir.bayar', [
             'tagihan' => $tagihan,
-            'dibayar' => $dibayar,
-            'sisa' => bcsub((string) $tagihan->total, $dibayar, 2),
+            'dibayar' => $ringkasan['dibayar'],
+            'sisa' => $ringkasan['sisa'],
             'pasien' => $this->namaPasien($tagihan),
             'metode' => MetodeBayar::where('aktif', true)->orderBy('nama')->get(),
             'jenis' => 'lab',
@@ -126,13 +126,9 @@ class LabKasirController extends Controller implements HasMiddleware
         $this->pastikanTagihan($tagihan);
 
         try {
-            $this->tagihan->batalkan($tagihan, $request->user(), (string) $request->input('alasan'));
+            $status->batalkanTagihan($tagihan, $request->user(), (string) $request->input('alasan'));
         } catch (DataTerkunciException|InvalidArgumentException $e) {
             return back()->withErrors(['batalkan' => $e->getMessage()])->withInput();
-        }
-
-        if ($tagihan->kunjungan_id !== null) {
-            $status->sinkron($tagihan->kunjungan, $request->user());
         }
 
         return redirect()->route('lab-kasir.index')->with('sukses', 'Tagihan dibatalkan.');

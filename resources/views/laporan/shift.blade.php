@@ -37,7 +37,7 @@
                         <tfoot class="table-light fw-bold">
                             <tr>
                                 <td colspan="4">Total</td>
-                                <td class="text-end">{{ number_format((float) $data->sum('jumlah'), 0, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format((float) $total, 0, ',', '.') }}</td>
                             </tr>
                         </tfoot>
                     </table>

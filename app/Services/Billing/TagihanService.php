@@ -199,6 +199,16 @@ class TagihanService
         }, 3);
     }
 
+    /**
+     * @return array{dibayar: string, sisa: string}
+     */
+    public function ringkasanBayar(Tagihan $tagihan): array
+    {
+        $dibayar = bcadd((string) $tagihan->pembayaran->sum('jumlah_bayar'), '0', 2);
+
+        return ['dibayar' => $dibayar, 'sisa' => bcsub((string) $tagihan->total, $dibayar, 2)];
+    }
+
     public function lunas(Tagihan $tagihan): bool
     {
         if ($tagihan->status === 'lunas') {

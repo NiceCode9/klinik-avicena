@@ -81,7 +81,7 @@ class PenjualanUmumService
                 foreach ($dipakai as $batchId => $jumlahBatch) {
                     $barisBatch = $batch->get($batchId);
                     $hargaSatuan = $this->harga->perBatch($barisBatch, $obat);
-                    $subtotal = number_format(round((float) bcmul($jumlahBatch, $hargaSatuan, 6), 2), 2, '.', '');
+                    $subtotal = bcadd(bcmul($jumlahBatch, $hargaSatuan, 6), '0.005', 2);
 
                     PenjualanUmumDetail::create([
                         'penjualan_id' => $penjualan->id,

@@ -22,7 +22,7 @@ class HargaJualService
         $faktorMargin = bcadd('1', bcdiv((string) $obat->margin_persen, '100', 6), 6);
         $harga = bcmul(bcmul((string) $batch->harga_beli, $faktorPpn, 6), $faktorMargin, 6);
 
-        return number_format(round((float) $harga, 2), 2, '.', '');
+        return bcadd($harga, '0.005', 2);
     }
 
     public function bagi(string $subtotal, string $jumlah): string
@@ -31,6 +31,6 @@ class HargaJualService
             return '0.00';
         }
 
-        return number_format(round((float) bcdiv($subtotal, $jumlah, 6), 2), 2, '.', '');
+        return bcadd(bcdiv($subtotal, $jumlah, 6), '0.005', 2);
     }
 }

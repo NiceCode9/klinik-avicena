@@ -160,8 +160,9 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 3 Des 2026**: 6.6 laporan selesai: rekap shift per kasir/metode (uang bersih), penjualan apotek poli/umum + golongan + HPP/laba kotor dengan retur dan pembatalan, pendapatan lab per kategori, setoran dokter per shift; menu `laporan.*` aktif; 9 tes `LaporanServiceTest` dan 5 tes `LaporanUiTest` hijau.
 **Status 3 Des 2026**: pembatalan tagihan selesai: `TagihanService::batalkan` final untuk tagihan belum bayar tanpa pembayaran, izin `hapus` per kasir, tagihan batal tidak menahan kunjungan dan tidak dapat dibayar/disusun ulang; tes service, sinkron, retur, dan UI hijau.
 
+**Audit kepatuhan Fase 6 (3 Des 2026)**: tidak ada temuan kritis. Sudah diperbaiki: laporan setoran satu query SQL untuk semua shift (tanpa loop per shift); pembatalan dan sinkron kunjungan dalam satu transaksi (`StatusKunjunganService::batalkanTagihan`); sisa bayar dihitung di service (`TagihanService::ringkasanBayar`); total laporan dihitung di service dengan bcmath; float pada jalur uang diganti bcmath; setoran dan retur memakai percobaan ulang transaksi saat deadlock. Tes baru: query setoran tidak tumbuh per shift, pembatalan atomik, ringkasan bayar, total bcmath, penjaga pembulatan `bagi`. Suite 917 tes lulus.
+
 **Utang teknis Fase 6 (review 3 Des 2026, bukan blocker)**:
-- Laporan setoran memanggil `rekap()` per shift (N+1, dibatasi 50 shift); rapikan bila rentang melebar.
 - Metode transfer dikenali dari nama (business-rules §9.3); pertimbangkan flag di master bila nama metode mulai beragam.
 
 Sudah ditutup 3 Des 2026: pembayaran tanpa shift (0 baris), `belum_dibayar` memakai uang bersih, lock order + retry `batalkan`, guard form pembatalan, pesan 403 netral, format waktu rekap shift, empty state apotek, dan filter tanggal sargable.

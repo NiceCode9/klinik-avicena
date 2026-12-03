@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Laporan\FilterLaporanRequest;
 use App\Models\Billing\Shift;
 use App\Services\Billing\LaporanService;
+use App\Services\Billing\SetoranDokterService;
 use Carbon\CarbonInterface;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -16,6 +17,7 @@ class LaporanController extends Controller implements HasMiddleware
 {
     public function __construct(
         private LaporanService $laporan,
+        private SetoranDokterService $setoran,
     ) {}
 
     public static function middleware(): array
@@ -32,13 +34,15 @@ class LaporanController extends Controller implements HasMiddleware
     {
         [$dari, $sampai] = $this->rentang($request);
         $shiftId = $request->integer('shift_id') ?: null;
+        $data = $this->laporan->rekapShift($dari, $sampai, $shiftId);
 
         return view('laporan.shift', [
             'dari' => $dari,
             'sampai' => $sampai,
             'shiftId' => $shiftId,
             'shiftList' => $this->shiftTerakhir(),
-            'data' => $this->laporan->rekapShift($dari, $sampai, $shiftId),
+            'data' => $data,
+            'total' => $this->laporan->total($data),
         ]);
     }
 
@@ -57,10 +61,13 @@ class LaporanController extends Controller implements HasMiddleware
     {
         [$dari, $sampai] = $this->rentang($request);
 
+        $data = $this->laporan->pendapatanLab($dari, $sampai);
+
         return view('laporan.lab', [
             'dari' => $dari,
             'sampai' => $sampai,
-            'data' => $this->laporan->pendapatanLab($dari, $sampai),
+            'data' => $data,
+            'total' => $this->laporan->total($data),
         ]);
     }
 
@@ -74,7 +81,7 @@ class LaporanController extends Controller implements HasMiddleware
             'sampai' => $sampai,
             'shiftId' => $shiftId,
             'shiftList' => $this->shiftTerakhir(),
-            'data' => $this->laporan->setoranDokter($dari, $sampai, $shiftId),
+            'data' => $this->setoran->laporan($dari, $sampai, $shiftId),
         ]);
     }
 

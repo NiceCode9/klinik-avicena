@@ -11,7 +11,9 @@ use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
+use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery\MockInterface;
 
 uses(RefreshDatabase::class);
 
@@ -359,4 +361,19 @@ test('tagihan batal hilang dari daftar kasir dan tidak dapat dibayar', function 
             'jumlah' => '50000',
         ])
         ->assertForbidden();
+});
+
+test('pembatalan dan sinkron kunjungan gagal bersama', function () {
+    $admin = penggunaDenganIzin(['dasbor', 'apotek.kasir']);
+    [$tagihan] = buatTagihanKasirApotek();
+
+    $this->partialMock(StatusKunjunganService::class, function (MockInterface $mock) {
+        $mock->shouldReceive('sinkron')->andThrow(new RuntimeException('sinkron gagal'));
+    });
+
+    $this->actingAs($admin)
+        ->post(route('apotek-kasir.batalkan', $tagihan), ['alasan' => 'Pasien tidak kembali'])
+        ->assertServerError();
+
+    expect($tagihan->fresh()->status)->toBe('belum_bayar');
 });

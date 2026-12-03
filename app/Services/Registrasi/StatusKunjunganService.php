@@ -90,6 +90,19 @@ class StatusKunjunganService
         });
     }
 
+    public function batalkanTagihan(Tagihan $tagihan, User $oleh, string $alasan): Tagihan
+    {
+        return DB::transaction(function () use ($tagihan, $oleh, $alasan) {
+            $hasil = $this->tagihan->batalkan($tagihan, $oleh, $alasan);
+
+            if ($hasil->kunjungan_id !== null) {
+                $this->sinkron($hasil->kunjungan, $oleh);
+            }
+
+            return $hasil;
+        });
+    }
+
     public function sinkron(Kunjungan $kunjungan, User $oleh): Kunjungan
     {
         return DB::transaction(function () use ($kunjungan, $oleh) {

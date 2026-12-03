@@ -30,7 +30,9 @@ use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
 use App\Services\Apotek\StokService;
 use App\Services\Billing\LaporanService;
+use App\Services\Billing\SetoranDokterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -510,7 +512,7 @@ test('laporan setoran dokter mengelompokkan per shift', function () {
     buatKonsultasiLaporan($shiftC, $kasirC, '30000');
     Pembayaran::where('shift_id', $shiftC->id)->update(['dibayar_pada' => now()->subDay()]);
 
-    $hasil = app(LaporanService::class)->setoranDokter(today(), today());
+    $hasil = app(SetoranDokterService::class)->laporan(today(), today());
 
     $barisA = $hasil->firstWhere('shift_id', $shiftA->id);
     $barisB = $hasil->firstWhere('shift_id', $shiftB->id);
@@ -600,4 +602,29 @@ test('retur dari tagihan batal tidak dihitung', function () {
 
     expect($hasil['sumber']['poli']['pendapatan'])->toBe('0.00')
         ->and($hasil['sumber']['retur']['pendapatan'])->toBe('0.00');
+});
+
+test('laporan setoran tidak menjalankan query per shift', function () {
+    $kasir = User::factory()->create();
+    buatKonsultasiLaporan(buatShiftLaporan($kasir), $kasir, '50000');
+
+    DB::enableQueryLog();
+    app(SetoranDokterService::class)->laporan(today(), today());
+    $satuShift = count(DB::getQueryLog());
+    DB::flushQueryLog();
+
+    for ($i = 0; $i < 4; $i++) {
+        buatKonsultasiLaporan(buatShiftLaporan($kasir), $kasir, '50000');
+    }
+    DB::flushQueryLog();
+
+    app(SetoranDokterService::class)->laporan(today(), today());
+
+    expect(count(DB::getQueryLog()))->toBe($satuShift);
+});
+
+test('total laporan dijumlahkan dengan bcmath', function () {
+    $baris = collect([['jumlah' => '0.10'], ['jumlah' => '0.20']]);
+
+    expect(app(LaporanService::class)->total($baris))->toBe('0.30');
 });
