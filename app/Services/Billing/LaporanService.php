@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -183,6 +184,64 @@ class LaporanService
             'dibatalkan' => $dibatalkan,
             'belum_dibayar' => $belumDibayar,
         ];
+    }
+
+    /**
+     * @return Collection<string, array{kategori: string, jumlah: string, baris: int}>
+     */
+    public function pendapatanLab(CarbonInterface $dari, CarbonInterface $sampai): Collection
+    {
+        $awal = Carbon::instance($dari)->startOfDay();
+        $akhir = Carbon::instance($sampai)->endOfDay();
+
+        return DB::table('bil_tagihan_detail as d')
+            ->join('bil_tagihan as t', 't.id', '=', 'd.tagihan_id')
+            ->join('lab_permintaan_detail as ld', 'ld.id', '=', 'd.referensi_id')
+            ->join('mtr_pemeriksaan_lab as l', 'l.id', '=', 'ld.pemeriksaan_lab_id')
+            ->where('t.jenis', 'lab')
+            ->where('t.status', '!=', 'batal')
+            ->where('d.komponen', 'lab')
+            ->whereBetween('t.created_at', [$awal, $akhir])
+            ->groupBy('l.kategori')
+            ->orderBy('l.kategori')
+            ->selectRaw('l.kategori, ROUND(SUM(d.subtotal), 2) as jumlah, COUNT(*) as baris')
+            ->get()
+            ->map(fn (object $baris) => [
+                'kategori' => $baris->kategori,
+                'jumlah' => $this->dua($baris->jumlah),
+                'baris' => (int) $baris->baris,
+            ])
+            ->keyBy('kategori');
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function setoranDokter(CarbonInterface $dari, CarbonInterface $sampai, ?int $shiftId = null): Collection
+    {
+        $awal = Carbon::instance($dari)->startOfDay();
+        $akhir = Carbon::instance($sampai)->endOfDay();
+
+        $shift = Shift::query()
+            ->whereHas('pembayaran', fn ($query) => $query->whereBetween('dibayar_pada', [$awal, $akhir]))
+            ->when($shiftId !== null, fn ($query) => $query->whereKey($shiftId))
+            ->with('pengguna')
+            ->orderBy('dibuka_pada')
+            ->get();
+
+        $hasil = collect();
+
+        foreach ($shift as $barisShift) {
+            foreach ($this->setoran->rekap($barisShift) as $baris) {
+                $hasil->push($baris + [
+                    'shift_id' => $barisShift->id,
+                    'kasir' => $barisShift->pengguna?->nama ?? '-',
+                    'dibuka' => $barisShift->dibuka_pada?->format('d-m-Y H:i'),
+                ]);
+            }
+        }
+
+        return $hasil;
     }
 
     private function dua(mixed $nilai): string

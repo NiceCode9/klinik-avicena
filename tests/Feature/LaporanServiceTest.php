@@ -15,11 +15,14 @@ use App\Models\Billing\TagihanDetail;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
+use App\Models\Lab\Permintaan;
+use App\Models\Lab\PermintaanDetail;
 use App\Models\Master\Dokter;
 use App\Models\Master\KategoriObat;
 use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
 use App\Models\Master\Pasien;
+use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
@@ -405,4 +408,111 @@ test('penjualan apotek menghitung sisa tagihan belum dibayar', function () {
     $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
 
     expect($hasil['belum_dibayar'])->toBe('8200.00');
+});
+
+test('laporan lab memisahkan kategori lab dan radiologi', function () {
+    $pasien = Pasien::factory()->create();
+    $kunjungan = Kunjungan::factory()->create([
+        'pasien_id' => $pasien->id,
+        'jenis_kunjungan' => 'lab_mandiri',
+        'status' => 'lab',
+    ]);
+    $permintaan = Permintaan::factory()->for($kunjungan)->create(['dikunci' => true]);
+
+    $lab = PemeriksaanLab::create(['kode' => 'LAB-1', 'nama' => 'Darah', 'tarif' => '50000', 'kategori' => 'lab', 'aktif' => true]);
+    $radiologi = PemeriksaanLab::create(['kode' => 'RAD-1', 'nama' => 'Rontgen', 'tarif' => '100000', 'kategori' => 'radiologi', 'aktif' => true]);
+
+    $detailLab = PermintaanDetail::create(['permintaan_id' => $permintaan->id, 'pemeriksaan_lab_id' => $lab->id, 'tarif' => '50000']);
+    $detailRadiologi = PermintaanDetail::create(['permintaan_id' => $permintaan->id, 'pemeriksaan_lab_id' => $radiologi->id, 'tarif' => '100000']);
+
+    $tagihan = Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'kunjungan_id' => $kunjungan->id,
+        'jenis' => 'lab',
+        'subtotal' => '150000',
+        'diskon' => '0',
+        'total' => '150000',
+        'status' => 'belum_bayar',
+    ]);
+
+    foreach ([[$detailLab, '50000'], [$detailRadiologi, '100000']] as [$detail, $subtotal]) {
+        TagihanDetail::create([
+            'tagihan_id' => $tagihan->id,
+            'komponen' => 'lab',
+            'referensi_tipe' => 'lab_permintaan_detail',
+            'referensi_id' => $detail->id,
+            'deskripsi' => 'Pemeriksaan',
+            'jumlah' => '1',
+            'harga_satuan' => $subtotal,
+            'subtotal' => $subtotal,
+        ]);
+    }
+
+    $hasil = app(LaporanService::class)->pendapatanLab(today(), today());
+
+    expect($hasil['lab']['jumlah'])->toBe('50000.00')
+        ->and($hasil['radiologi']['jumlah'])->toBe('100000.00');
+
+    $tagihan->update(['status' => 'batal']);
+
+    expect(app(LaporanService::class)->pendapatanLab(today(), today()))->toBeEmpty();
+});
+
+function buatKonsultasiLaporan(Shift $shift, User $kasir, string $total): void
+{
+    $poli = Poli::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $kunjungan = Kunjungan::factory()->create([
+        'pasien_id' => $pasien->id,
+        'jenis_kunjungan' => 'poli',
+        'status' => 'farmasi',
+    ]);
+    $pemeriksaan = Pemeriksaan::factory()->create([
+        'kunjungan_id' => $kunjungan->id,
+        'poli_id' => $poli->id,
+        'dokter_id' => $dokter->id,
+        'tarif_konsultasi' => $total,
+    ]);
+    $tagihan = Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'kunjungan_id' => $kunjungan->id,
+        'jenis' => 'farmasi',
+        'subtotal' => $total,
+        'diskon' => '0',
+        'total' => $total,
+        'status' => 'lunas',
+    ]);
+    TagihanDetail::create([
+        'tagihan_id' => $tagihan->id,
+        'komponen' => 'konsultasi',
+        'referensi_tipe' => 'erm_pemeriksaan',
+        'referensi_id' => $pemeriksaan->id,
+        'deskripsi' => 'Biaya periksa',
+        'jumlah' => '1',
+        'harga_satuan' => $total,
+        'subtotal' => $total,
+    ]);
+    buatPembayaranLaporan($tagihan, $shift, $kasir, $total, 'Tunai');
+}
+
+test('laporan setoran dokter mengelompokkan per shift', function () {
+    $kasirA = User::factory()->create(['nama' => 'Kasir A']);
+    $kasirB = User::factory()->create(['nama' => 'Kasir B']);
+    $shiftA = buatShiftLaporan($kasirA);
+    $shiftB = buatShiftLaporan($kasirB);
+
+    buatKonsultasiLaporan($shiftA, $kasirA, '50000');
+    buatKonsultasiLaporan($shiftB, $kasirB, '40000');
+
+    $hasil = app(LaporanService::class)->setoranDokter(today(), today());
+
+    $barisA = $hasil->firstWhere('shift_id', $shiftA->id);
+    $barisB = $hasil->firstWhere('shift_id', $shiftB->id);
+
+    expect($hasil)->toHaveCount(2)
+        ->and($barisA['kasir'])->toBe('Kasir A')
+        ->and($barisA['jumlah'])->toBe('50000.00')
+        ->and($barisB['kasir'])->toBe('Kasir B')
+        ->and($barisB['jumlah'])->toBe('40000.00');
 });
