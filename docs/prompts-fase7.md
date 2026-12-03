@@ -4,7 +4,7 @@ Simpan sebagai `docs/prompts-fase7.md`. Semua prompt memakai protokol **PEMBUKA*
 
 > Perubahan prompt Fase 2–5 sudah dipindahkan ke `prompts.md` (2.3, 3.1, 3.6, 3.7, 4.1–4.3, 5.4). Dokumen ini hanya untuk Fase 7.
 
-> **REVISI 29 Okt 2026 (D33):** cakupan SATUSEHAT hanya **Encounter, Observation (TTV + hasil lab), Composition, ServiceRequest, Specimen**. **Jangan kerjakan** 7A.5 (Condition), 7B (Medication/MedicationRequest/MedicationDispense), dan 7C.4 (DiagnosticReport). Prompt bagian itu disimpan sebagai arsip dan tidak boleh dipakai.
+> **REVISI 29 Okt 2026 (D33):** cakupan SATUSEHAT hanya **Encounter, Observation (TTV + hasil lab), Composition, ServiceRequest, Specimen**. **Revisi D51 (3 Des 2026):** 7A.5 (Condition, hanya diagnosis) kembali aktif. **Jangan kerjakan** 7B (Medication/MedicationRequest/MedicationDispense), dan 7C.4 (DiagnosticReport). Prompt bagian itu disimpan sebagai arsip dan tidak boleh dipakai.
 
 **Aturan tambahan untuk SEMUA prompt SATUSEHAT** (sudah dimasukkan ke tiap prompt di bawah):
 - Sebelum menulis payload suatu resource, baca halaman resmi resource itu di `satusehat.kemkes.go.id/platform/docs` (dan lampiran terminologinya), catat elemen wajib (tanda `*`), kode terminologi, dan sumbernya di `docs/satusehat-payload-<resource>.md`. Jika kamu tidak bisa mengakses dokumentasi, MINTA aku menempelkan halamannya. **Jangan menebak. Jangan memakai PDF playbook lama.**
@@ -174,12 +174,12 @@ Tugas: listener untuk KunjunganDidaftarkan, PemeriksaanDimulai, PemeriksaanSeles
 Dokumen: satusehat.md §3. WAJIB baca halaman resmi Encounter dan bagian "Pendaftaran Kunjungan Pasien" & "Pembaharuan Data
 Kunjungan" pada modul Resume Medis – Rawat Jalan; catat elemen wajib di docs/satusehat-payload-encounter.md.
 Alur: POST (arrived) → simpan ihs_encounter_id; PUT in-progress; PUT finished memuat cara keluar.
-Diagnosis TIDAK dikirim sebagai Condition (D33); diagnosis masuk narasi SOAP/Composition, bukan `Encounter.diagnosis`.
+PUT `finished` membawa `Encounter.diagnosis` yang merujuk Condition (D51) dan menunggu semua Condition diagnosis berhasil. Keluhan utama dilewati (Q26). PUT `in-progress` tetap dipakai sampai Q27 diuji di sandbox.
 statusHistory dari reg_kunjungan_riwayat_status; waktu dikonversi ke UTC+00; serviceType dari mtr_poli.
 Lab mandiri/apotek umum punya Encounter sendiri. Tes: tiap tahap, urutan PUT, konversi waktu, prasyarat belum terpetakan → gagal berpesan jelas.
 ```
 
-### 7A.5 Condition — ARSIP (jangan dikerjakan, D33)
+### 7A.5 Condition — diagnosis (D51)
 ```
 Protokol sesi (PEMBUKA) berlaku.
 Tugas: ConditionPayloadBuilder + listener PemeriksaanSelesai untuk tiap erm_diagnosis (ICD-10), induk = Encounter.
@@ -252,8 +252,8 @@ Observation/Specimen/ServiceRequest di docs/satusehat-payload-diagnosticreport.m
 ```
 Protokol sesi (PEMBUKA) berlaku.
 Tugas: CompositionPayloadBuilder + listener yang berjalan setelah Encounter 'finished' dan resource lain (Observation,
-ServiceRequest, Specimen) berstatus berhasil atau tidak berlaku. Induk logis = semua itu. Diagnosis dan obat masuk
-sebagai narasi section, bukan referensi Condition/MedicationRequest (D33).
+ServiceRequest, Specimen) selesai atau gagal; induk gagal tidak memblokir, alasan dicatat (D27). Induk logis = semua itu. Diagnosis dan obat masuk
+sebagai narasi section (D33). Diagnosis juga merujuk Condition (D51).
 WAJIB baca halaman resmi Composition dan Bab "Pengiriman Data Resume Medis" (modul Resume Medis – Rawat Jalan) VERSI TERBARU;
 catat Composition.type (jangan pakai kode dari PDF lama), section wajib, kode LOINC section, format narasi (SOAP → narasi),
 author, custodian di docs/satusehat-payload-composition.md. Satu payload memuat referensi ID dari sts_sinkronisasi.
@@ -281,4 +281,4 @@ daftar semua TODO(verifikasi-resmi) yang tersisa; dan checklist konfirmasi regul
 ```
 
 ### P-AUDIT Fase 7
-Gunakan P-AUDIT di `prompts.md` dengan tambahan: periksa bahwa tiap payload builder punya dokumen sumber di `docs/satusehat-payload-*.md`, tidak ada `TODO(verifikasi-resmi)` yang diam-diam menjadi nilai tebakan, tidak ada panggilan SATUSEHAT di request web, dan semua resource terkirim hanya setelah induknya berhasil.
+Gunakan P-AUDIT di `prompts.md` dengan tambahan: periksa bahwa tiap payload builder punya dokumen sumber di `docs/satusehat-payload-*.md`, tidak ada `TODO(verifikasi-resmi)` yang diam-diam menjadi nilai tebakan, tidak ada panggilan SATUSEHAT di request web, dan resource yang punya induk terkirim hanya setelah induknya berhasil (Composition tetap dikirim walau induk gagal, D27).

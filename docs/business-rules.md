@@ -193,6 +193,6 @@ Header `apt_opname` (`draf | final | batal`), detail per batch: `stok_sistem`, `
 
 ## 11. Event SATUSEHAT
 - Daftar event domain tetap pada D14; event dipancarkan hanya setelah transaksi commit.
-- Sesuai D33, listener SATUSEHAT hanya membuat `sts_sinkronisasi` untuk Encounter, Observation (TTV dan hasil lab), ServiceRequest, Specimen, dan Composition.
+- Sesuai D33, listener SATUSEHAT hanya membuat `sts_sinkronisasi` untuk Encounter, Condition (diagnosis, D51), Observation (TTV dan hasil lab), ServiceRequest, Specimen, dan Composition.
 - `ResepDiterbitkan` dan `ResepDiserahkan` tetap event domain untuk kebutuhan internal, tetapi tidak memicu sinkronisasi SATUSEHAT selama MedicationRequest/MedicationDispense di luar cakupan.
-- `PemeriksaanSelesai` hanya memperbarui Encounter menjadi `finished`; Condition tidak dikirim.
+- `PemeriksaanSelesai` memperbarui Encounter menjadi `finished` dan Condition diagnosis dikirim lebih dulu (D51).

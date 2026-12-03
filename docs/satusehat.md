@@ -5,17 +5,17 @@
 
 ## 1. Cakupan (diputuskan)
 
-Klinik dengan ERM, e-resep, dan laboratorium. Akun SATUSEHAT klinik menampilkan beberapa resource, tetapi **cakupan yang dikirim dibatasi oleh D33 (29 Okt 2026)**: hanya Encounter, Observation (TTV dan hasil lab), Composition, ServiceRequest, dan Specimen. Condition dan Medication* tidak dikirim sampai ada keputusan baru.
+Klinik dengan ERM, e-resep, dan laboratorium. Akun SATUSEHAT klinik menampilkan beberapa resource, tetapi **cakupan yang dikirim dibatasi oleh D33 (29 Okt 2026)**: hanya Encounter, Observation (TTV dan hasil lab), Composition, ServiceRequest, dan Specimen. Condition (diagnosis, D51) dikirim; Medication* tidak dikirim sampai ada keputusan baru.
 
 | Tahap                        | Resource                                                                      | Prasyarat/Catatan                                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | **0 (prasyarat)**            | Organization, Location, Practitioner, Patient                                 | IHS di `mtr_poli`, `mtr_lokasi`, `mtr_dokter`, `mtr_nakes`, `mtr_pasien`                             |
-| **A**                        | Encounter (siklus)                                                            | inti; Condition **tidak** dikirim (D33)                                                              |
+| **A**                        | Encounter (siklus)                                                            | inti; Condition untuk diagnosis dikirim (D51)                                                              |
 | **B**                        | — (di luar cakupan)                                                           | Medication, MedicationRequest, MedicationDispense tidak dikirim (D33)                                |
 | **C**                        | ServiceRequest, Specimen, Observation (hasil lab), Observation (TTV)          | butuh LOINC, SNOMED spesimen, UCUM                                                                   |
 | **C2**                       | — (di luar cakupan)                                                           | DiagnosticReport tidak dikirim (D33)                                                                 |
 | **D**                        | Composition (resume medis rawat jalan)                                        | dikirim terakhir; mereferensikan resource yang tersedia                                              |
-| **Tunda**                    | Condition, Medication*, DiagnosticReport, Procedure, AllergyIntolerance, ClinicalImpression, CarePlan | di luar cakupan sampai ada keputusan baru                                                            |
+| **Tunda**                    | Medication*, DiagnosticReport, Procedure, AllergyIntolerance, ClinicalImpression, CarePlan | di luar cakupan sampai ada keputusan baru                                                            |
 | **Tidak relevan**            | ImagingStudy, MedicationAdministration, dll.                                  | tidak ada layanan terkait                                                                            |
 
 ## 2. Prinsip
@@ -32,7 +32,7 @@ Klinik dengan ERM, e-resep, dan laboratorium. Akun SATUSEHAT klinik menampilkan 
 | --------------------------------- | ---------------------- | ------------------------------------------------------------------------ | ---------------- |
 | Kunjungan didaftarkan             | `KunjunganDidaftarkan` | POST Encounter                                                           | `arrived`        |
 | Dokter memulai pemeriksaan        | `PemeriksaanDimulai`   | PUT Encounter                                                            | `in-progress`    |
-| Pemeriksaan selesai + cara keluar | `PemeriksaanSelesai`   | PUT Encounter (cara keluar)                                              | `finished`       |
+| Pemeriksaan selesai + cara keluar | `PemeriksaanSelesai`   | PUT Encounter (cara keluar + diagnosis; menunggu Condition berhasil)                                              | `finished`       |
 
 - `statusHistory` dibentuk dari `reg_kunjungan_riwayat_status`; `period.start/end` dari `waktu_mulai/waktu_selesai`; `serviceType` dari `mtr_poli.kode_tipe_pelayanan`; `location` dari `mtr_poli.ihs_location_id`; `class` rawat jalan = AMB (kode resmi: verifikasi).
 - `cara keluar` diambil dari `reg_kunjungan.kode_cara_keluar` (diisi dokter saat pemeriksaan difinalkan, D41). Encounter `finished` dikirim saat `PemeriksaanSelesai`, bukan saat kunjungan `selesai`; pembayaran farmasi/lab (D37–D43) tidak memengaruhi kiriman SATUSEHAT.
@@ -45,6 +45,7 @@ Encounter(arrived) ─► Encounter(in-progress) ─► Encounter(finished)
      │
      ├─► Observation TTV                              (induk: Encounter)
      ├─► ServiceRequest ─► Specimen ─► Observation(hasil)   (induk: Encounter)
+     ├─► Condition (diagnosis)                         (induk: Encounter arrived; dipakai PUT finished)
      └─► Composition  ◄── Encounter + Observation + ServiceRequest + Specimen (dikirim TERAKHIR)
 ```
 
@@ -69,7 +70,7 @@ Kolom kunci: `jenis_resource`, `aksi` (POST/PUT), `referensi_tabel`+`referensi_i
 | Observation hasil              | `lab_hasil` ← `mtr_parameter_lab`                  | LOINC parameter, UCUM, interpretasi               |
 | Composition                    | Encounter + Observation + ServiceRequest + Specimen + SOAP | LOINC (`Composition.type`, section)     |
 
-Tidak dipetakan selama D33 berlaku: Condition (`erm_diagnosis`), Medication/MedicationRequest (`erm_resep_item`), MedicationDispense (`apt_pengeluaran_resep`). Diagnosis dan obat tetap tersimpan lokal dan masuk narasi SOAP/Composition.
+Dipetakan (D51): Condition dari `erm_diagnosis` (ICD-10, tanpa keluhan utama, Q26). Tidak dipetakan selama D33 berlaku: Medication/MedicationRequest (`erm_resep_item`), MedicationDispense (`apt_pengeluaran_resep`). Diagnosis dan obat tetap tersimpan lokal dan masuk narasi SOAP/Composition.
 
 ## 7. Composition (resume medis)
 

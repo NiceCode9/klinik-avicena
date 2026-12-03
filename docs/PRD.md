@@ -1,6 +1,7 @@
 # PRODUCT REQUIREMENT DOCUMENT (PRD)
 ## SISTEM INFORMASI MANAJEMEN (SIM) KLINIK AVICENA (v2.4)
 
+> v2.5 (3 Des 2026): Condition kembali masuk untuk diagnosis Encounter (D51).
 > v2.4 (24 Nov 2026): margin obat disimpan di master (`mtr_obat.margin_persen`); harga jual dihitung saat penyerahan/penjualan, bukan saat obat masuk (D47).
 > v2.3 (30 Okt 2026): alur apotek sebagai kasir poli, kasir lab terpisah, harga jual per batch `(HNA + PPN) × (1 + margin golongan)`, shift kasir, setoran dokter, dan satu form ERM penyakit dalam (D34–D43).
 > v2.2 (29 Okt 2026): cakupan SATUSEHAT dipangkas ke Encounter, Observation (TTV dan hasil lab), Composition, ServiceRequest, dan Specimen (D33); Condition dan Medication* tidak dikirim.
@@ -107,7 +108,7 @@ Integrasi SATUSEHAT bersifat asinkron dan tidak menghambat pelayanan. Data medis
 1. Layanan domain menyimpan data ke MySQL dan memancarkan event setelah transaksi commit (`afterCommit`). Event yang tersedia: `KunjunganDidaftarkan`, `TtvDisimpan`, `PemeriksaanDimulai`, `PemeriksaanSelesai`, `ResepDiterbitkan`, `ResepDiserahkan`, `LabDiminta`, `SpesimenDiambil`, `LabDikunci`.
 2. Listener SATUSEHAT membuat baris `sts_sinkronisasi` (satu baris = satu resource) dan mengantrekan `SatuSehatSyncJob` ke queue `satusehat`. Request web tidak memanggil API SATUSEHAT.
 3. Worker membentuk payload FHIR, memproses resource sesuai urutan ketergantungan, dan menyimpan `ihs_id` hasil respons. Encounter memiliki siklus: `arrived` saat pendaftaran, `in-progress` saat pemeriksaan dimulai, dan `finished` saat pemeriksaan selesai beserta cara keluar.
-4. Resource yang dicakup (D33): prasyarat Organization/Location/Practitioner/Patient; Encounter; ServiceRequest + Specimen + Observation hasil lab; Observation TTV; Composition (dikirim terakhir). Condition, Medication, MedicationRequest, MedicationDispense, dan DiagnosticReport tidak dikirim.
+4. Resource yang dicakup (D33): prasyarat Organization/Location/Practitioner/Patient; Encounter; ServiceRequest + Specimen + Observation hasil lab; Observation TTV; Composition (dikirim terakhir). Medication, MedicationRequest, MedicationDispense, dan DiagnosticReport tidak dikirim. Condition dikirim untuk diagnosis Encounter (D51).
 5. Jika sukses, `IHS ID` disimpan di `sts_sinkronisasi`; khusus Encounter juga tetap di `reg_kunjungan.ihs_encounter_id` sebagai bukti sinkronisasi.
 
 ### 4.2 Skema Retry & Error Handling
