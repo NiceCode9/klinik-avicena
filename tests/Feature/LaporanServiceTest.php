@@ -403,7 +403,7 @@ test('penjualan apotek menghitung sisa tagihan belum dibayar', function () {
 
     $kasir = User::factory()->create();
     $shift = buatShiftLaporan($kasir);
-    buatPembayaranLaporan($tagihan, $shift, $kasir, '5000', 'Tunai');
+    buatPembayaranLaporan($tagihan, $shift, $kasir, '6000', 'Tunai', '1000');
 
     $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
 

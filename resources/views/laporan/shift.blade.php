@@ -16,7 +16,8 @@
                     <table class="table table-sm align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Shift</th>
+                                <th>Buka</th>
+                                <th>Tutup</th>
                                 <th>Kasir</th>
                                 <th>Metode</th>
                                 <th class="text-end">Jumlah</th>
@@ -25,7 +26,8 @@
                         <tbody>
                             @foreach ($data as $item)
                                 <tr>
-                                    <td>{{ $item['dibuka_pada'] }}</td>
+                                    <td>{{ $item['dibuka'] }}</td>
+                                    <td>{{ $item['ditutup'] ?? '-' }}</td>
                                     <td>{{ $item['kasir'] }}</td>
                                     <td>{{ $item['metode'] }}</td>
                                     <td class="text-end">{{ number_format((float) $item['jumlah'], 0, ',', '.') }}</td>
@@ -34,7 +36,7 @@
                         </tbody>
                         <tfoot class="table-light fw-bold">
                             <tr>
-                                <td colspan="3">Total</td>
+                                <td colspan="4">Total</td>
                                 <td class="text-end">{{ number_format((float) $data->sum('jumlah'), 0, ',', '.') }}</td>
                             </tr>
                         </tfoot>

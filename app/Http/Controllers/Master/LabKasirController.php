@@ -101,9 +101,15 @@ class LabKasirController extends Controller implements HasMiddleware
         return redirect()->route('lab-kasir.kwitansi', $pembayaran);
     }
 
-    public function formBatalkan(Tagihan $tagihan): View
+    public function formBatalkan(Tagihan $tagihan): View|RedirectResponse
     {
         $this->pastikanTagihan($tagihan);
+
+        if ($tagihan->pembayaran()->exists()) {
+            return redirect()->route('lab-kasir.index')
+                ->withErrors(['batalkan' => 'Tagihan yang sudah memiliki pembayaran tidak dapat dibatalkan.']);
+        }
+
         $tagihan->load('tagihanDetail');
 
         return view('kasir.batalkan', [
@@ -184,7 +190,7 @@ class LabKasirController extends Controller implements HasMiddleware
     private function pastikanTagihan(Tagihan $tagihan): void
     {
         abort_unless($tagihan->jenis === 'lab', 404);
-        abort_if($tagihan->status !== 'belum_bayar', 403, 'Tagihan sudah tidak dapat dibayar.');
+        abort_if($tagihan->status !== 'belum_bayar', 403, 'Tagihan sudah tidak dapat diproses.');
     }
 
     private function namaPasien(Tagihan $tagihan): string

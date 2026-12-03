@@ -320,6 +320,26 @@ test('pembatalan dengan pembayaran sebagian ditolak', function () {
     expect($tagihan->fresh()->status)->toBe('belum_bayar');
 });
 
+test('form pembatalan tagihan berpembayaran dialihkan', function () {
+    $admin = penggunaDenganIzin(['dasbor', 'apotek.kasir']);
+    [$tagihan] = buatTagihanKasirApotek();
+    $tunai = buatMetodeKasirApotek('Tunai');
+
+    Pembayaran::create([
+        'tagihan_id' => $tagihan->id,
+        'metode_bayar_id' => $tunai->id,
+        'kasir_id' => $admin->id,
+        'jumlah_bayar' => '10000',
+        'kembalian' => '0',
+        'dibayar_pada' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('apotek-kasir.batalkan.form', $tagihan))
+        ->assertRedirect(route('apotek-kasir.index'))
+        ->assertSessionHasErrors('batalkan');
+});
+
 test('tagihan batal hilang dari daftar kasir dan tidak dapat dibayar', function () {
     $admin = penggunaDenganIzin(['dasbor', 'apotek.kasir']);
     [$tagihan] = buatTagihanKasirApotek();

@@ -160,6 +160,10 @@ class TagihanService
     public function batalkan(Tagihan $tagihan, User $oleh, string $alasan): Tagihan
     {
         return DB::transaction(function () use ($tagihan, $oleh, $alasan) {
+            if ($tagihan->penjualan_umum_id !== null) {
+                PenjualanUmum::whereKey($tagihan->penjualan_umum_id)->lockForUpdate()->first();
+            }
+
             $terkunci = Tagihan::whereKey($tagihan->id)->lockForUpdate()->firstOrFail();
 
             if ($terkunci->status === 'lunas') {
@@ -192,7 +196,7 @@ class TagihanService
             ]);
 
             return $terkunci->refresh();
-        });
+        }, 3);
     }
 
     public function lunas(Tagihan $tagihan): bool

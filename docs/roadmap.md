@@ -161,15 +161,10 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 3 Des 2026**: pembatalan tagihan selesai: `TagihanService::batalkan` final untuk tagihan belum bayar tanpa pembayaran, izin `hapus` per kasir, tagihan batal tidak menahan kunjungan dan tidak dapat dibayar/disusun ulang; tes service, sinkron, retur, dan UI hijau.
 
 **Utang teknis Fase 6 (review 3 Des 2026, bukan blocker)**:
-- Pembayaran dengan `shift_id` NULL: dicek 3 Des 2026, 0 baris. Buka kembali bila ada data lama tanpa shift.
-- `belum_dibayar` memakai `jumlah_bayar` bruto: dicek 3 Des 2026, 0 pembayaran berkembalian pada tagihan belum lunas. Aman sampai ada data manual.
 - Laporan setoran memanggil `rekap()` per shift (N+1, dibatasi 50 shift); rapikan bila rentang melebar.
-- Urutan lock `batalkan` (tagihan dulu) berbanding `susunFarmasi` (penjualan dulu); tambah retry bila deadlock muncul di log.
-- Form pembatalan terbuka untuk tagihan yang sudah punya pembayaran; tambah guard bila UX dianggap mengganggu.
-- Pesan 403 "tidak dapat dibayar" juga muncul saat membatalkan; pakai pesan netral bila perlu.
-- Rekap shift menampilkan timestamp mentah dan belum menampilkan waktu tutup.
-- Ringkasan apotek belum punya empty state tingkat halaman.
-- `DATE()` pada `diserahkan_pada` membuat filter tidak sargable; ubah ke rentang datetime sebelum menambah indeks.
+- Metode transfer dikenali dari nama (business-rules §9.3); pertimbangkan flag di master bila nama metode mulai beragam.
+
+Sudah ditutup 3 Des 2026: pembayaran tanpa shift (0 baris), `belum_dibayar` memakai uang bersih, lock order + retry `batalkan`, guard form pembatalan, pesan 403 netral, format waktu rekap shift, empty state apotek, dan filter tanggal sargable.
 
 ## Fase 7 — Integrasi SATUSEHAT (dipecah)
 | Sub-fase | Isi | Ukuran |

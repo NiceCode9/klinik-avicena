@@ -81,3 +81,13 @@ test('menu laporan terdaftar di config', function () {
 
     expect($kode)->toContain('laporan.shift', 'laporan.apotek', 'laporan.lab', 'laporan.setoran_dokter');
 });
+
+test('halaman apotek menampilkan empty state tanpa data', function () {
+    $admin = penggunaDenganIzin(['laporan.apotek']);
+
+    $this->actingAs($admin)
+        ->get(route('laporan-apotek.index'))
+        ->assertOk()
+        ->assertSee('Belum ada data pada rentang ini.')
+        ->assertDontSee('Ringkasan Penjualan');
+});

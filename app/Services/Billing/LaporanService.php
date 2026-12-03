@@ -16,7 +16,7 @@ class LaporanService
     ) {}
 
     /**
-     * @return Collection<int, array{shift_id: int, kasir: string, metode: string, dibuka_pada: string, ditutup_pada: ?string, jumlah: string}>
+     * @return Collection<int, array{shift_id: int, kasir_id: int, kasir: string, metode: string, dibuka: string, ditutup: ?string, jumlah: string}>
      */
     public function rekapShift(CarbonInterface $dari, CarbonInterface $sampai, ?int $shiftId = null): Collection
     {
@@ -29,16 +29,24 @@ class LaporanService
             ->leftJoin('mtr_metode_bayar as m', 'm.id', '=', 'p.metode_bayar_id')
             ->whereBetween('p.dibayar_pada', [$awal, $akhir])
             ->when($shiftId !== null, fn ($query) => $query->where('p.shift_id', $shiftId))
-            ->groupBy('p.shift_id', 'u.nama', 'm.nama', 's.dibuka_pada', 's.ditutup_pada')
+            ->groupBy('p.shift_id', 'p.kasir_id', 'u.nama', 'm.nama', 's.dibuka_pada', 's.ditutup_pada')
             ->orderBy('s.dibuka_pada')
             ->orderBy('m.nama')
-            ->selectRaw("p.shift_id, COALESCE(u.nama, '-') as kasir, COALESCE(m.nama, '-') as metode, s.dibuka_pada, s.ditutup_pada, SUM(p.jumlah_bayar - p.kembalian) as jumlah")
+            ->selectRaw("p.shift_id, p.kasir_id, COALESCE(u.nama, '-') as kasir, COALESCE(m.nama, '-') as metode, s.dibuka_pada, s.ditutup_pada, SUM(p.jumlah_bayar - p.kembalian) as jumlah")
             ->get()
-            ->map(fn (object $baris) => (array) $baris);
+            ->map(fn (object $baris) => [
+                'shift_id' => $baris->shift_id,
+                'kasir_id' => $baris->kasir_id,
+                'kasir' => $baris->kasir,
+                'metode' => $baris->metode,
+                'dibuka' => $baris->dibuka_pada === null ? '-' : Carbon::parse($baris->dibuka_pada)->format('d-m-Y H:i'),
+                'ditutup' => $baris->ditutup_pada === null ? null : Carbon::parse($baris->ditutup_pada)->format('d-m-Y H:i'),
+                'jumlah' => $baris->jumlah,
+            ]);
     }
 
     /**
-     * @return array{sumber: Collection<string, array{pendapatan: string, hpp: string, laba: string}>, golongan: Collection<int, array{golongan: string, pendapatan: string, hpp: string, laba: string}>, neto: array{pendapatan: string, hpp: string, laba: string}, dibatalkan: string, belum_dibayar: string}
+     * @return array{sumber: Collection<string, array{pendapatan: string, hpp: string, laba: string}>, golongan: Collection<int, array{golongan: string, pendapatan: string, hpp: string, laba: string}>, neto: array{pendapatan: string, hpp: string, laba: string}, dibatalkan: string, belum_dibayar: string, ada_data: bool}
      */
     public function penjualanApotek(CarbonInterface $dari, CarbonInterface $sampai): array
     {
@@ -58,7 +66,7 @@ class LaporanService
             ->join('mtr_obat as o', 'o.id', '=', 'pr.obat_id')
             ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
             ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
-            ->whereBetween(DB::raw('DATE(r.diserahkan_pada)'), [$dariTanggal, $sampaiTanggal])
+            ->whereBetween('r.diserahkan_pada', [$awal, $akhir])
             ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
                 ->from('bil_tagihan as t')
                 ->whereColumn('t.kunjungan_id', 'k.id')
@@ -72,7 +80,7 @@ class LaporanService
             ->join('mtr_obat as o', 'o.id', '=', 'd.obat_id')
             ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
             ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
-            ->whereBetween(DB::raw('DATE(pu.tanggal)'), [$dariTanggal, $sampaiTanggal])
+            ->whereBetween('pu.tanggal', [$dariTanggal, $sampaiTanggal])
             ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
                 ->from('bil_tagihan as t')
                 ->whereColumn('t.penjualan_umum_id', 'pu.id')
@@ -95,7 +103,7 @@ class LaporanService
                 ->on('tp.penjualan_umum_id', '=', 'rt.penjualan_id')
                 ->where('tp.jenis', '=', 'farmasi'))
             ->whereNotNull('rt.disetujui_oleh')
-            ->whereBetween(DB::raw('DATE(rt.tanggal)'), [$dariTanggal, $sampaiTanggal])
+            ->whereBetween('rt.tanggal', [$dariTanggal, $sampaiTanggal])
             ->whereRaw("COALESCE(tr.status, tp.status, '') <> 'batal'")
             ->selectRaw("'retur' as sumber, o.golongan as golongan, -rd.nilai_kembali as pendapatan, -rd.jumlah * {$hpp} as hpp");
 
@@ -108,7 +116,7 @@ class LaporanService
             ->whereIn('td.komponen', ['jasa_racik', 'embalase'])
             ->where('t.jenis', 'farmasi')
             ->where('t.status', '!=', 'batal')
-            ->whereBetween(DB::raw('DATE(r.diserahkan_pada)'), [$dariTanggal, $sampaiTanggal])
+            ->whereBetween('r.diserahkan_pada', [$awal, $akhir])
             ->selectRaw("'jasa' as sumber, 'jasa' as golongan, td.subtotal as pendapatan, 0 as hpp");
 
         $union = $resep->unionAll($umum)->unionAll($retur)->unionAll($jasa);
@@ -167,7 +175,7 @@ class LaporanService
             ->sum('total'));
 
         $dibayar = DB::table('bil_pembayaran')
-            ->selectRaw('tagihan_id, SUM(jumlah_bayar) as dibayar')
+            ->selectRaw('tagihan_id, SUM(jumlah_bayar - kembalian) as dibayar')
             ->groupBy('tagihan_id');
 
         $belumDibayar = $this->dua(DB::table('bil_tagihan as t')
@@ -178,12 +186,17 @@ class LaporanService
             ->selectRaw('SUM(t.total - COALESCE(p.dibayar, 0)) as sisa')
             ->value('sisa'));
 
+        $adaData = $perSumber->isNotEmpty()
+            || bccomp($dibatalkan, '0', 2) !== 0
+            || bccomp($belumDibayar, '0', 2) !== 0;
+
         return [
             'sumber' => $sumber,
             'golongan' => $golongan,
             'neto' => $neto,
             'dibatalkan' => $dibatalkan,
             'belum_dibayar' => $belumDibayar,
+            'ada_data' => $adaData,
         ];
     }
 
