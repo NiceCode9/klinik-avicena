@@ -206,3 +206,23 @@ test('sinkron mengikuti urutan lab lalu farmasi lalu selesai', function () {
     $selesai = $layanan->sinkron($setelahFarmasi, $user);
     expect($selesai->status)->toBe('selesai');
 });
+
+test('sinkron memindahkan ke selesai saat tagihan farmasi dibatalkan', function () {
+    $user = User::factory()->create();
+    $kunjungan = buatKunjunganSinkron($user, 'farmasi');
+    buatTagihanSinkron($kunjungan, 'farmasi', 'batal');
+
+    $hasil = app(StatusKunjunganService::class)->sinkron($kunjungan, $user);
+
+    expect($hasil->status)->toBe('selesai');
+});
+
+test('sinkron lab mandiri selesai saat tagihan lab dibatalkan', function () {
+    $user = User::factory()->create();
+    $kunjungan = buatKunjunganSinkron($user, 'lab', 'lab_mandiri');
+    buatTagihanSinkron($kunjungan, 'lab', 'batal');
+
+    $hasil = app(StatusKunjunganService::class)->sinkron($kunjungan, $user);
+
+    expect($hasil->status)->toBe('selesai');
+});

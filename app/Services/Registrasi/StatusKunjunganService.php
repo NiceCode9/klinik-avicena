@@ -122,7 +122,7 @@ class StatusKunjunganService
             }
 
             $lab = $this->tagihan($kunjungan, 'lab');
-            if ($lab !== null && ! $this->tagihan->lunas($lab)) {
+            if ($lab !== null && $lab->status !== 'batal' && ! $this->tagihan->lunas($lab)) {
                 return 'lab';
             }
 
@@ -131,7 +131,7 @@ class StatusKunjunganService
                 return null;
             }
 
-            return $this->tagihan->lunas($farmasi) ? 'selesai' : 'farmasi';
+            return ($farmasi->status === 'batal' || $this->tagihan->lunas($farmasi)) ? 'selesai' : 'farmasi';
         }
 
         if ($kunjungan->jenis_kunjungan === 'lab_mandiri' && $kunjungan->status === 'lab') {
@@ -140,7 +140,7 @@ class StatusKunjunganService
             }
 
             $lab = $this->tagihan($kunjungan, 'lab');
-            if ($lab !== null && ! $this->tagihan->lunas($lab)) {
+            if ($lab !== null && $lab->status !== 'batal' && ! $this->tagihan->lunas($lab)) {
                 return 'lab';
             }
 
@@ -154,7 +154,7 @@ class StatusKunjunganService
                 return null;
             }
 
-            return $this->tagihan->lunas($farmasi) ? 'selesai' : 'farmasi';
+            return ($farmasi->status === 'batal' || $this->tagihan->lunas($farmasi)) ? 'selesai' : 'farmasi';
         }
 
         return null;
