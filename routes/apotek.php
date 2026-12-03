@@ -18,6 +18,8 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::post('kasir/tutup-shift', [KasirController::class, 'tutupShift'])->name('apotek-kasir.tutup-shift');
     Route::get('kasir/{tagihan}/bayar', [KasirController::class, 'formBayar'])->name('apotek-kasir.bayar.form');
     Route::post('kasir/{tagihan}/bayar', [KasirController::class, 'bayar'])->name('apotek-kasir.bayar');
+    Route::get('kasir/{tagihan}/batalkan', [KasirController::class, 'formBatalkan'])->name('apotek-kasir.batalkan.form');
+    Route::post('kasir/{tagihan}/batalkan', [KasirController::class, 'batalkan'])->name('apotek-kasir.batalkan');
 
     Route::get('resep', [ResepApotekController::class, 'index'])->name('apotek-resep.index');
     Route::get('resep/{resep}', [ResepApotekController::class, 'show'])->name('apotek-resep.show');

@@ -91,4 +91,6 @@ Route::middleware('auth')->prefix('lab')->group(function () {
     Route::post('kasir/tutup-shift', [LabKasirController::class, 'tutupShift'])->name('lab-kasir.tutup-shift');
     Route::get('kasir/{tagihan}/bayar', [LabKasirController::class, 'formBayar'])->name('lab-kasir.bayar.form');
     Route::post('kasir/{tagihan}/bayar', [LabKasirController::class, 'bayar'])->name('lab-kasir.bayar');
+    Route::get('kasir/{tagihan}/batalkan', [LabKasirController::class, 'formBatalkan'])->name('lab-kasir.batalkan.form');
+    Route::post('kasir/{tagihan}/batalkan', [LabKasirController::class, 'batalkan'])->name('lab-kasir.batalkan');
 });

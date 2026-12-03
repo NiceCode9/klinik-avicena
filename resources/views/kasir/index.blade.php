@@ -86,7 +86,7 @@
                                     <th>Tanggal</th>
                                     <th>Pasien / Pembeli</th>
                                     <th class="text-end">Total</th>
-                                    <th style="width:90px"></th>
+                                    <th style="width:160px"></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -106,6 +106,10 @@
                                             @izin($kodeMenu, 'tambah')
                                                 <a href="{{ route($prefix.'.bayar.form', $tagihan) }}"
                                                     class="btn btn-sm btn-primary">Bayar</a>
+                                            @endizin
+                                            @izin($kodeMenu, 'hapus')
+                                                <a href="{{ route($prefix.'.batalkan.form', $tagihan) }}"
+                                                    class="btn btn-sm btn-outline-danger">Batalkan</a>
                                             @endizin
                                         </td>
                                     </tr>

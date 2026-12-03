@@ -252,3 +252,91 @@ test('kwitansi lab tidak dapat dibuka dari kasir apotek', function () {
         ->get(route('apotek-kasir.kwitansi', $pembayaran))
         ->assertNotFound();
 });
+
+test('kasir apotek dapat membatalkan tagihan belum bayar', function () {
+    $admin = penggunaDenganIzin(['dasbor', 'apotek.kasir']);
+    [$tagihan, $kunjungan] = buatTagihanKasirApotek();
+
+    $this->actingAs($admin)
+        ->get(route('apotek-kasir.batalkan.form', $tagihan))
+        ->assertOk()
+        ->assertSee($tagihan->no_tagihan);
+
+    $this->actingAs($admin)
+        ->post(route('apotek-kasir.batalkan', $tagihan), ['alasan' => 'Pasien tidak kembali'])
+        ->assertRedirect(route('apotek-kasir.index'));
+
+    expect($tagihan->fresh()->status)->toBe('batal')
+        ->and($kunjungan->fresh()->status)->toBe('selesai');
+});
+
+test('pembatalan tanpa izin hapus ditolak', function () {
+    $hanyaLihat = penggunaHanyaLihat('apotek.kasir');
+    [$tagihan] = buatTagihanKasirApotek();
+
+    $this->actingAs($hanyaLihat)
+        ->get(route('apotek-kasir.batalkan.form', $tagihan))
+        ->assertForbidden();
+
+    $this->actingAs($hanyaLihat)
+        ->post(route('apotek-kasir.batalkan', $tagihan), ['alasan' => 'Tidak dibayar'])
+        ->assertForbidden();
+
+    expect($tagihan->fresh()->status)->toBe('belum_bayar');
+});
+
+test('pembatalan tagihan lunas ditolak', function () {
+    $admin = penggunaDenganIzin(['dasbor', 'apotek.kasir']);
+    [$tagihan] = buatTagihanKasirApotek();
+    $tagihan->update(['status' => 'lunas']);
+
+    $this->actingAs($admin)
+        ->post(route('apotek-kasir.batalkan', $tagihan), ['alasan' => 'Tidak dibayar'])
+        ->assertForbidden();
+
+    expect($tagihan->fresh()->status)->toBe('lunas');
+});
+
+test('pembatalan dengan pembayaran sebagian ditolak', function () {
+    $admin = penggunaDenganIzin(['dasbor', 'apotek.kasir']);
+    [$tagihan] = buatTagihanKasirApotek();
+    $tunai = buatMetodeKasirApotek('Tunai');
+
+    Pembayaran::create([
+        'tagihan_id' => $tagihan->id,
+        'metode_bayar_id' => $tunai->id,
+        'kasir_id' => $admin->id,
+        'jumlah_bayar' => '10000',
+        'kembalian' => '0',
+        'dibayar_pada' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->from(route('apotek-kasir.index'))
+        ->post(route('apotek-kasir.batalkan', $tagihan), ['alasan' => 'Tidak dibayar'])
+        ->assertRedirect(route('apotek-kasir.index'))
+        ->assertSessionHasErrors('batalkan');
+
+    expect($tagihan->fresh()->status)->toBe('belum_bayar');
+});
+
+test('tagihan batal hilang dari daftar kasir dan tidak dapat dibayar', function () {
+    $admin = penggunaDenganIzin(['dasbor', 'apotek.kasir']);
+    [$tagihan] = buatTagihanKasirApotek();
+    $tunai = buatMetodeKasirApotek('Tunai');
+
+    $this->actingAs($admin)
+        ->post(route('apotek-kasir.batalkan', $tagihan), ['alasan' => 'Pasien tidak kembali']);
+
+    $this->actingAs($admin)
+        ->get(route('apotek-kasir.index'))
+        ->assertOk()
+        ->assertDontSee($tagihan->no_tagihan);
+
+    $this->actingAs($admin)
+        ->post(route('apotek-kasir.bayar', $tagihan), [
+            'metode_bayar_id' => $tunai->id,
+            'jumlah' => '50000',
+        ])
+        ->assertForbidden();
+});

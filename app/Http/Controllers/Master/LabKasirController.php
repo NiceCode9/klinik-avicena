@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Billing\BatalkanTagihanRequest;
 use App\Http\Requests\Billing\BayarTagihanRequest;
 use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
@@ -11,7 +12,9 @@ use App\Models\Master\MetodeBayar;
 use App\Models\User;
 use App\Services\Billing\PembayaranService;
 use App\Services\Billing\ShiftService;
+use App\Services\Billing\TagihanService;
 use App\Services\Erm\Exceptions\DataTerkunciException;
+use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -23,6 +26,7 @@ class LabKasirController extends Controller implements HasMiddleware
 {
     public function __construct(
         private ShiftService $shift,
+        private TagihanService $tagihan,
     ) {}
 
     public static function middleware(): array
@@ -31,6 +35,7 @@ class LabKasirController extends Controller implements HasMiddleware
             new Middleware('izin:lab.kasir,lihat', only: ['index', 'kwitansi']),
             new Middleware('izin:lab.kasir,tambah', only: ['formBayar', 'bayar', 'bukaShift']),
             new Middleware('izin:lab.kasir,ubah', only: ['tutupShift']),
+            new Middleware('izin:lab.kasir,hapus', only: ['formBatalkan', 'batalkan']),
         ];
     }
 
@@ -94,6 +99,37 @@ class LabKasirController extends Controller implements HasMiddleware
         }
 
         return redirect()->route('lab-kasir.kwitansi', $pembayaran);
+    }
+
+    public function formBatalkan(Tagihan $tagihan): View
+    {
+        $this->pastikanTagihan($tagihan);
+        $tagihan->load('tagihanDetail');
+
+        return view('kasir.batalkan', [
+            'tagihan' => $tagihan,
+            'pasien' => $this->namaPasien($tagihan),
+            'prefix' => 'lab-kasir',
+            'kodeMenu' => 'lab.kasir',
+            'judul' => 'Batalkan Tagihan',
+        ]);
+    }
+
+    public function batalkan(BatalkanTagihanRequest $request, Tagihan $tagihan, StatusKunjunganService $status): RedirectResponse
+    {
+        $this->pastikanTagihan($tagihan);
+
+        try {
+            $this->tagihan->batalkan($tagihan, $request->user(), (string) $request->input('alasan'));
+        } catch (DataTerkunciException|InvalidArgumentException $e) {
+            return back()->withErrors(['batalkan' => $e->getMessage()])->withInput();
+        }
+
+        if ($tagihan->kunjungan_id !== null) {
+            $status->sinkron($tagihan->kunjungan, $request->user());
+        }
+
+        return redirect()->route('lab-kasir.index')->with('sukses', 'Tagihan dibatalkan.');
     }
 
     public function kwitansi(Pembayaran $pembayaran): View

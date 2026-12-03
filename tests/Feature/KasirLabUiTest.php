@@ -193,3 +193,15 @@ test('buka dan tutup shift kasir lab mengubah status', function () {
 
     expect(Shift::where('pengguna_id', $petugas->id)->where('status', 'terbuka')->exists())->toBeFalse();
 });
+
+test('petugas lab dapat membatalkan tagihan lab', function () {
+    $petugas = penggunaDenganIzin(['dasbor', 'lab.kasir']);
+    [$tagihan, $kunjungan] = buatTagihanKasirLab('lab');
+
+    $this->actingAs($petugas)
+        ->post(route('lab-kasir.batalkan', $tagihan), ['alasan' => 'Pasien tidak kembali'])
+        ->assertRedirect(route('lab-kasir.index'));
+
+    expect($tagihan->fresh()->status)->toBe('batal')
+        ->and($kunjungan->fresh()->status)->toBe('selesai');
+});
