@@ -157,6 +157,8 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 1 Des 2026**: 6.5 retur pasien menyesuaikan tagihan: baris pengurang `obat` dari `apt_retur_pasien_detail`, idempoten, tagihan lunas tetap ditolak Q4, total dihitung ulang; 22 tes `ReturPasienServiceTest` hijau.
 **Status 1 Des 2026**: guard retur pasien: retur yang membuat total tagihan negatif setelah diskon ditolak dan seluruh transaksi rollback; 23 tes `ReturPasienServiceTest` hijau.
 **Ditunda (1 Des 2026)**: refund neto proporsional dan tampilan sisa tagihan di form retur (D49). Dikerjakan hanya jika diskon mulai dipakai di UI (D43); saat ini retur memakai nilai bruto dan guard menutup risiko total negatif.
+**Status 3 Des 2026**: 6.6 laporan selesai: rekap shift per kasir/metode (uang bersih), penjualan apotek poli/umum + golongan + HPP/laba kotor dengan retur dan pembatalan, pendapatan lab per kategori, setoran dokter per shift; menu `laporan.*` aktif; 9 tes `LaporanServiceTest` dan 5 tes `LaporanUiTest` hijau.
+**Status 3 Des 2026**: pembatalan tagihan selesai: `TagihanService::batalkan` final untuk tagihan belum bayar tanpa pembayaran, izin `hapus` per kasir, tagihan batal tidak menahan kunjungan dan tidak dapat dibayar/disusun ulang; tes service, sinkron, retur, dan UI hijau.
 
 ## Fase 7 — Integrasi SATUSEHAT (dipecah)
 | Sub-fase | Isi | Ukuran |

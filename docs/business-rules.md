@@ -168,6 +168,14 @@ Header `apt_opname` (`draf | final | batal`), detail per batch: `stok_sistem`, `
 - Setoran dokter dicatat di `bil_setoran_dokter` per dokter per shift. Jumlahnya = Σ detail `konsultasi` pada tagihan farmasi yang lunas di shift itu, apa pun metode bayar pasien.
 - Setoran punya metode `tunai`/`transfer`, referensi bila transfer, dan rincian porsi tunai/transfer. Default tunai.
 
+### 9.6 Pembatalan tagihan
+- Hanya tagihan `belum_bayar` tanpa pembayaran yang dapat dibatalkan. Tagihan `lunas` atau yang sudah menerima pembayaran ditolak.
+- Pembatalan final: status `batal` dan alasan wajib dicatat di `sys_log_aktivitas`. Tidak ada pembukaan kembali.
+- Stok tidak kembali. Obat yang kembali secara fisik diproses lewat retur pasien lebih dulu; retur ditolak untuk tagihan batal.
+- Tagihan batal tidak dapat dibayar atau disusun ulang, dan tidak menahan status kunjungan menjadi `selesai`.
+- Pembatalan tagihan penjualan umum ikut menandai `apt_penjualan_umum.status = 'batal'`.
+- Di laporan penjualan apotek, tagihan batal keluar dari penjualan neto dan ditampilkan sebagai baris "dibatalkan".
+
 ## 10. Invarian yang WAJIB punya tes otomatis
 1. Nomor antrean unik per (poli, tanggal) di bawah beban konkuren; reset di hari berikutnya.
 2. Per batch: `jumlah_sisa = Σ mutasi`; `jumlah_sisa ≥ 0`.
