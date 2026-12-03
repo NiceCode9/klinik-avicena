@@ -252,14 +252,24 @@ class TagihanService
             : ['penjualan_umum_id' => $sumber->id, 'jenis' => $jenis];
 
         $tagihan = Tagihan::where($kunci)->lockForUpdate()->first();
+        $kunjunganId = $sumber instanceof PenjualanUmum ? $sumber->kunjungan_id : $sumber->id;
 
-        return $tagihan ?? Tagihan::create($kunci + [
-            'no_tagihan' => $this->nomorTagihan(),
-            'subtotal' => '0',
-            'diskon' => '0',
-            'total' => '0',
-            'status' => 'belum_bayar',
-        ]);
+        if ($tagihan === null) {
+            return Tagihan::create($kunci + [
+                'kunjungan_id' => $kunjunganId,
+                'no_tagihan' => $this->nomorTagihan(),
+                'subtotal' => '0',
+                'diskon' => '0',
+                'total' => '0',
+                'status' => 'belum_bayar',
+            ]);
+        }
+
+        if ($kunjunganId !== null && (int) $tagihan->kunjungan_id !== (int) $kunjunganId) {
+            $tagihan->update(['kunjungan_id' => $kunjunganId]);
+        }
+
+        return $tagihan;
     }
 
     /**

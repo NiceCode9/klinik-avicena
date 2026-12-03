@@ -19,6 +19,7 @@ use App\Services\Apotek\PenjualanUmumService;
 use App\Services\Apotek\StokService;
 use App\Services\Billing\TagihanService;
 use App\Services\Erm\Exceptions\DataTerkunciException;
+use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 
@@ -367,4 +368,28 @@ test('perubahan margin tidak mengubah snapshot penjualan lama', function () {
 
     expect((float) $penjualan->penjualanUmumDetail()->firstOrFail()->harga_satuan)->toBe(12000.0)
         ->and((float) $penjualan->fresh()->total)->toBe(12000.0);
+});
+
+test('pembatalan penjualan pasien menautkan tagihan ke kunjungan dan menyelesaikannya', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatJual();
+    buatBatchJual($obat, '10', '10000');
+
+    $penjualan = app(PenjualanUmumService::class)->simpan([
+        'pasien_id' => $pasien->id,
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '1']],
+    ], $user);
+
+    $kunjungan = $penjualan->kunjungan;
+    $tagihan = Tagihan::where('penjualan_umum_id', $penjualan->id)->firstOrFail();
+
+    expect($kunjungan->status)->toBe('farmasi')
+        ->and($tagihan->kunjungan_id)->toBe($kunjungan->id);
+
+    app(TagihanService::class)->batalkan($tagihan, $user, 'Pembeli tidak kembali');
+    app(StatusKunjunganService::class)->sinkron($kunjungan, $user);
+
+    expect($penjualan->fresh()->status)->toBe('batal')
+        ->and($kunjungan->fresh()->status)->toBe('selesai');
 });

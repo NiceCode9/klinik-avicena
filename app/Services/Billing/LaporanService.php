@@ -48,6 +48,7 @@ class LaporanService
         $sampaiTanggal = $akhir->toDateString();
         $hpp = 'b.harga_beli * (1 + COALESCE(pn.ppn_persen, 0) / 100)';
 
+        // Join mentah sengaja tidak memfilter deleted_at: baris historis obat/penerimaan tetap dihitung.
         $resep = DB::table('apt_pengeluaran_resep as pr')
             ->join('erm_resep_item as ri', 'ri.id', '=', 'pr.resep_item_id')
             ->join('erm_resep as r', 'r.id', '=', 'ri.resep_id')

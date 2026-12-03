@@ -505,6 +505,11 @@ test('laporan setoran dokter mengelompokkan per shift', function () {
     buatKonsultasiLaporan($shiftA, $kasirA, '50000');
     buatKonsultasiLaporan($shiftB, $kasirB, '40000');
 
+    $kasirC = User::factory()->create(['nama' => 'Kasir C']);
+    $shiftC = buatShiftLaporan($kasirC);
+    buatKonsultasiLaporan($shiftC, $kasirC, '30000');
+    Pembayaran::where('shift_id', $shiftC->id)->update(['dibayar_pada' => now()->subDay()]);
+
     $hasil = app(LaporanService::class)->setoranDokter(today(), today());
 
     $barisA = $hasil->firstWhere('shift_id', $shiftA->id);
@@ -515,4 +520,84 @@ test('laporan setoran dokter mengelompokkan per shift', function () {
         ->and($barisA['jumlah'])->toBe('50000.00')
         ->and($barisB['kasir'])->toBe('Kasir B')
         ->and($barisB['jumlah'])->toBe('40000.00');
+});
+
+test('laporan apotek tidak menghitung penjualan di luar rentang tanggal', function () {
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+
+    $resep = buatPenjualanResepLaporan($batch, '2');
+    Resep::whereHas('pemeriksaan', fn ($query) => $query->where('kunjungan_id', $resep->kunjungan_id))
+        ->update(['diserahkan_pada' => now()->subDay()]);
+
+    $umum = buatPenjualanUmumLaporan($batch, '1');
+    PenjualanUmum::whereKey($umum->penjualan_umum_id)->update(['tanggal' => now()->subDay()->toDateString()]);
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['sumber']['poli']['pendapatan'])->toBe('0.00')
+        ->and($hasil['sumber']['umum']['pendapatan'])->toBe('0.00')
+        ->and($hasil['neto']['pendapatan'])->toBe('0.00');
+});
+
+test('laporan lab tidak menghitung tagihan di luar rentang tanggal', function () {
+    $pasien = Pasien::factory()->create();
+    $kunjungan = Kunjungan::factory()->create([
+        'pasien_id' => $pasien->id,
+        'jenis_kunjungan' => 'lab_mandiri',
+        'status' => 'lab',
+    ]);
+    $permintaan = Permintaan::factory()->for($kunjungan)->create(['dikunci' => true]);
+    $pemeriksaan = PemeriksaanLab::create(['kode' => 'LAB-2', 'nama' => 'Darah', 'tarif' => '50000', 'kategori' => 'lab', 'aktif' => true]);
+    $detail = PermintaanDetail::create(['permintaan_id' => $permintaan->id, 'pemeriksaan_lab_id' => $pemeriksaan->id, 'tarif' => '50000']);
+    $tagihan = Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'kunjungan_id' => $kunjungan->id,
+        'jenis' => 'lab',
+        'subtotal' => '50000',
+        'diskon' => '0',
+        'total' => '50000',
+        'status' => 'belum_bayar',
+    ]);
+    TagihanDetail::create([
+        'tagihan_id' => $tagihan->id,
+        'komponen' => 'lab',
+        'referensi_tipe' => 'lab_permintaan_detail',
+        'referensi_id' => $detail->id,
+        'deskripsi' => 'Pemeriksaan',
+        'jumlah' => '1',
+        'harga_satuan' => '50000',
+        'subtotal' => '50000',
+    ]);
+    $tagihan->update(['created_at' => now()->subDay()]);
+
+    expect(app(LaporanService::class)->pendapatanLab(today(), today()))->toBeEmpty();
+});
+
+test('penjualan umum yang dibatalkan tidak masuk penjualan', function () {
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihan = buatPenjualanUmumLaporan($batch, '1');
+
+    $tagihan->update(['status' => 'batal']);
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['sumber']['umum']['pendapatan'])->toBe('0.00')
+        ->and($hasil['dibatalkan'])->toBe('13200.00');
+});
+
+test('retur dari tagihan batal tidak dihitung', function () {
+    $user = User::factory()->create();
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihan = buatPenjualanResepLaporan($batch, '2');
+    buatReturLaporan($tagihan, $batch, '1', '13200', $user);
+
+    $tagihan->update(['status' => 'batal']);
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['sumber']['poli']['pendapatan'])->toBe('0.00')
+        ->and($hasil['sumber']['retur']['pendapatan'])->toBe('0.00');
 });
