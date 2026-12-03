@@ -58,8 +58,29 @@ class SetoranDokterService
 
             $jumlah = bcadd((string) $baris->tagihanDetail->sum('subtotal'), '0', 2);
 
-            // shortcut: pelunasan dengan beberapa metode memakai metode pembayaran terakhir, bukan porsi proporsional; rincian proporsional untuk laporan 6.6.
-            $transfer = str_contains(strtolower($pelunasan->metodeBayar?->nama ?? ''), 'transfer');
+            $tunai = '0.00';
+            $transfer = '0.00';
+
+            foreach ($baris->pembayaran->where('shift_id', $shift->id) as $pembayaran) {
+                $bersih = bcsub((string) $pembayaran->jumlah_bayar, (string) $pembayaran->kembalian, 2);
+
+                if (str_contains(strtolower($pembayaran->metodeBayar?->nama ?? ''), 'transfer')) {
+                    $transfer = bcadd($transfer, $bersih, 2);
+                } else {
+                    $tunai = bcadd($tunai, $bersih, 2);
+                }
+            }
+
+            $totalMetode = bcadd($tunai, $transfer, 2);
+
+            if (bccomp($totalMetode, '0', 2) <= 0) {
+                $bagianTunai = str_contains(strtolower($pelunasan->metodeBayar?->nama ?? ''), 'transfer') ? '0.00' : $jumlah;
+            } else {
+                $bagianTunai = bcadd(bcdiv(bcmul($jumlah, $tunai, 6), $totalMetode, 6), '0.005', 2);
+                $bagianTunai = bcadd($bagianTunai, '0', 2);
+            }
+
+            $bagianTransfer = bcsub($jumlah, $bagianTunai, 2);
 
             $hasil[$dokter->id] ??= [
                 'dokter_id' => $dokter->id,
@@ -70,8 +91,8 @@ class SetoranDokterService
             ];
 
             $hasil[$dokter->id]['jumlah'] = bcadd($hasil[$dokter->id]['jumlah'], $jumlah, 2);
-            $kolom = $transfer ? 'transfer' : 'tunai';
-            $hasil[$dokter->id][$kolom] = bcadd($hasil[$dokter->id][$kolom], $jumlah, 2);
+            $hasil[$dokter->id]['tunai'] = bcadd($hasil[$dokter->id]['tunai'], $bagianTunai, 2);
+            $hasil[$dokter->id]['transfer'] = bcadd($hasil[$dokter->id]['transfer'], $bagianTransfer, 2);
         }
 
         return collect($hasil)->sortBy('nama')->values();

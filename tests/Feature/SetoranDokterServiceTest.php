@@ -210,3 +210,18 @@ test('catat setoran menyimpan jumlah dan mencatat log', function () {
         'data_id' => $setoran->id,
     ]);
 });
+
+test('rekap memecah tunai dan transfer proporsional', function () {
+    $kasir = User::factory()->create();
+    $shift = buatShiftSetoran($kasir);
+    [$tagihan, , $dokter] = buatTagihanSetoran($kasir, $shift, '100000', '30000');
+
+    buatPembayaranSetoran($tagihan, $shift, $kasir, '60000', 'Tunai');
+    buatPembayaranSetoran($tagihan, $shift, $kasir, '40000', 'Transfer Bank');
+
+    $baris = app(SetoranDokterService::class)->rekap($shift)->firstWhere('dokter_id', $dokter->id);
+
+    expect($baris['jumlah'])->toBe('30000.00')
+        ->and($baris['tunai'])->toBe('18000.00')
+        ->and($baris['transfer'])->toBe('12000.00');
+});
