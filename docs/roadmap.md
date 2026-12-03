@@ -160,6 +160,17 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 3 Des 2026**: 6.6 laporan selesai: rekap shift per kasir/metode (uang bersih), penjualan apotek poli/umum + golongan + HPP/laba kotor dengan retur dan pembatalan, pendapatan lab per kategori, setoran dokter per shift; menu `laporan.*` aktif; 9 tes `LaporanServiceTest` dan 5 tes `LaporanUiTest` hijau.
 **Status 3 Des 2026**: pembatalan tagihan selesai: `TagihanService::batalkan` final untuk tagihan belum bayar tanpa pembayaran, izin `hapus` per kasir, tagihan batal tidak menahan kunjungan dan tidak dapat dibayar/disusun ulang; tes service, sinkron, retur, dan UI hijau.
 
+**Utang teknis Fase 6 (review 3 Des 2026, bukan blocker)**:
+- Pembayaran dengan `shift_id` NULL tidak muncul di rekap shift; verifikasi/backfill data lama.
+- `belum_dibayar` memakai `jumlah_bayar` bruto; ganti ke `jumlah_bayar - kembalian` bila ada data manual.
+- Laporan setoran memanggil `rekap()` per shift (N+1, dibatasi 50 shift); rapikan bila rentang melebar.
+- Urutan lock `batalkan` (tagihan dulu) berbanding `susunFarmasi` (penjualan dulu); tambah retry bila deadlock muncul di log.
+- Form pembatalan terbuka untuk tagihan yang sudah punya pembayaran; tambah guard bila UX dianggap mengganggu.
+- Pesan 403 "tidak dapat dibayar" juga muncul saat membatalkan; pakai pesan netral bila perlu.
+- Rekap shift menampilkan timestamp mentah dan belum menampilkan waktu tutup.
+- Ringkasan apotek belum punya empty state tingkat halaman.
+- `DATE()` pada `diserahkan_pada` membuat filter tidak sargable; ubah ke rentang datetime sebelum menambah indeks.
+
 ## Fase 7 — Integrasi SATUSEHAT (dipecah)
 | Sub-fase | Isi | Ukuran |
 |---|---|---|

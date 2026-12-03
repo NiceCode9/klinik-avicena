@@ -154,6 +154,7 @@ Header `apt_opname` (`draf | final | batal`), detail per batch: `stok_sistem`, `
 ### 9.3 Pembayaran
 - `subtotal = Σ detail.subtotal`; `total = subtotal − diskon`. Diskon tidak ditampilkan di UI (D43) tetapi kolomnya tetap ada.
 - Tunai atau transfer. Transfer wajib `nama_bank` dan `nama_pengirim`; `no_referensi` = ID transfer opsional.
+- Metode bayar dianggap transfer bila `nama` mengandung kata `transfer` (tanpa membedakan huruf besar/kecil); metode lain dihitung tunai di rekap shift dan setoran dokter.
 - Pembayaran hanya boleh saat kasir punya shift terbuka (D38). Setiap pembayaran menyimpan `shift_id` dan `kasir_id`.
 - Tagihan `lunas` ketika Σ pembayaran ≥ total. Pembayaran pada tagihan lunas ditolak.
 
