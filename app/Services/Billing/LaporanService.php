@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\Billing\Tagihan;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -33,5 +34,159 @@ class LaporanService
             ->selectRaw("p.shift_id, COALESCE(u.nama, '-') as kasir, COALESCE(m.nama, '-') as metode, s.dibuka_pada, s.ditutup_pada, SUM(p.jumlah_bayar - p.kembalian) as jumlah")
             ->get()
             ->map(fn (object $baris) => (array) $baris);
+    }
+
+    /**
+     * @return array{sumber: Collection<string, array{pendapatan: string, hpp: string, laba: string}>, golongan: Collection<int, array{golongan: string, pendapatan: string, hpp: string, laba: string}>, neto: array{pendapatan: string, hpp: string, laba: string}, dibatalkan: string, belum_dibayar: string}
+     */
+    public function penjualanApotek(CarbonInterface $dari, CarbonInterface $sampai): array
+    {
+        $awal = Carbon::instance($dari)->startOfDay();
+        $akhir = Carbon::instance($sampai)->endOfDay();
+        $dariTanggal = $awal->toDateString();
+        $sampaiTanggal = $akhir->toDateString();
+        $hpp = 'b.harga_beli * (1 + COALESCE(pn.ppn_persen, 0) / 100)';
+
+        $resep = DB::table('apt_pengeluaran_resep as pr')
+            ->join('erm_resep_item as ri', 'ri.id', '=', 'pr.resep_item_id')
+            ->join('erm_resep as r', 'r.id', '=', 'ri.resep_id')
+            ->join('erm_pemeriksaan as e', 'e.id', '=', 'r.pemeriksaan_id')
+            ->join('reg_kunjungan as k', 'k.id', '=', 'e.kunjungan_id')
+            ->join('apt_stok_batch as b', 'b.id', '=', 'pr.stok_batch_id')
+            ->join('mtr_obat as o', 'o.id', '=', 'pr.obat_id')
+            ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
+            ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
+            ->whereBetween(DB::raw('DATE(r.diserahkan_pada)'), [$dariTanggal, $sampaiTanggal])
+            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
+                ->from('bil_tagihan as t')
+                ->whereColumn('t.kunjungan_id', 'k.id')
+                ->where('t.jenis', 'farmasi')
+                ->where('t.status', 'batal'))
+            ->selectRaw("'poli' as sumber, o.golongan as golongan, pr.jumlah * pr.harga_jual_satuan as pendapatan, pr.jumlah * {$hpp} as hpp");
+
+        $umum = DB::table('apt_penjualan_umum_detail as d')
+            ->join('apt_penjualan_umum as pu', 'pu.id', '=', 'd.penjualan_id')
+            ->join('apt_stok_batch as b', 'b.id', '=', 'd.stok_batch_id')
+            ->join('mtr_obat as o', 'o.id', '=', 'd.obat_id')
+            ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
+            ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
+            ->whereBetween(DB::raw('DATE(pu.tanggal)'), [$dariTanggal, $sampaiTanggal])
+            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
+                ->from('bil_tagihan as t')
+                ->whereColumn('t.penjualan_umum_id', 'pu.id')
+                ->where('t.jenis', 'farmasi')
+                ->where('t.status', 'batal'))
+            ->selectRaw("'umum' as sumber, o.golongan as golongan, d.subtotal as pendapatan, d.jumlah * {$hpp} as hpp");
+
+        $retur = DB::table('apt_retur_pasien_detail as rd')
+            ->join('apt_retur_pasien as rt', 'rt.id', '=', 'rd.retur_id')
+            ->join('apt_stok_batch as b', 'b.id', '=', 'rd.stok_batch_id')
+            ->join('mtr_obat as o', 'o.id', '=', 'rd.obat_id')
+            ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
+            ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
+            ->leftJoin('erm_resep as rr', 'rr.id', '=', 'rt.resep_id')
+            ->leftJoin('erm_pemeriksaan as re', 're.id', '=', 'rr.pemeriksaan_id')
+            ->leftJoin('bil_tagihan as tr', fn ($join) => $join
+                ->on('tr.kunjungan_id', '=', 're.kunjungan_id')
+                ->where('tr.jenis', '=', 'farmasi'))
+            ->leftJoin('bil_tagihan as tp', fn ($join) => $join
+                ->on('tp.penjualan_umum_id', '=', 'rt.penjualan_id')
+                ->where('tp.jenis', '=', 'farmasi'))
+            ->whereNotNull('rt.disetujui_oleh')
+            ->whereBetween(DB::raw('DATE(rt.tanggal)'), [$dariTanggal, $sampaiTanggal])
+            ->whereRaw("COALESCE(tr.status, tp.status, '') <> 'batal'")
+            ->selectRaw("'retur' as sumber, o.golongan as golongan, -rd.nilai_kembali as pendapatan, -rd.jumlah * {$hpp} as hpp");
+
+        $jasa = DB::table('bil_tagihan_detail as td')
+            ->join('bil_tagihan as t', 't.id', '=', 'td.tagihan_id')
+            ->join('erm_resep_item as ri', fn ($join) => $join
+                ->on('ri.id', '=', 'td.referensi_id')
+                ->where('td.referensi_tipe', '=', 'erm_resep_item'))
+            ->join('erm_resep as r', 'r.id', '=', 'ri.resep_id')
+            ->whereIn('td.komponen', ['jasa_racik', 'embalase'])
+            ->where('t.jenis', 'farmasi')
+            ->where('t.status', '!=', 'batal')
+            ->whereBetween(DB::raw('DATE(r.diserahkan_pada)'), [$dariTanggal, $sampaiTanggal])
+            ->selectRaw("'jasa' as sumber, 'jasa' as golongan, td.subtotal as pendapatan, 0 as hpp");
+
+        $union = $resep->unionAll($umum)->unionAll($retur)->unionAll($jasa);
+        $baris = DB::query()->fromSub($union, 'baris');
+
+        $perSumber = (clone $baris)
+            ->selectRaw('sumber, ROUND(SUM(pendapatan), 2) as pendapatan, ROUND(SUM(hpp), 2) as hpp')
+            ->groupBy('sumber')
+            ->get();
+
+        $perGolongan = (clone $baris)
+            ->where('golongan', '!=', 'jasa')
+            ->selectRaw('golongan, ROUND(SUM(pendapatan), 2) as pendapatan, ROUND(SUM(hpp), 2) as hpp')
+            ->groupBy('golongan')
+            ->orderBy('golongan')
+            ->get();
+
+        $sumber = collect(['poli', 'umum', 'retur', 'jasa'])->mapWithKeys(function (string $kunci) use ($perSumber) {
+            $baris = $perSumber->firstWhere('sumber', $kunci);
+            $pendapatan = $this->dua($baris?->pendapatan);
+            $hpp = $this->dua($baris?->hpp);
+
+            return [$kunci => [
+                'pendapatan' => $pendapatan,
+                'hpp' => $hpp,
+                'laba' => bcsub($pendapatan, $hpp, 2),
+            ]];
+        });
+
+        $neto = ['pendapatan' => '0.00', 'hpp' => '0.00', 'laba' => '0.00'];
+
+        foreach ($sumber as $barisSumber) {
+            $neto['pendapatan'] = bcadd($neto['pendapatan'], $barisSumber['pendapatan'], 2);
+            $neto['hpp'] = bcadd($neto['hpp'], $barisSumber['hpp'], 2);
+        }
+
+        $neto['laba'] = bcsub($neto['pendapatan'], $neto['hpp'], 2);
+
+        $golongan = $perGolongan->map(function (object $baris) {
+            $pendapatan = $this->dua($baris->pendapatan);
+            $hpp = $this->dua($baris->hpp);
+
+            return [
+                'golongan' => $baris->golongan,
+                'pendapatan' => $pendapatan,
+                'hpp' => $hpp,
+                'laba' => bcsub($pendapatan, $hpp, 2),
+            ];
+        })->values();
+
+        // shortcut: tanggal pembatalan memakai updated_at tagihan karena status batal final; tambah kolom bila butuh tanggal pasti.
+        $dibatalkan = $this->dua(Tagihan::query()
+            ->where('jenis', 'farmasi')
+            ->where('status', 'batal')
+            ->whereBetween('updated_at', [$awal, $akhir])
+            ->sum('total'));
+
+        $dibayar = DB::table('bil_pembayaran')
+            ->selectRaw('tagihan_id, SUM(jumlah_bayar) as dibayar')
+            ->groupBy('tagihan_id');
+
+        $belumDibayar = $this->dua(DB::table('bil_tagihan as t')
+            ->leftJoinSub($dibayar, 'p', 'p.tagihan_id', '=', 't.id')
+            ->where('t.jenis', 'farmasi')
+            ->where('t.status', 'belum_bayar')
+            ->whereBetween('t.created_at', [$awal, $akhir])
+            ->selectRaw('SUM(t.total - COALESCE(p.dibayar, 0)) as sisa')
+            ->value('sisa'));
+
+        return [
+            'sumber' => $sumber,
+            'golongan' => $golongan,
+            'neto' => $neto,
+            'dibatalkan' => $dibatalkan,
+            'belum_dibayar' => $belumDibayar,
+        ];
+    }
+
+    private function dua(mixed $nilai): string
+    {
+        return bcadd((string) ($nilai ?? '0'), '0', 2);
     }
 }

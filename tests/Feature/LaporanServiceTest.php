@@ -1,12 +1,34 @@
 <?php
 
+use App\Models\Apotek\Penerimaan;
+use App\Models\Apotek\PenerimaanDetail;
+use App\Models\Apotek\PengeluaranResep;
+use App\Models\Apotek\PenjualanUmum;
+use App\Models\Apotek\PenjualanUmumDetail;
+use App\Models\Apotek\ReturPasien;
+use App\Models\Apotek\ReturPasienDetail;
+use App\Models\Apotek\StokBatch;
 use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
+use App\Models\Billing\TagihanDetail;
+use App\Models\Erm\Pemeriksaan;
+use App\Models\Erm\Resep;
+use App\Models\Erm\ResepItem;
+use App\Models\Master\Dokter;
+use App\Models\Master\KategoriObat;
 use App\Models\Master\MetodeBayar;
+use App\Models\Master\Obat;
+use App\Models\Master\Pasien;
+use App\Models\Master\Poli;
+use App\Models\Master\Satuan;
+use App\Models\Master\Supplier;
+use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
+use App\Services\Apotek\StokService;
 use App\Services\Billing\LaporanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -73,4 +95,314 @@ test('rekap shift menjumlahkan pembayaran bersih per metode', function () {
         ->and($tunai['jumlah'])->toBe('55000.00')
         ->and($tunai['kasir'])->toBe('Kasir A')
         ->and($transfer['jumlah'])->toBe('40000.00');
+});
+
+function buatObatLaporan(string $golongan = 'keras', ?string $margin = '20.00'): Obat
+{
+    $kategori = KategoriObat::firstOrCreate(['nama' => 'Umum']);
+    $satuan = Satuan::firstOrCreate(['nama' => 'tablet']);
+
+    return Obat::create([
+        'kode' => 'OBT-'.Str::upper(Str::random(6)),
+        'nama' => 'Obat '.$golongan,
+        'kategori_obat_id' => $kategori->id,
+        'satuan_id' => $satuan->id,
+        'golongan' => $golongan,
+        'margin_persen' => $margin,
+        'aktif' => true,
+    ]);
+}
+
+function buatBatchLaporan(Obat $obat, string $hna = '10000', ?string $ppn = '10', string $jumlah = '100'): StokBatch
+{
+    $supplier = Supplier::firstOrCreate(['nama' => 'Supplier Laporan']);
+    $penerimaan = Penerimaan::create([
+        'no_faktur' => 'F-'.Str::upper(Str::random(8)),
+        'supplier_id' => $supplier->id,
+        'tanggal_faktur' => today(),
+        'tanggal_terima' => today(),
+        'ppn_persen' => $ppn,
+        'total' => '0',
+    ]);
+    $detail = PenerimaanDetail::create([
+        'penerimaan_id' => $penerimaan->id,
+        'obat_id' => $obat->id,
+        'nomor_bets' => 'B-'.Str::upper(Str::random(6)),
+        'tanggal_kedaluwarsa' => today()->addYear()->toDateString(),
+        'jumlah' => $jumlah,
+        'harga_beli' => $hna,
+    ]);
+
+    return app(StokService::class)->tambahBatch($detail);
+}
+
+/**
+ * @return array{resep: Resep, kunjungan: Kunjungan}
+ */
+function siapkanResepLaporan(): array
+{
+    $pasien = Pasien::factory()->create();
+    $poli = Poli::factory()->create();
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $kunjungan = Kunjungan::factory()->create([
+        'pasien_id' => $pasien->id,
+        'jenis_kunjungan' => 'poli',
+        'status' => 'farmasi',
+    ]);
+    $pemeriksaan = Pemeriksaan::factory()->create([
+        'kunjungan_id' => $kunjungan->id,
+        'poli_id' => $poli->id,
+        'dokter_id' => $dokter->id,
+        'tarif_konsultasi' => '0',
+    ]);
+    $resep = Resep::create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'dokter_id' => $dokter->id,
+        'no_resep' => 'R-'.Str::upper(Str::random(8)),
+        'status' => 'diserahkan',
+        'diserahkan_pada' => now(),
+    ]);
+
+    return ['resep' => $resep, 'kunjungan' => $kunjungan];
+}
+
+function buatPenjualanResepLaporan(StokBatch $batch, string $jumlah = '2', string $harga = '13200'): Tagihan
+{
+    $siap = siapkanResepLaporan();
+    $item = ResepItem::create([
+        'resep_id' => $siap['resep']->id,
+        'jenis' => 'reguler',
+        'obat_id' => $batch->obat_id,
+        'jumlah' => $jumlah,
+        'harga_satuan' => $harga,
+    ]);
+    PengeluaranResep::create([
+        'resep_item_id' => $item->id,
+        'obat_id' => $batch->obat_id,
+        'stok_batch_id' => $batch->id,
+        'jumlah' => $jumlah,
+        'harga_jual_satuan' => $harga,
+    ]);
+    $total = bcmul($jumlah, $harga, 2);
+
+    return Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'kunjungan_id' => $siap['kunjungan']->id,
+        'jenis' => 'farmasi',
+        'subtotal' => $total,
+        'diskon' => '0',
+        'total' => $total,
+        'status' => 'belum_bayar',
+    ]);
+}
+
+function buatPenjualanUmumLaporan(StokBatch $batch, string $jumlah = '1', string $harga = '13200'): Tagihan
+{
+    $total = bcmul($jumlah, $harga, 2);
+    $penjualan = PenjualanUmum::create([
+        'no_penjualan' => 'PJ-'.Str::upper(Str::random(8)),
+        'tanggal' => today(),
+        'total' => $total,
+        'status' => 'menunggu_bayar',
+    ]);
+    PenjualanUmumDetail::create([
+        'penjualan_id' => $penjualan->id,
+        'obat_id' => $batch->obat_id,
+        'stok_batch_id' => $batch->id,
+        'jumlah' => $jumlah,
+        'harga_satuan' => $harga,
+        'subtotal' => $total,
+    ]);
+
+    return Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'penjualan_umum_id' => $penjualan->id,
+        'jenis' => 'farmasi',
+        'subtotal' => $total,
+        'diskon' => '0',
+        'total' => $total,
+        'status' => 'belum_bayar',
+    ]);
+}
+
+function buatReturLaporan(Tagihan $tagihan, StokBatch $batch, string $jumlah, string $nilai, User $penyetuju): ReturPasien
+{
+    $resep = $tagihan->kunjungan_id === null
+        ? null
+        : Resep::whereHas('pemeriksaan', fn ($query) => $query->where('kunjungan_id', $tagihan->kunjungan_id))->firstOrFail();
+
+    $retur = ReturPasien::create([
+        'no_retur' => 'RT-'.Str::upper(Str::random(8)),
+        'resep_id' => $resep?->id,
+        'penjualan_id' => $tagihan->penjualan_umum_id,
+        'alasan' => 'Uji laporan',
+        'tanggal' => today(),
+        'total_pengembalian' => $nilai,
+        'disetujui_oleh' => $penyetuju->id,
+    ]);
+    ReturPasienDetail::create([
+        'retur_id' => $retur->id,
+        'obat_id' => $batch->obat_id,
+        'stok_batch_id' => $batch->id,
+        'jumlah' => $jumlah,
+        'nilai_kembali' => $nilai,
+    ]);
+
+    return $retur;
+}
+
+test('penjualan apotek memisahkan poli dan umum serta menghitung hpp', function () {
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+
+    buatPenjualanResepLaporan($batch, '2');
+    buatPenjualanUmumLaporan($batch, '1');
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['sumber']['poli']['pendapatan'])->toBe('26400.00')
+        ->and($hasil['sumber']['umum']['pendapatan'])->toBe('13200.00')
+        ->and($hasil['neto']['pendapatan'])->toBe('39600.00')
+        ->and($hasil['neto']['hpp'])->toBe('33000.00')
+        ->and($hasil['neto']['laba'])->toBe('6600.00');
+});
+
+test('penjualan apotek mengurangi retur disetujui', function () {
+    $user = User::factory()->create();
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihanResep = buatPenjualanResepLaporan($batch, '2');
+    buatPenjualanUmumLaporan($batch, '1');
+    buatReturLaporan($tagihanResep, $batch, '1', '13200', $user);
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['sumber']['poli']['pendapatan'])->toBe('26400.00')
+        ->and($hasil['sumber']['umum']['pendapatan'])->toBe('13200.00')
+        ->and($hasil['sumber']['retur']['pendapatan'])->toBe('-13200.00')
+        ->and($hasil['neto']['pendapatan'])->toBe('26400.00')
+        ->and($hasil['neto']['hpp'])->toBe('22000.00')
+        ->and($hasil['neto']['laba'])->toBe('4400.00');
+});
+
+test('penjualan apotek mengeluarkan tagihan batal', function () {
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihan = buatPenjualanResepLaporan($batch, '2');
+
+    $tagihan->update(['status' => 'batal']);
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['sumber']['poli']['pendapatan'])->toBe('0.00')
+        ->and($hasil['dibatalkan'])->toBe('26400.00');
+});
+
+test('penjualan apotek memecah racikan ke golongan bahan', function () {
+    $keras = buatObatLaporan('keras');
+    $bebas = buatObatLaporan('bebas');
+    $batchKeras = buatBatchLaporan($keras, '10000', '10');
+    $batchBebas = buatBatchLaporan($bebas, '5000', '10');
+
+    $siap = siapkanResepLaporan();
+    $item = ResepItem::create([
+        'resep_id' => $siap['resep']->id,
+        'jenis' => 'racikan',
+        'obat_id' => null,
+        'nama_racikan' => 'Racikan uji',
+        'jumlah' => '1',
+        'harga_satuan' => '26400',
+    ]);
+    PengeluaranResep::create([
+        'resep_item_id' => $item->id,
+        'obat_id' => $keras->id,
+        'stok_batch_id' => $batchKeras->id,
+        'jumlah' => '1',
+        'harga_jual_satuan' => '13200',
+    ]);
+    PengeluaranResep::create([
+        'resep_item_id' => $item->id,
+        'obat_id' => $bebas->id,
+        'stok_batch_id' => $batchBebas->id,
+        'jumlah' => '2',
+        'harga_jual_satuan' => '6600',
+    ]);
+    Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'kunjungan_id' => $siap['kunjungan']->id,
+        'jenis' => 'farmasi',
+        'subtotal' => '26400',
+        'diskon' => '0',
+        'total' => '26400',
+        'status' => 'belum_bayar',
+    ]);
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+    $golongan = $hasil['golongan']->keyBy('golongan');
+
+    expect($golongan['keras']['pendapatan'])->toBe('13200.00')
+        ->and($golongan['keras']['hpp'])->toBe('11000.00')
+        ->and($golongan['bebas']['pendapatan'])->toBe('13200.00')
+        ->and($golongan['bebas']['hpp'])->toBe('11000.00');
+});
+
+test('penjualan apotek menghitung jasa racik dan embalase tanpa hpp', function () {
+    $siap = siapkanResepLaporan();
+    $obat = buatObatLaporan('keras');
+    $item = ResepItem::create([
+        'resep_id' => $siap['resep']->id,
+        'jenis' => 'reguler',
+        'obat_id' => $obat->id,
+        'jumlah' => '1',
+        'harga_satuan' => '0',
+    ]);
+    $tagihan = Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'kunjungan_id' => $siap['kunjungan']->id,
+        'jenis' => 'farmasi',
+        'subtotal' => '7000',
+        'diskon' => '0',
+        'total' => '7000',
+        'status' => 'belum_bayar',
+    ]);
+    TagihanDetail::create([
+        'tagihan_id' => $tagihan->id,
+        'komponen' => 'jasa_racik',
+        'referensi_tipe' => 'erm_resep_item',
+        'referensi_id' => $item->id,
+        'deskripsi' => 'Jasa racik',
+        'jumlah' => '1',
+        'harga_satuan' => '5000',
+        'subtotal' => '5000',
+    ]);
+    TagihanDetail::create([
+        'tagihan_id' => $tagihan->id,
+        'komponen' => 'embalase',
+        'referensi_tipe' => 'erm_resep_item',
+        'referensi_id' => $item->id,
+        'deskripsi' => 'Embalase',
+        'jumlah' => '1',
+        'harga_satuan' => '2000',
+        'subtotal' => '2000',
+    ]);
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['sumber']['jasa']['pendapatan'])->toBe('7000.00')
+        ->and($hasil['sumber']['jasa']['hpp'])->toBe('0.00')
+        ->and($hasil['neto']['laba'])->toBe('7000.00');
+});
+
+test('penjualan apotek menghitung sisa tagihan belum dibayar', function () {
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihan = buatPenjualanResepLaporan($batch, '1');
+
+    $kasir = User::factory()->create();
+    $shift = buatShiftLaporan($kasir);
+    buatPembayaranLaporan($tagihan, $shift, $kasir, '5000', 'Tunai');
+
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    expect($hasil['belum_dibayar'])->toBe('8200.00');
 });
