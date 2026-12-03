@@ -395,7 +395,15 @@ class ReturPasienService
     {
         $tagihan = $this->tagihanSumber($sumber);
 
-        if ($tagihan !== null && ($tagihan->status === 'lunas' || $tagihan->pembayaran()->exists())) {
+        if ($tagihan === null) {
+            return;
+        }
+
+        if ($tagihan->status === 'batal') {
+            throw new InvalidArgumentException('Tagihan sumber sudah dibatalkan. Retur pasien tidak diizinkan.');
+        }
+
+        if ($tagihan->status === 'lunas' || $tagihan->pembayaran()->exists()) {
             throw new InvalidArgumentException('Tagihan sumber sudah lunas. Retur pasien tidak diizinkan (Q4).');
         }
     }

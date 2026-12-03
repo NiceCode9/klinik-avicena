@@ -505,6 +505,26 @@ test('setujui menolak tagihan yang menjadi lunas setelah draf', function () {
         ->and(TagihanDetail::where('referensi_tipe', 'apt_retur_pasien_detail')->count())->toBe(0);
 });
 
+test('setujui menolak tagihan yang dibatalkan', function () {
+    $user = User::factory()->create();
+    $pasien = Pasien::factory()->create();
+    $obat = buatObatReturPasien();
+    $batch = buatBatchReturPasien($obat, '10');
+    $penjualan = buatPenjualanReturPasien($pasien, $user, $obat, $batch, '4');
+    $retur = app(ReturPasienService::class)->simpan(dataReturPasien($pasien, 'penjualan', $penjualan->id, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '2'],
+    ]), $user);
+
+    Tagihan::where('penjualan_umum_id', $penjualan->id)->update(['status' => 'batal']);
+
+    expect(fn () => app(ReturPasienService::class)->setujui($retur, $user))
+        ->toThrow(InvalidArgumentException::class, 'dibatalkan');
+
+    expect($retur->fresh()->disetujui_oleh)->toBeNull()
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(6.0)
+        ->and(MutasiStok::where('jenis_mutasi', 'retur_pasien')->count())->toBe(0);
+});
+
 test('stok kembali ke batch asal untuk sumber resep', function () {
     $user = User::factory()->create();
     $pasien = Pasien::factory()->create();

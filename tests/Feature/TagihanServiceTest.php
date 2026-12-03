@@ -403,3 +403,89 @@ test('tagihan dianggap lunas saat jumlah pembayaran mencapai total', function ()
 
     expect(app(TagihanService::class)->lunas($tagihan->refresh()))->toBeTrue();
 });
+
+test('batalkan menandai tagihan batal dan mencatat log', function () {
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+    $admin = User::factory()->create();
+    $total = (string) $tagihan->total;
+
+    $hasil = app(TagihanService::class)->batalkan($tagihan, $admin, 'Pasien tidak kembali');
+
+    expect($hasil->status)->toBe('batal')
+        ->and((string) $hasil->total)->toBe($total)
+        ->and($hasil->tagihanDetail()->count())->toBeGreaterThan(0);
+
+    $this->assertDatabaseHas('sys_log_aktivitas', [
+        'pengguna_id' => $admin->id,
+        'aksi' => 'batalkan_tagihan',
+        'nama_tabel' => 'bil_tagihan',
+        'data_id' => $tagihan->id,
+    ]);
+});
+
+test('batalkan menolak tagihan lunas', function () {
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+    $tagihan->update(['status' => 'lunas']);
+
+    expect(fn () => app(TagihanService::class)->batalkan($tagihan, User::factory()->create(), 'Tidak dibayar'))
+        ->toThrow(DataTerkunciException::class, 'lunas');
+
+    expect($tagihan->fresh()->status)->toBe('lunas');
+});
+
+test('batalkan menolak tagihan berpembayaran', function () {
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+    $metode = MetodeBayar::create(['nama' => 'Tunai', 'aktif' => true]);
+    $kasir = User::factory()->create();
+
+    Pembayaran::create([
+        'tagihan_id' => $tagihan->id,
+        'metode_bayar_id' => $metode->id,
+        'jumlah_bayar' => '10000.00',
+        'kembalian' => '0',
+        'kasir_id' => $kasir->id,
+        'dibayar_pada' => now(),
+    ]);
+
+    expect(fn () => app(TagihanService::class)->batalkan($tagihan, $kasir, 'Tidak dibayar'))
+        ->toThrow(InvalidArgumentException::class, 'pembayaran');
+
+    expect($tagihan->fresh()->status)->toBe('belum_bayar');
+});
+
+test('batalkan menolak alasan kosong', function () {
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    expect(fn () => app(TagihanService::class)->batalkan($tagihan, User::factory()->create(), '   '))
+        ->toThrow(InvalidArgumentException::class, 'Alasan');
+
+    expect($tagihan->fresh()->status)->toBe('belum_bayar');
+});
+
+test('tagihan batal tidak dapat disusun ulang', function () {
+    [$kunjungan] = buatKunjunganTagihan(50000);
+    $tagihan = app(TagihanService::class)->susunFarmasi($kunjungan);
+
+    app(TagihanService::class)->batalkan($tagihan, User::factory()->create(), 'Pasien tidak kembali');
+
+    expect(fn () => app(TagihanService::class)->susunFarmasi($kunjungan))
+        ->toThrow(DataTerkunciException::class, 'dibatalkan');
+});
+
+test('batalkan penjualan umum menandai penjualan batal', function () {
+    $penjualan = PenjualanUmum::create([
+        'no_penjualan' => 'PJ-0002',
+        'tanggal' => today(),
+        'status' => 'menunggu_bayar',
+    ]);
+    $tagihan = app(TagihanService::class)->susunFarmasi($penjualan);
+
+    app(TagihanService::class)->batalkan($tagihan, User::factory()->create(), 'Pembeli tidak kembali');
+
+    expect($tagihan->fresh()->status)->toBe('batal')
+        ->and($penjualan->fresh()->status)->toBe('batal');
+});

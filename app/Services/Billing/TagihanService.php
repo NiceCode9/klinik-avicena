@@ -7,7 +7,9 @@ use App\Models\Billing\Tagihan;
 use App\Models\Billing\TagihanDetail;
 use App\Models\Lab\PermintaanDetail;
 use App\Models\Registrasi\Kunjungan;
+use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
+use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -155,6 +157,44 @@ class TagihanService
         });
     }
 
+    public function batalkan(Tagihan $tagihan, User $oleh, string $alasan): Tagihan
+    {
+        return DB::transaction(function () use ($tagihan, $oleh, $alasan) {
+            $terkunci = Tagihan::whereKey($tagihan->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status === 'lunas') {
+                throw new DataTerkunciException('Tagihan sudah lunas dan tidak dapat dibatalkan.');
+            }
+
+            if ($terkunci->status === 'batal') {
+                throw new InvalidArgumentException('Tagihan sudah dibatalkan.');
+            }
+
+            if ($terkunci->pembayaran()->exists()) {
+                throw new InvalidArgumentException('Tagihan yang sudah memiliki pembayaran tidak dapat dibatalkan.');
+            }
+
+            $alasan = trim($alasan);
+
+            if ($alasan === '') {
+                throw new InvalidArgumentException('Alasan pembatalan wajib diisi.');
+            }
+
+            $terkunci->update(['status' => 'batal']);
+
+            if ($terkunci->penjualan_umum_id !== null) {
+                PenjualanUmum::whereKey($terkunci->penjualan_umum_id)->update(['status' => 'batal']);
+            }
+
+            LogAktivitas::catat($oleh, 'batalkan_tagihan', 'bil_tagihan', $terkunci->id, [
+                'alasan' => $alasan,
+                'total' => (string) $terkunci->total,
+            ]);
+
+            return $terkunci->refresh();
+        });
+    }
+
     public function lunas(Tagihan $tagihan): bool
     {
         if ($tagihan->status === 'lunas') {
@@ -170,7 +210,7 @@ class TagihanService
     {
         $tagihan = Tagihan::where(['kunjungan_id' => $kunjungan->id, 'jenis' => 'lab'])->lockForUpdate()->first();
 
-        if ($tagihan === null) {
+        if ($tagihan === null || $tagihan->status === 'batal') {
             return;
         }
 
@@ -186,7 +226,7 @@ class TagihanService
             ->lockForUpdate()
             ->first();
 
-        if ($tagihan === null || $tagihan->status === 'lunas' || $tagihan->pembayaran()->exists()) {
+        if ($tagihan === null || $tagihan->status === 'lunas' || $tagihan->status === 'batal' || $tagihan->pembayaran()->exists()) {
             return;
         }
 
@@ -280,6 +320,10 @@ class TagihanService
 
     private function pastikanBelumLunas(Tagihan $tagihan): void
     {
+        if ($tagihan->status === 'batal') {
+            throw new DataTerkunciException('Tagihan yang sudah dibatalkan tidak dapat disusun ulang.');
+        }
+
         // Tagihan kosong bertotal 0 tidak dianggap terkunci sampai ada pembayaran nyata.
         if ($tagihan->status === 'lunas' || $tagihan->pembayaran()->exists()) {
             throw new DataTerkunciException('Tagihan yang sudah lunas tidak dapat disusun ulang.');
