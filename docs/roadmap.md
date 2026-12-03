@@ -161,8 +161,8 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 **Status 3 Des 2026**: pembatalan tagihan selesai: `TagihanService::batalkan` final untuk tagihan belum bayar tanpa pembayaran, izin `hapus` per kasir, tagihan batal tidak menahan kunjungan dan tidak dapat dibayar/disusun ulang; tes service, sinkron, retur, dan UI hijau.
 
 **Utang teknis Fase 6 (review 3 Des 2026, bukan blocker)**:
-- Pembayaran dengan `shift_id` NULL tidak muncul di rekap shift; verifikasi/backfill data lama.
-- `belum_dibayar` memakai `jumlah_bayar` bruto; ganti ke `jumlah_bayar - kembalian` bila ada data manual.
+- Pembayaran dengan `shift_id` NULL: dicek 3 Des 2026, 0 baris. Buka kembali bila ada data lama tanpa shift.
+- `belum_dibayar` memakai `jumlah_bayar` bruto: dicek 3 Des 2026, 0 pembayaran berkembalian pada tagihan belum lunas. Aman sampai ada data manual.
 - Laporan setoran memanggil `rekap()` per shift (N+1, dibatasi 50 shift); rapikan bila rentang melebar.
 - Urutan lock `batalkan` (tagihan dulu) berbanding `susunFarmasi` (penjualan dulu); tambah retry bila deadlock muncul di log.
 - Form pembatalan terbuka untuk tagihan yang sudah punya pembayaran; tambah guard bila UX dianggap mengganggu.
