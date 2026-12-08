@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\SimpanPemeriksaanLabRequest;
+use App\Models\Master\ParameterLab;
 use App\Models\Master\PemeriksaanLab;
 use App\Services\Master\PemeriksaanLabService;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +33,9 @@ class PemeriksaanLabController extends Controller implements HasMiddleware
 
     public function create(): View
     {
-        return view('master.pemeriksaan_lab.create');
+        return view('master.pemeriksaan_lab.create', [
+            'parameterKatalog' => ParameterLab::orderBy('nama_parameter')->get(),
+        ]);
     }
 
     public function store(SimpanPemeriksaanLabRequest $request, PemeriksaanLabService $layanan): RedirectResponse
@@ -44,8 +47,13 @@ class PemeriksaanLabController extends Controller implements HasMiddleware
 
     public function edit(PemeriksaanLab $pemeriksaanLab): View
     {
+        $pemeriksaanLab->load('parameterLab');
+
         return view('master.pemeriksaan_lab.edit', [
-            'pemeriksaanLab' => $pemeriksaanLab->load('parameterLab'),
+            'pemeriksaanLab' => $pemeriksaanLab,
+            'parameterKatalog' => ParameterLab::whereNotIn('id', $pemeriksaanLab->parameterLab->pluck('id'))
+                ->orderBy('nama_parameter')
+                ->get(),
         ]);
     }
 

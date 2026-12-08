@@ -23,7 +23,7 @@ Klinik dengan ERM, e-resep, dan laboratorium. Akun SATUSEHAT klinik menampilkan 
 1. **Simpan lokal dulu, kirim belakangan.** Request web tidak menunggu API.
 2. **Idempotent & bisa di-PUT.** Setiap resource yang berhasil menyimpan `ihs_id`; pembaruan memakai ID itu.
 3. **Event, bukan panggilan langsung.** Service domain memancarkan event `afterCommit`; listener SATUSEHAT membuat baris `sts_sinkronisasi` + job. ERM/Lab/Apotek bisa selesai dan dites tanpa SATUSEHAT.
-4. **Urutan ditentukan ketergantungan** (`sts_sinkronisasi.bergantung_pada_id`).
+4. **Urutan ditentukan ketergantungan** (`sts_sinkronisasi_dependen`: satu baris boleh menunggu beberapa induk).
 5. **Waktu dikirim UTC+00** (WIB dikurangi 7 jam); tanggal tidak boleh sebelum 3 Juni 2014 (aturan dokumentasi resmi).
 
 ## 3. Siklus Encounter
@@ -35,8 +35,9 @@ Klinik dengan ERM, e-resep, dan laboratorium. Akun SATUSEHAT klinik menampilkan 
 | Pemeriksaan selesai + cara keluar | `PemeriksaanSelesai`   | PUT Encounter (cara keluar + diagnosis; menunggu Condition berhasil)                                              | `finished`       |
 
 - `statusHistory` dibentuk dari `reg_kunjungan_riwayat_status`; `period.start/end` dari `waktu_mulai/waktu_selesai`; `serviceType` dari `mtr_poli.kode_tipe_pelayanan`; `location` dari `mtr_poli.ihs_location_id`; `class` rawat jalan = AMB (kode resmi: verifikasi).
-- `cara keluar` diambil dari `reg_kunjungan.kode_cara_keluar` (diisi dokter saat pemeriksaan difinalkan, D41). Encounter `finished` dikirim saat `PemeriksaanSelesai`, bukan saat kunjungan `selesai`; pembayaran farmasi/lab (D37–D43) tidak memengaruhi kiriman SATUSEHAT.
-- Lab mandiri & apotek umum membuat Encounter sendiri; praktisi = dokter lab (`lab_permintaan.dokter_id`) / apoteker (`mtr_nakes`).
+- **Kunjungan non-poli**: `lab_mandiri` memakai poli `LAB` untuk `serviceType` dan `location`; `apotek_umum` memakai `config('satusehat.service_type_apotek')` (verifikasi) dan `mtr_lokasi` kode `APT`. Kosong → gagal permanen, jangan menebak.
+- `cara keluar` diambil dari `reg_kunjungan.kode_cara_keluar`. Kolom itu berisi **kunci internal** `pulang|dirujuk|kontrol_lagi`, bukan kode terminologi; builder memetakan lewat `config('satusehat.cara_keluar')`. Peta kosong → gagal permanen (verifikasi kode resmi dulu). Encounter `finished` dikirim saat `PemeriksaanSelesai`, bukan saat kunjungan `selesai`; pembayaran farmasi/lab (D37–D43) tidak memengaruhi kiriman SATUSEHAT.
+- Lab mandiri & apotek umum membuat Encounter sendiri; praktisi = dokter lab (`lab_permintaan.dokter_id`) / apoteker lewat `apt_penjualan_umum.petugas_id` → `mtr_nakes.pengguna_id`; tanpa IHS → gagal permanen.
 
 ## 4. Event & ketergantungan (graf)
 
@@ -46,15 +47,16 @@ Encounter(arrived) ─► Encounter(in-progress) ─► Encounter(finished)
      ├─► Observation TTV                              (induk: Encounter)
      ├─► ServiceRequest ─► Specimen ─► Observation(hasil)   (induk: Encounter)
      ├─► Condition (diagnosis)                         (induk: Encounter arrived; dipakai PUT finished)
-     └─► Composition  ◄── Encounter + Observation + ServiceRequest + Specimen (dikirim TERAKHIR)
+     └─► Composition  ◄── Encounter(finished) + Condition + Observation + ServiceRequest + Specimen (dipicu KunjunganSelesai, dikirim TERAKHIR)
 ```
 
-Event: `KunjunganDidaftarkan`, `TtvDisimpan`, `PemeriksaanDimulai`, `PemeriksaanSelesai`, `LabDiminta`, `SpesimenDiambil`, `LabDikunci`. `ResepDiterbitkan` dan `ResepDiserahkan` tetap event domain, tetapi tidak punya listener SATUSEHAT selama Medication* di luar cakupan.
+Event: `KunjunganDidaftarkan`, `TtvDisimpan`, `PemeriksaanDimulai`, `PemeriksaanSelesai`, `KunjunganSelesai`, `LabDiminta`, `SpesimenDiambil`, `LabDikunci`. `KunjunganSelesai` (status kunjungan menjadi `selesai`) adalah pemicu Composition. `ResepDiterbitkan` dan `ResepDiserahkan` tetap event domain, tetapi tidak punya listener SATUSEHAT selama Medication* di luar cakupan.
 
-## 5. `sts_sinkronisasi` (satu baris = satu resource yang dikirim)
+## 5. `sts_sinkronisasi` (satu baris = satu kiriman)
 
-Kolom kunci: `jenis_resource`, `aksi` (POST/PUT), `referensi_tabel`+`referensi_id`+`sub_kunci` (mis. satu `reg_ttv` → beberapa Observation: sub_kunci `tekanan_darah`, `nadi`, `frekuensi_napas`, `suhu`, `berat_badan`, `tinggi_badan`, `saturasi_oksigen`, `gula_darah`, `skala_nyeri`), `status`, `bergantung_pada_id`, `ihs_id`, `jumlah_percobaan`, `payload`, `respons`, `pesan_galat`. Unik per `(jenis_resource, aksi, referensi_tabel, referensi_id, sub_kunci)`.
-`ihs_id` resource baru (ServiceRequest, Specimen, Observation, Composition) disimpan **di tabel ini**, bukan kolom baru di tabel domain. Encounter tetap juga di `reg_kunjungan.ihs_encounter_id`. `erm_diagnosis.ihs_condition_id` tidak diisi selama Condition di luar cakupan.
+Kolom kunci: `jenis_resource`, `aksi` (POST/PUT), `referensi_tabel`+`referensi_id`+`sub_kunci` (mis. satu `reg_ttv` → beberapa Observation: sub_kunci `tekanan_darah`, `nadi`, `frekuensi_napas`, `suhu`, `berat_badan`, `tinggi_badan`, `saturasi_oksigen`, `gula_darah`, `skala_nyeri`), `status` (`menunggu|berhasil|gagal`), `ihs_id`, `jumlah_percobaan`, `payload`, `respons`, `pesan_galat`. Unik per `(jenis_resource, aksi, referensi_tabel, referensi_id, sub_kunci)`. Satu baris boleh menunggu **lebih dari satu induk** lewat `sts_sinkronisasi_dependen`; kolom `bergantung_pada_id` sudah dihapus.
+
+Untuk Encounter, `sub_kunci` = tahap (`arrived`, `in-progress`, `finished`) supaya dua PUT tidak saling menimpa. `ihs_id` resource baru (ServiceRequest, Specimen, Observation, Composition) disimpan **di tabel ini**, bukan kolom baru di tabel domain. Encounter tetap juga di `reg_kunjungan.ihs_encounter_id`. Condition menyimpan `erm_diagnosis.ihs_condition_id` (D51).
 
 ## 6. Pemetaan data lokal → resource
 
@@ -64,18 +66,23 @@ Kolom kunci: `jenis_resource`, `aksi` (POST/PUT), `referensi_tabel`+`referensi_i
 | Practitioner                   | `mtr_dokter`, `mtr_nakes` `ihs_practitioner_id`    | —                                                 |
 | Location                       | `mtr_poli`, `mtr_lokasi` `ihs_location_id`         | —                                                 |
 | Encounter                      | `reg_kunjungan` + riwayat status                   | AMB, serviceType, cara keluar                     |
+| Condition (diagnosis)          | `erm_diagnosis` (ICD-10)                           | ICD-10                                            |
 | Observation TTV                | `reg_ttv` (TD, nadi, frekuensi napas, suhu, BB, TB, SpO2, gula darah, skala nyeri) | LOINC (konstanta di `config/satusehat.php`), UCUM |
 | ServiceRequest                 | `lab_permintaan_detail` — **satu per kode**        | LOINC `mtr_pemeriksaan_lab.kode_loinc`            |
-| Specimen                       | `lab_spesimen`                                     | SNOMED CT `kode_spesimen`                         |
+| Specimen                       | `lab_spesimen` (induk = Encounter)                 | SNOMED CT `kode_spesimen`                         |
 | Observation hasil              | `lab_hasil` ← `mtr_parameter_lab`                  | LOINC parameter, UCUM, interpretasi               |
 | Composition                    | Encounter + Observation + ServiceRequest + Specimen + SOAP | LOINC (`Composition.type`, section)     |
 
-Dipetakan (D51): Condition dari `erm_diagnosis` (ICD-10, tanpa keluhan utama, Q26). Tidak dipetakan selama D33 berlaku: Medication/MedicationRequest (`erm_resep_item`), MedicationDispense (`apt_pengeluaran_resep`). Diagnosis dan obat tetap tersimpan lokal dan masuk narasi SOAP/Composition.
+Dipetakan (D51): Condition dari `erm_diagnosis` (ICD-10, tanpa keluhan utama, Q26). Tidak dipetakan selama D33 berlaku: Medication/MedicationRequest (`erm_resep_item`), MedicationDispense (`apt_pengeluaran_resep`). Diagnosis dan obat tetap tersimpan lokal; diagnosis masuk Condition **dan** narasi SOAP/Composition, obat masuk narasi.
+
+Catatan Specimen: `lab_spesimen` milik `lab_permintaan`, dan satu spesimen bisa ditautkan ke beberapa `lab_permintaan_detail`. Karena itu **induk sinkronisasi Specimen = Encounter**, bukan satu ServiceRequest; referensi `Specimen.request` diisi dari semua detail yang tertaut saat kirim. Spesimen dengan `kode_spesimen = 'UNSPECIFIED'` atau bukan kode SNOMED → gagal permanen berpesan jelas (jangan mengirim kode palsu).
 
 ## 7. Composition (resume medis)
 
-- Dikirim **terakhir** per kunjungan, **satu payload** yang memuat section berisi referensi ke resource yang sudah punya ID (Encounter, Observation, ServiceRequest, Specimen) dan/atau narasi.
-- Diagnosis (ICD-10) dan obat (e-resep) masuk sebagai **narasi** section, bukan referensi Condition/MedicationRequest, selama D33 berlaku.
+- Dikirim **terakhir** per kunjungan, **satu payload** yang memuat section berisi referensi ke resource yang sudah punya ID (Encounter, Condition, Observation, ServiceRequest, Specimen) dan/atau narasi.
+- Pemicu: event `KunjunganSelesai` (status kunjungan menjadi `selesai`). Saat itu semua permintaan lab sudah terkunci dan tagihan sudah beres, jadi hasil lab sudah tersedia. Composition tidak dibuat untuk kunjungan `batal`.
+- Dependensi: menunggu Encounter `finished`, semua Condition, Observation TTV, ServiceRequest, Specimen, dan Observation hasil yang terkait. Induk yang masih `menunggu` menahan; induk `gagal` **tidak** menahan (D27) — alasan dicatat di `pesan_galat`.
+- Diagnosis (ICD-10) merujuk **Condition** yang sudah berhasil (D51). Obat (e-resep) tetap masuk sebagai **narasi** section selama D33 berlaku.
 - `Composition.type` di halaman resmi saat ini memakai LOINC `88645-7`; PDF playbook lama memakai `18842-5` → **ikuti halaman resmi terbaru**, verifikasi saat implementasi.
 - Section wajib dan format narasi: baca halaman Composition + Bab "Pengiriman Data Resume Medis" pada modul Rawat Jalan; catat di `satusehat-payload-composition.md`.
 - Hanya dibuat bila ada isi; narasi bisa diambil dari SOAP (S, O, A, P) sehingga SOAP berbasis teks tetap berguna.
@@ -83,8 +90,8 @@ Dipetakan (D51): Condition dari `erm_diagnosis` (ICD-10, tanpa keluhan utama, Q2
 
 ## 8. Job, retry, error
 
-- Antrean `satusehat`; `tries = 3`, `backoff = [60, 300, 900]` detik; `ShouldBeUnique` per baris `sts_sinkronisasi`; sebelum dikirim, job memeriksa induk (`bergantung_pada_id`) sudah `berhasil` — jika belum, `release()` dengan jeda (tidak menghitung sebagai percobaan gagal).
-- Gagal 3x → `failed_jobs` + status `gagal` + pesan galat + notifikasi admin; **Manual Re-sync** mengembalikan ke `menunggu` (satuan/massal) tanpa menggandakan resource yang sudah berhasil.
+- Antrean `satusehat`; `tries = 4` (3 retry), `backoff = [60, 300, 900]` detik; `ShouldBeUnique` per baris `sts_sinkronisasi`; sebelum dikirim, job memeriksa **semua** baris di `sts_sinkronisasi_dependen` — ada yang `menunggu` → `release()` dengan jeda (tidak menghitung percobaan gagal); ada yang `gagal` → anak ditandai `gagal` dengan pesan "induk gagal", **kecuali Composition** (D27) yang tetap dikirim dengan resource yang tersedia.
+- Gagal setelah 3 retry (4 percobaan) → `failed_jobs` + status `gagal` + pesan galat + notifikasi admin; **Manual Re-sync** mengembalikan ke `menunggu` (satuan/massal) tanpa menggandakan resource yang sudah berhasil.
 - **[USULAN]** 5xx/timeout/401 → retry; 4xx validasi → langsung `gagal` (simpan pesan agar bisa diperbaiki lalu Re-sync).
 - **Prasyarat tidak lengkap** (pemeriksaan lab tanpa LOINC/spesimen, nakes tanpa IHS) → status `gagal` dengan pesan jelas, bukan error umum. Laporan "master belum terpetakan" (menu `satusehat.pemetaan`) membantu staf melengkapi.
 - Payload/respons = data pribadi: tidak di-log, akses terbatas.

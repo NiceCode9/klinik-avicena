@@ -2,6 +2,7 @@
 
 namespace App\Services\Registrasi;
 
+use App\Events\KunjunganSelesai;
 use App\Models\Billing\Tagihan;
 use App\Models\Lab\Permintaan;
 use App\Models\Registrasi\Kunjungan;
@@ -85,6 +86,10 @@ class StatusKunjunganService
             LogAktivitas::catat($oleh, 'ubah_status_kunjungan', 'reg_kunjungan', $terkunci->id, [
                 'status' => $status,
             ]);
+
+            if ($status === 'selesai') {
+                KunjunganSelesai::dispatch($terkunci);
+            }
 
             return $terkunci->refresh();
         });

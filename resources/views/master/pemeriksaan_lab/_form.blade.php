@@ -50,6 +50,18 @@
 
 <div class="row">
     <div class="col-md-4 mb-3">
+        <label for="bidang" class="form-label">Bidang (opsional)</label>
+        <input type="text" id="bidang" name="bidang" maxlength="50"
+            class="form-control @error('bidang') is-invalid @enderror"
+            value="{{ old('bidang', $pemeriksaanLab->bidang ?? '') }}">
+        @error('bidang')
+            <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-3">
         <label for="kode_loinc" class="form-label">Kode LOINC (opsional)</label>
         <input type="text" id="kode_loinc" name="kode_loinc" maxlength="20"
             class="form-control @error('kode_loinc') is-invalid @enderror"
@@ -114,7 +126,22 @@
 </div>
 
 <h6 class="mt-3 mb-1">Parameter Pemeriksaan</h6>
-<p class="text-muted small mb-2">Urutan parameter mengikuti urutan baris. Baris dengan nama kosong diabaikan.</p>
+<p class="text-muted small mb-2">Urutan mengikuti urutan baris; baris bernama kosong diabaikan. Pilih parameter yang sudah ada dari katalog agar tidak dibuat dobel. Mengubah baris yang dipakai bersama akan mengubah panel lain juga.</p>
+
+@php($katalog = $parameterKatalog ?? collect())
+@if ($katalog->isNotEmpty())
+    <div class="mb-3">
+        <label for="parameter_ids" class="form-label">Tambah parameter dari katalog</label>
+        <select name="parameter_ids[]" id="parameter_ids" multiple class="form-select" style="height:140px">
+            @foreach ($katalog as $itemKatalog)
+                <option value="{{ $itemKatalog->id }}" @selected(in_array($itemKatalog->id, (array) old('parameter_ids', [])))>
+                    {{ $itemKatalog->nama_parameter }}@if ($itemKatalog->satuan) — {{ $itemKatalog->satuan }}@endif
+                </option>
+            @endforeach
+        </select>
+        <div class="form-text">Pilih satu atau beberapa parameter yang sudah ada.</div>
+    </div>
+@endif
 
 <div class="table-responsive">
     <table class="table table-sm align-middle" id="tabel-parameter">

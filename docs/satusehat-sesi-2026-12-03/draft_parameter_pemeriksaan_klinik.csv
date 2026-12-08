@@ -1,87 +1,59 @@
-kode_pemeriksaan;nama_parameter;model_hitung;satuan;normal_laki;normal_perempuan;keterangan_rujukan;urutan;catatan
-DL;Hemoglobin;Antara Sama Dengan;g/dL;13.4 - 17.7;11.4 - 15.1;;1;
-DL;Lekosit;Antara Sama Dengan;mg/dL;4700 - 10300;4300 - 11300;;2;Satuan sumber mg/dL - cek apakah seharusnya /uL
-DL;Trombosit;Antara Sama Dengan;/mm3;150000 - 450000;150000 - 450000;;3;
-DL;HCT;Antara Sama Dengan;%;35 - 54;35 - 54;;4;
-DL;LED;Antara Sama Dengan;/jam;0 - 15;0 - 15;;5;
-DL;Eosinofil;Antara Sama Dengan;%;1 - 3;1 - 3;;6;Subjudul HITUNG JENIS di sumber tidak dijadikan parameter
-DL;Basofil;Antara Sama Dengan;%;0 - 1;0 - 1;;7;
-DL;Neutrofil;Antara Sama Dengan;%;50 - 70;50 - 70;;8;
-DL;Limfosit;Antara Sama Dengan;%;17 - 48;17 - 48;;9;
-DL;Monosit;Antara Sama Dengan;%;4 - 10;4 - 10;;10;
-GDS;Sewaktu;Lebih Kecil Dari;mg/dL;< 170;< 170;;1;
-GDP;Glucosa Puasa;Antara Sama Dengan;mg/dL;70 - 110;70 - 110;;1;
-HBA1C;HbA-1C;Antara Sama Dengan;%;4.2 - 6.2;4.2 - 6.2;;1;
-FL;SGOT;Lebih Kecil Dari;U/L;< 37;< 31;;1;
-FL;SGPT;Lebih Kecil Dari;U/L;< 42;< 32;;2;
-FL;Albumin;Antara Sama Dengan;g/dL;3.8 - 5.1;3.8 - 5.1;;3;
-FL;Globulin;Antara Sama Dengan;mg/dL;0.3 - 3.6;0.3 - 3.6;;4;
-FL;Billirubin Total;Lebih Kecil Dari;mg/dL;< 1.1;< 1.1;;5;
-FL;Billirubin Direct;Antara Sama Dengan;mg/dL;0.2 - 0.52;0.2 - 0.52;;6;
-FL;Billirubin Indirect;Antara Sama Dengan;mg/dL;0.36 - 0.96;0.36 - 0.96;;7;
-FL;Protein Total;Antara Sama Dengan;U/L;6.6 - 8.7;6.6 - 8.7;;8;Satuan sumber U/L - cek apakah seharusnya g/dL
-FL;Gamma GT;Antara Sama Dengan;U/L;11 - 50;7 - 22;;9;
-FG;Ureum;Antara Sama Dengan;mg/dL;10 - 50;10 - 50;;1;
-FG;Serum Creatinin;Antara Sama Dengan;mg/dL;0.8 - 1.52;0.67 - 1.19;;2;
-FG;Uric Acid;Antara Sama Dengan;mg/dL;3.4 - 7;2.4 - 5.7;;3;
-LL;Cholesterol Total;Lebih Kecil Dari;mg/dL;< 200;< 200;;1;
-LL;HDL Cholesterol;Lebih Besar Dari;mg/dL;> 55;> 55;;2;
-LL;LDL Cholesterol;Lebih Kecil Dari;mg/dL;< 150;< 150;;3;
-LL;Trigliserida;Lebih Kecil Dari;mg/dL;< 150;< 150;;4;
-LL;Lipid Total;Antara Sama Dengan;mg/dL;450 - 1000;450 - 1000;;5;
-FAE;Makroskopis;Text;;;;;;1;
-FAE;Warna;Text;;;;;;2;
-FAE;Konsistensi;Text;;;;;;3;
-FAE;Darah;Text;;;;;;4;
-FAE;Lendir;Text;;;;;;5;
-FAE;Bau;Text;;;;;;6;
-FAE;Epithel;Antara Sama Dengan;/lpk;0 - 2;0 - 2;;7;
-FAE;Eritrosit;Antara Sama Dengan;/lpb;0 - 1;0 - 1;;8;
-FAE;Leukosit;Antara Sama Dengan;/lpb;0 - 2;0 - 2;;9;
-FAE;Sisa Makanan;Text;;;;;;10;
-FAE;Kristal;Text;;;;;;11;
-FAE;Amorph;Text;;;;;;12;
-FAE;Telur;Text;;;;;;13;
-FAE;Kista;Text;;;;;;14;
-FAE;Amoeba;Text;;;;;;15;
-FAE;Lain-lain;Text;;;;;;16;
-FAE;Sisa Serat Otot Polos;Text;;;;;;17;
-WIDAL;Typi O;Text;;;;Negatif;1;
-WIDAL;Typi H;Text;;;;Negatif;2;
-WIDAL;Paratypi A;Text;;;;Negatif;3;
-WIDAL;Paratypi B;Text;;;;Negatif;4;
-FT4;FT-4 (Free T-4);Antara Sama Dengan;ng/dl;0.8 - 2;0.8 - 2;;1;
-TSH;TSHS;Antara Sama Dengan;mIU/L;0.4 - 6.2;0.4 - 6.2;;1;
-ANA;ANA TEST;Lebih Kecil Dari;UNITS;< 20;< 20;;1;
-AFP;AFP;Lebih Kecil Dari;ng/dl;< 8.5;< 8.5;;1;
-CA125;Ca-125;Lebih Kecil Dari;U/ml;< 35;< 35;;1;
-PSA;PSA;Lebih Kecil Dari;ng/dl;< 4;< 4;;1;
-CEA;CEA;Text;;;;Perokok: < 10 ng/ml | Non Perokok: < 5 ng/ml;1;
-EL;Calcium;Antara Sama Dengan;mg/dl;8.1 - 10.4;8.1 - 10.4;;1;
-EL;Chlorida;Antara Sama Dengan;mMol/L;98 - 107;98 - 107;;2;
-EL;Kalium;Antara Sama Dengan;mEq/L;3.5 - 5.3;3.5 - 5.3;;3;
-EL;Natrium;Antara Sama Dengan;mMol/L;135 - 148;135 - 148;;4;
-KPTT;KPTT;Text;detik;;;;35-45 detik (selisih 7 dtk dari kontrol);1;
-PPT;PPT;Text;detik;;;;11 - 13 detik (selisih 2 dtk dari kontrol);1;
-CT;Waktu Pembekuan (CT);Text;Menit;;;;6 - 12 Menit;1;
-BT;Waktu Pendarahan (BT);Text;Menit;;;;1 - 3 Menit;1;
-GOLDAR;Golongan darah;Text;;;;;;1;
-HAPUSAN;Eritrosit;Text;;;;;;1;
-HAPUSAN;Lekosit;Text;;;;;;2;
-HAPUSAN;Trombosit;Text;;;;;;3;
-HAPUSAN;Kesan;Text;;;;;;4;
-HB;Hemoglobin;Antara Sama Dengan;g/dL;11.4 - 19;11.4 - 19;;1;Duplikat parameter Darah Lengkap
-HJ;Eosinofil;Antara Sama Dengan;%;1 - 3;1 - 3;;1;Duplikat parameter Darah Lengkap
-HJ;Basofil;Antara Sama Dengan;%;0 - 1;0 - 1;;2;Duplikat parameter Darah Lengkap
-HJ;Neutrofil;Antara Sama Dengan;%;50 - 70;50 - 70;;3;Duplikat parameter Darah Lengkap
-HJ;Limfosit;Antara Sama Dengan;%;17 - 48;17 - 48;;4;Duplikat parameter Darah Lengkap
-HJ;Monosit;Antara Sama Dengan;%;4 - 10;4 - 10;;5;Duplikat parameter Darah Lengkap
-EOS;Eosinofil;Antara Sama Dengan;/cmm;25 - 450;25 - 450;;1;Berbeda dari Eosinofil dalam hitung jenis
-T3;T3;Antara Sama Dengan;ng/ml;0.69 - 2.02;0.69 - 2.02;;1;
-T4;T4;Antara Sama Dengan;mikrogram/dl;4.4 - 10.8;4.8 - 10.8;;1;
-FT3;TF-3 (Free T-3);Text;;;;;;1;Sumber tidak punya rentang
-HBSAG;Hbs Ag;Text;;;;Positif: Index > 1.1 | Negatif: Index < 0.9;1;
-HBSAG;Anti Hbs Ag Titer;Text;;;;Positif > 10,0 mIU/ml | Negatif < 10,0 mIU/ml;2;
-TUBEX;IGM Salmonella (Tubex TF);Text;;;;Score 0-2: Negatif | 3: Border Line | 4: Weak Positif | 6-10: Positif;1;
-MCA;M.C.A.;Text;;;;;;1;Sumber tidak punya rentang
-GD2PP;Glucosa 2 Jam PP;Lebih Kecil Dari;mg/dL;< 125;< 125;;1;
+﻿"kode_parameter";"nama_parameter";"nama_sumber";"model_hitung";"satuan";"normal_laki";"normal_perempuan";"keterangan_rujukan";"catatan"
+"HEMOGLOBIN";"Hemoglobin";"Hemoglobin";"Antara Sama Dengan";"g/dL";"13.4 - 17.7";"11.4 - 15.1";"";"Panel sumber: DL"
+"LEKOSIT";"Lekosit";"Lekosit";"Antara Sama Dengan";"mg/dL";"4700 - 10300";"4300 - 11300";"";"Satuan sumber mg/dL - cek apakah seharusnya /uL"
+"TROMBOSIT";"Trombosit";"Trombosit";"Antara Sama Dengan";"/mm3";"150000 - 450000";"150000 - 450000";"";"Panel sumber: DL"
+"HCT";"HCT";"HCT";"Antara Sama Dengan";"%";"35 - 54";"35 - 54";"";"Panel sumber: DL"
+"LED";"LED";"LED";"Antara Sama Dengan";"/jam";"0 - 15";"0 - 15";"";"Panel sumber: DL"
+"EOSINOFIL";"Eosinofil";"Eosinofil";"Antara Sama Dengan";"%";"1 - 3";"1 - 3";"";"Subjudul HITUNG JENIS di sumber tidak dijadikan parameter"
+"BASOFIL";"Basofil";"Basofil";"Antara Sama Dengan";"%";"0 - 1";"0 - 1";"";"Panel sumber: DL"
+"NEUTROFIL";"Neutrofil";"Neutrofil";"Antara Sama Dengan";"%";"50 - 70";"50 - 70";"";"Panel sumber: DL"
+"LIMFOSIT";"Limfosit";"Limfosit";"Antara Sama Dengan";"%";"17 - 48";"17 - 48";"";"Panel sumber: DL"
+"MONOSIT";"Monosit";"Monosit";"Antara Sama Dengan";"%";"4 - 10";"4 - 10";"";"Panel sumber: DL"
+"SEWAKTU";"Sewaktu";"Sewaktu";"Lebih Kecil Dari";"mg/dL";"< 170";"< 170";"";"Panel sumber: GDS"
+"GLUCOSA_PUASA";"Glucosa Puasa";"Glucosa Puasa";"Antara Sama Dengan";"mg/dL";"70 - 110";"70 - 110";"";"Panel sumber: GDP"
+"HBA_1C";"HbA-1C";"HbA-1C";"Antara Sama Dengan";"%";"4.2 - 6.2";"4.2 - 6.2";"";"Panel sumber: HBA1C"
+"SGOT";"SGOT";"SGOT";"Lebih Kecil Dari";"U/L";"< 37";"< 31";"";"Panel sumber: FL"
+"SGPT";"SGPT";"SGPT";"Lebih Kecil Dari";"U/L";"< 42";"< 32";"";"Panel sumber: FL"
+"ALBUMIN";"Albumin";"Albumin";"Antara Sama Dengan";"g/dL";"3.8 - 5.1";"3.8 - 5.1";"";"Panel sumber: FL"
+"GLOBULIN";"Globulin";"Globulin";"Antara Sama Dengan";"mg/dL";"0.3 - 3.6";"0.3 - 3.6";"";"Panel sumber: FL"
+"BILLIRUBIN_TOTAL";"Billirubin Total";"Billirubin Total";"Lebih Kecil Dari";"mg/dL";"< 1.1";"< 1.1";"";"Panel sumber: FL"
+"BILLIRUBIN_DIRECT";"Billirubin Direct";"Billirubin Direct";"Antara Sama Dengan";"mg/dL";"0.2 - 0.52";"0.2 - 0.52";"";"Panel sumber: FL"
+"BILLIRUBIN_INDIRECT";"Billirubin Indirect";"Billirubin Indirect";"Antara Sama Dengan";"mg/dL";"0.36 - 0.96";"0.36 - 0.96";"";"Panel sumber: FL"
+"PROTEIN_TOTAL";"Protein Total";"Protein Total";"Antara Sama Dengan";"U/L";"6.6 - 8.7";"6.6 - 8.7";"";"Satuan sumber U/L - cek apakah seharusnya g/dL"
+"GAMMA_GT";"Gamma GT";"Gamma GT";"Antara Sama Dengan";"U/L";"11 - 50";"7 - 22";"";"Panel sumber: FL"
+"UREUM";"Ureum";"Ureum";"Antara Sama Dengan";"mg/dL";"10 - 50";"10 - 50";"";"Panel sumber: FG"
+"SERUM_CREATININ";"Serum Creatinin";"Serum Creatinin";"Antara Sama Dengan";"mg/dL";"0.8 - 1.52";"0.67 - 1.19";"";"Panel sumber: FG"
+"URIC_ACID";"Uric Acid";"Uric Acid";"Antara Sama Dengan";"mg/dL";"3.4 - 7";"2.4 - 5.7";"";"Panel sumber: FG"
+"CHOLESTEROL_TOTAL";"Cholesterol Total";"Cholesterol Total";"Lebih Kecil Dari";"mg/dL";"< 200";"< 200";"";"Panel sumber: LL"
+"HDL_CHOLESTEROL";"HDL Cholesterol";"HDL Cholesterol";"Lebih Besar Dari";"mg/dL";"> 55";"> 55";"";"Panel sumber: LL"
+"LDL_CHOLESTEROL";"LDL Cholesterol";"LDL Cholesterol";"Lebih Kecil Dari";"mg/dL";"< 150";"< 150";"";"Panel sumber: LL"
+"TRIGLISERIDA";"Trigliserida";"Trigliserida";"Lebih Kecil Dari";"mg/dL";"< 150";"< 150";"";"Panel sumber: LL"
+"LIPID_TOTAL";"Lipid Total";"Lipid Total";"Antara Sama Dengan";"mg/dL";"450 - 1000";"450 - 1000";"";"Panel sumber: LL"
+"MAKROSKOPIS";"Makroskopis";"Makroskopis";"Text";"";"";"";"";"1"
+"WARNA";"Warna";"Warna";"Text";"";"";"";"";"2"
+"KONSISTENSI";"Konsistensi";"Konsistensi";"Text";"";"";"";"";"3"
+"DARAH";"Darah";"Darah";"Text";"";"";"";"";"4"
+"LENDIR";"Lendir";"Lendir";"Text";"";"";"";"";"5"
+"BAU";"Bau";"Bau";"Text";"";"";"";"";"6"
+"EPITHEL";"Epithel";"Epithel";"Antara Sama Dengan";"/lpk";"0 - 2";"0 - 2";"";"Panel sumber: FAE"
+"ERITROSIT";"Eritrosit";"Eritrosit";"Antara Sama Dengan";"/lpb";"0 - 1";"0 - 1";"";"Panel sumber: FAE"
+"LEUKOSIT";"Leukosit";"Leukosit";"Antara Sama Dengan";"/lpb";"0 - 2";"0 - 2";"";"Panel sumber: FAE"
+"SISA_MAKANAN";"Sisa Makanan";"Sisa Makanan";"Text";"";"";"";"";"10"
+"KRISTAL";"Kristal";"- Kristal";"Text";"";"";"";"";"11"
+"AMORPH";"Amorph";"- Amorph";"Text";"";"";"";"";"12"
+"TELUR";"Telur";"- Telur";"Text";"";"";"";"";"13"
+"KISTA";"Kista";"- Kista";"Text";"";"";"";"";"14"
+"AMOEBA";"Amoeba";"- Amoeba";"Text";"";"";"";"";"15"
+"LAIN_LAIN";"Lain-lain";"Lain- Lain";"Text";"";"";"";"";"16"
+"SISA_SERAT_OTOT_POLOS";"Sisa Serat Otot Polos";"Sisa Serat Otot Polos";"Text";"";"";"";"";"17"
+"TYPI_O";"Typi O";"Typi O";"Text";"";"";"";"Negatif";"Panel sumber: WIDAL"
+"TYPI_H";"Typi H";"Typi H";"Text";"";"";"";"Negatif";"Panel sumber: WIDAL"
+"PARATYPI_A";"Paratypi A";"Paratypi A";"Text";"";"";"";"Negatif";"Panel sumber: WIDAL"
+"PARATYPI_B";"Paratypi B";"Paratypi B";"Text";"";"";"";"Negatif";"Panel sumber: WIDAL"
+"FT_4_FREE_T_4";"FT-4 (Free T-4)";"FT-4 ( Free T - 4 )";"Antara Sama Dengan";"ng/dl";"0.8 - 2";"0.8 - 2";"";"Panel sumber: FT4"
+"TSHS";"TSHS";"TSHS";"Antara Sama Dengan";"mIU/L";"0.4 - 6.2";"0.4 - 6.2";"";"Panel sumber: TSH"
+"ANA_TEST";"ANA TEST";"ANA TEST";"Lebih Kecil Dari";"UNITS";"< 20";"< 20";"";"Panel sumber: ANA"
+"AFP";"AFP";"AFP";"Lebih Kecil Dari";"ng/dl";"< 8.5";"< 8.5";"";"Panel sumber: AFP"
+"CA_125";"Ca-125";"Ca-125";"Lebih Kecil Dari";"U/ml";"< 35";"< 35";"";"Panel sumber: CA125"
+"PSA";"PSA";"PSA";"Lebih Kecil Dari";"ng/dl";"< 4";"< 4";"";"Panel sumber: PSA"
+"CEA";"CEA";"CEA";"Text";"";"";"";"Perokok : < 10 ng/mll | Non Perokok : < 5 ng/ml";"Panel sumber: CEA"

@@ -3,8 +3,7 @@
 namespace App\Models\SatuSehat;
 
 use App\Models\ModelDasar;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Sinkronisasi extends ModelDasar
 {
@@ -19,13 +18,23 @@ class Sinkronisasi extends ModelDasar
         ];
     }
 
-    public function induk(): BelongsTo
+    public function bergantungPada(): BelongsToMany
     {
-        return $this->belongsTo(self::class, 'bergantung_pada_id');
+        return $this->belongsToMany(
+            self::class,
+            'sts_sinkronisasi_dependen',
+            'sinkronisasi_id',
+            'bergantung_pada_id',
+        )->withTimestamps();
     }
 
-    public function dependen(): HasMany
+    public function dependen(): BelongsToMany
     {
-        return $this->hasMany(self::class, 'bergantung_pada_id');
+        return $this->belongsToMany(
+            self::class,
+            'sts_sinkronisasi_dependen',
+            'bergantung_pada_id',
+            'sinkronisasi_id',
+        )->withTimestamps();
     }
 }

@@ -50,11 +50,8 @@ class SpesimenController extends Controller implements HasMiddleware
         ]);
 
         $permintaan = Permintaan::findOrFail((int) $data['permintaan_id']);
-        $spesimen = $layanan->catat($permintaan, $data, $request->user());
-
-        foreach ($permintaan->permintaanDetail()->get() as $detail) {
-            $layanan->tautkan($detail, $spesimen);
-        }
+        $data['detail_ids'] = $permintaan->permintaanDetail()->pluck('id')->all();
+        $layanan->catat($permintaan, $data, $request->user());
 
         return redirect()->route('spesimen.index')->with('sukses', 'Pengambilan spesimen dicatat.');
     }

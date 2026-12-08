@@ -5,6 +5,7 @@ namespace App\Models\Master;
 use App\Models\Erm\RujukanLabDetail;
 use App\Models\Lab\PermintaanDetail;
 use App\Models\ModelDasar;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -22,9 +23,14 @@ class PemeriksaanLab extends ModelDasar
         ];
     }
 
-    public function parameterLab(): HasMany
+    public function parameterLab(): BelongsToMany
     {
-        return $this->hasMany(ParameterLab::class, 'pemeriksaan_lab_id');
+        return $this->belongsToMany(
+            ParameterLab::class,
+            'mtr_pemeriksaan_lab_parameter',
+            'pemeriksaan_lab_id',
+            'parameter_lab_id',
+        )->withPivot('urutan')->withTimestamps()->orderByPivot('urutan');
     }
 
     public function rujukanLabDetail(): HasMany

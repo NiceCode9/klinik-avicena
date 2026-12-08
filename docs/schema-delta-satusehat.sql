@@ -112,3 +112,7 @@ ALTER TABLE sts_sinkronisasi
   ADD COLUMN bergantung_pada_id BIGINT UNSIGNED NULL COMMENT 'baris sinkronisasi induk yang harus berhasil dulu' AFTER status,
   ADD UNIQUE KEY uk_sts_sinkronisasi_ref (jenis_resource, aksi, referensi_tabel, referensi_id, sub_kunci),
   ADD CONSTRAINT fk_sts_sinkronisasi_induk FOREIGN KEY (bergantung_pada_id) REFERENCES sts_sinkronisasi (id);
+
+-- Snapshot 21 Okt 2026. Migration 2026_12_08_000001 menghapus bergantung_pada_id
+-- dan menambah tabel sts_sinkronisasi_dependen; jalankan migration, bukan hanya skrip ini.
+

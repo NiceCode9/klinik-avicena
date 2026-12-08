@@ -43,7 +43,8 @@ test('cetak terkunci -> 200 dan data', function () {
     ]);
 
     $lab = PemeriksaanLab::create(['kode' => 'LABX', 'nama' => 'Gula', 'tarif' => 10000, 'aktif' => true]);
-    $param = ParameterLab::create(['pemeriksaan_lab_id' => $lab->id, 'nama_parameter' => 'Glukosa', 'satuan' => 'mg/dL', 'nilai_rujukan_min' => 70, 'nilai_rujukan_max' => 100, 'urutan' => 0]);
+    $param = ParameterLab::create(['nama_parameter' => 'Glukosa', 'satuan' => 'mg/dL', 'nilai_rujukan_min' => 70, 'nilai_rujukan_max' => 100]);
+    $lab->parameterLab()->attach($param->id, ['urutan' => 0]);
     $detail = PermintaanDetail::create(['permintaan_id' => $permintaan->id, 'pemeriksaan_lab_id' => $lab->id, 'tarif' => 10000]);
     Hasil::create(['permintaan_detail_id' => $detail->id, 'parameter_lab_id' => $param->id, 'nilai' => '85', 'satuan' => 'mg/dL', 'nilai_rujukan' => '70 - 100', 'penanda' => 'normal', 'diinput_oleh' => null]);
 

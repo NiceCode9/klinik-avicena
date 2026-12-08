@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\KunjunganSelesai;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Registrasi\KunjunganRiwayatStatus;
 use App\Models\Sys\LogAktivitas;
@@ -7,6 +8,7 @@ use App\Models\User;
 use App\Services\Registrasi\Exceptions\StatusTidakValidException;
 use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 
 uses(RefreshDatabase::class);
 
@@ -101,6 +103,39 @@ test('transisi status yang sah mengubah status dan menulis riwayat', function (s
             ->where('pengguna_id', $user->id)
             ->exists())->toBeTrue();
 })->with('transisi_kunjungan_sah');
+
+test('status selesai memancarkan KunjunganSelesai', function () {
+    Event::fake([KunjunganSelesai::class]);
+
+    $user = User::factory()->create();
+    $kunjungan = Kunjungan::factory()->create([
+        'jenis_kunjungan' => 'poli',
+        'status' => 'farmasi',
+        'dibuat_oleh' => $user->id,
+    ]);
+
+    app(StatusKunjunganService::class)->pindahkan($kunjungan, 'selesai', $user);
+
+    Event::assertDispatched(
+        KunjunganSelesai::class,
+        fn (KunjunganSelesai $event) => $event->kunjungan->id === $kunjungan->id,
+    );
+});
+
+test('status batal tidak memancarkan KunjunganSelesai', function () {
+    Event::fake([KunjunganSelesai::class]);
+
+    $user = User::factory()->create();
+    $kunjungan = Kunjungan::factory()->create([
+        'jenis_kunjungan' => 'poli',
+        'status' => 'farmasi',
+        'dibuat_oleh' => $user->id,
+    ]);
+
+    app(StatusKunjunganService::class)->pindahkan($kunjungan, 'batal', $user, 'Pasien pulang');
+
+    Event::assertNotDispatched(KunjunganSelesai::class);
+});
 
 test('transisi status yang tidak sah ditolak tanpa mengubah data', function (string $jenis, string $asal, string $target) {
     $user = User::factory()->create();

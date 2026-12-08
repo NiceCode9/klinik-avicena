@@ -4,7 +4,7 @@ namespace App\Models\Master;
 
 use App\Models\Lab\Hasil;
 use App\Models\ModelDasar;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -22,9 +22,14 @@ class ParameterLab extends ModelDasar
         ];
     }
 
-    public function pemeriksaanLab(): BelongsTo
+    public function pemeriksaanLab(): BelongsToMany
     {
-        return $this->belongsTo(PemeriksaanLab::class, 'pemeriksaan_lab_id');
+        return $this->belongsToMany(
+            PemeriksaanLab::class,
+            'mtr_pemeriksaan_lab_parameter',
+            'parameter_lab_id',
+            'pemeriksaan_lab_id',
+        )->withPivot('urutan')->withTimestamps();
     }
 
     public function hasil(): HasMany

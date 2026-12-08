@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Master\ParameterLab;
 use App\Models\Master\PemeriksaanLab;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -30,6 +31,14 @@ function buatPemeriksaan(array $ganti = []): PemeriksaanLab
     return PemeriksaanLab::create(['kode' => 'LAB-001', 'nama' => 'Darah Lengkap', 'tarif' => 75000] + $ganti);
 }
 
+function lampirkanParameter(PemeriksaanLab $pemeriksaan, array $atribut, int $urutan = 1): ParameterLab
+{
+    $parameter = ParameterLab::create($atribut);
+    $pemeriksaan->parameterLab()->attach($parameter->id, ['urutan' => $urutan]);
+
+    return $parameter;
+}
+
 test('pengguna dengan hak dapat membuka daftar pemeriksaan lab', function () {
     buatPemeriksaan();
 
@@ -47,7 +56,7 @@ test('pengguna tanpa hak ditolak membuka daftar pemeriksaan lab', function () {
 
 test('form tambah dan ubah menampilkan baris parameter', function () {
     $pemeriksaan = buatPemeriksaan();
-    $pemeriksaan->parameterLab()->create(['nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL', 'urutan' => 1]);
+    lampirkanParameter($pemeriksaan, ['nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL']);
 
     $pengguna = penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']);
 
@@ -72,14 +81,20 @@ test('pengguna dengan hak dapat menambah pemeriksaan beserta parameternya', func
     expect($pemeriksaan)->not->toBeNull();
 
     $this->assertDatabaseHas('mtr_parameter_lab', [
-        'pemeriksaan_lab_id' => $pemeriksaan->id,
         'nama_parameter' => 'Hemoglobin',
         'satuan' => 'g/dL',
+    ]);
+    $hemoglobin = ParameterLab::firstWhere('nama_parameter', 'Hemoglobin');
+    $this->assertDatabaseHas('mtr_pemeriksaan_lab_parameter', [
+        'pemeriksaan_lab_id' => $pemeriksaan->id,
+        'parameter_lab_id' => $hemoglobin->id,
         'urutan' => 1,
     ]);
-    $this->assertDatabaseHas('mtr_parameter_lab', [
+
+    $leukosit = ParameterLab::firstWhere('nama_parameter', 'Leukosit');
+    $this->assertDatabaseHas('mtr_pemeriksaan_lab_parameter', [
         'pemeriksaan_lab_id' => $pemeriksaan->id,
-        'nama_parameter' => 'Leukosit',
+        'parameter_lab_id' => $leukosit->id,
         'urutan' => 2,
     ]);
 });
@@ -96,14 +111,10 @@ test('baris parameter tanpa nama diabaikan', function () {
     expect($pemeriksaan->parameterLab()->count())->toBe(2);
 });
 
-test('update menyinkronkan parameter: ubah, tambah, dan soft delete baris yang dibuang', function () {
+test('update menyinkronkan parameter: ubah, tambah, dan lepas baris yang dibuang', function () {
     $pemeriksaan = buatPemeriksaan();
-    $hemoglobin = $pemeriksaan->parameterLab()->create([
-        'nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL', 'urutan' => 1,
-    ]);
-    $leukosit = $pemeriksaan->parameterLab()->create([
-        'nama_parameter' => 'Leukosit', 'satuan' => '10^3/uL', 'urutan' => 2,
-    ]);
+    $hemoglobin = lampirkanParameter($pemeriksaan, ['nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL'], 1);
+    $leukosit = lampirkanParameter($pemeriksaan, ['nama_parameter' => 'Leukosit', 'satuan' => '10^3/uL'], 2);
 
     $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
         ->put(route('pemeriksaan-lab.update', $pemeriksaan), dataPemeriksaan([
@@ -117,14 +128,67 @@ test('update menyinkronkan parameter: ubah, tambah, dan soft delete baris yang d
     $this->assertDatabaseHas('mtr_parameter_lab', [
         'id' => $hemoglobin->id,
         'nama_parameter' => 'Hemoglobin (Hb)',
+    ]);
+    $this->assertDatabaseHas('mtr_pemeriksaan_lab_parameter', [
+        'pemeriksaan_lab_id' => $pemeriksaan->id,
+        'parameter_lab_id' => $hemoglobin->id,
         'urutan' => 1,
     ]);
-    $this->assertDatabaseHas('mtr_parameter_lab', [
+
+    $trombosit = ParameterLab::firstWhere('nama_parameter', 'Trombosit');
+    $this->assertDatabaseHas('mtr_pemeriksaan_lab_parameter', [
         'pemeriksaan_lab_id' => $pemeriksaan->id,
-        'nama_parameter' => 'Trombosit',
+        'parameter_lab_id' => $trombosit->id,
         'urutan' => 2,
     ]);
-    $this->assertSoftDeleted('mtr_parameter_lab', ['id' => $leukosit->id]);
+
+    // Parameter yang dilepas tetap ada di katalog, hanya pivot-nya yang hilang.
+    $this->assertDatabaseHas('mtr_parameter_lab', ['id' => $leukosit->id, 'deleted_at' => null]);
+    $this->assertDatabaseMissing('mtr_pemeriksaan_lab_parameter', [
+        'pemeriksaan_lab_id' => $pemeriksaan->id,
+        'parameter_lab_id' => $leukosit->id,
+    ]);
+});
+
+test('parameter katalog dapat dipakai ulang lewat parameter_ids', function () {
+    $sgot = ParameterLab::create(['nama_parameter' => 'SGOT', 'satuan' => 'U/L']);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([
+            'kode' => 'SGOT',
+            'nama' => 'SGOT',
+            'tarif' => '25000',
+            'parameter' => [],
+            'parameter_ids' => [$sgot->id],
+        ]))
+        ->assertRedirect(route('pemeriksaan-lab.index'));
+
+    $panel = PemeriksaanLab::firstWhere('kode', 'SGOT');
+
+    expect($panel->parameterLab()->pluck('mtr_parameter_lab.id')->all())->toBe([$sgot->id])
+        ->and(ParameterLab::where('nama_parameter', 'SGOT')->count())->toBe(1);
+});
+
+test('satu parameter dapat dipakai dua panel tanpa duplikasi', function () {
+    $sgot = ParameterLab::create(['nama_parameter' => 'SGOT', 'satuan' => 'U/L']);
+    $fungsiLiver = buatPemeriksaan(['kode' => 'FL', 'nama' => 'Fungsi liver']);
+    $fungsiLiver->parameterLab()->attach($sgot->id, ['urutan' => 1]);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([
+            'kode' => 'SGOT',
+            'nama' => 'SGOT',
+            'tarif' => '25000',
+            'parameter' => [],
+            'parameter_ids' => [$sgot->id],
+        ]))
+        ->assertRedirect(route('pemeriksaan-lab.index'));
+
+    $tunggal = PemeriksaanLab::firstWhere('kode', 'SGOT');
+
+    expect($fungsiLiver->parameterLab()->pluck('mtr_parameter_lab.id')->all())->toBe([$sgot->id])
+        ->and($tunggal->parameterLab()->pluck('mtr_parameter_lab.id')->all())->toBe([$sgot->id])
+        ->and(ParameterLab::where('nama_parameter', 'SGOT')->count())->toBe(1);
 });
 
 test('kode pemeriksaan wajib, unik, dan tarif tidak boleh negatif', function () {
@@ -170,7 +234,7 @@ test('nilai rujukan maksimum tidak boleh lebih kecil dari minimum', function () 
 
 test('pengguna dengan hak dapat menghapus pemeriksaan (soft delete) tanpa menghapus parameter', function () {
     $pemeriksaan = buatPemeriksaan();
-    $parameter = $pemeriksaan->parameterLab()->create(['nama_parameter' => 'Hemoglobin', 'urutan' => 1]);
+    $parameter = lampirkanParameter($pemeriksaan, ['nama_parameter' => 'Hemoglobin'], 1);
 
     $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
         ->delete(route('pemeriksaan-lab.destroy', $pemeriksaan))
@@ -178,6 +242,10 @@ test('pengguna dengan hak dapat menghapus pemeriksaan (soft delete) tanpa mengha
 
     $this->assertSoftDeleted('mtr_pemeriksaan_lab', ['id' => $pemeriksaan->id]);
     $this->assertDatabaseHas('mtr_parameter_lab', ['id' => $parameter->id, 'deleted_at' => null]);
+    $this->assertDatabaseMissing('mtr_pemeriksaan_lab_parameter', [
+        'pemeriksaan_lab_id' => $pemeriksaan->id,
+        'parameter_lab_id' => $parameter->id,
+    ]);
 });
 
 test('kolom LOINC, spesimen, UCUM, dan jenis nilai tersimpan', function () {
@@ -220,11 +288,15 @@ test('kolom LOINC, spesimen, UCUM, dan jenis nilai tersimpan', function () {
         'nama_spesimen' => 'Blood specimen',
     ]);
 
+    $hemoglobin = ParameterLab::firstWhere('nama_parameter', 'Hemoglobin');
     $this->assertDatabaseHas('mtr_parameter_lab', [
-        'pemeriksaan_lab_id' => $pemeriksaan->id,
-        'nama_parameter' => 'Hemoglobin',
+        'id' => $hemoglobin->id,
         'kode_loinc' => '718-7',
         'satuan_ucum' => 'g/dL',
         'jenis_nilai' => 'numerik',
+    ]);
+    $this->assertDatabaseHas('mtr_pemeriksaan_lab_parameter', [
+        'pemeriksaan_lab_id' => $pemeriksaan->id,
+        'parameter_lab_id' => $hemoglobin->id,
     ]);
 });

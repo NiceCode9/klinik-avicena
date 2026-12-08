@@ -51,7 +51,7 @@ Tes: simpan kolom pemetaan, NIK nakes terenkripsi, izin admin saja untuk nakes/l
 ```
 Protokol sesi (PEMBUKA) berlaku.
 Tugas: halaman Pemetaan Terminologi (menu satusehat.pemetaan, admin) yang menampilkan master yang BELUM lengkap untuk SATUSEHAT:
-pemeriksaan lab tanpa kode_loinc/kode_spesimen, parameter lab tanpa kode_loinc/satuan_ucum,
+pasien tanpa ihs_number, pemeriksaan lab tanpa kode_loinc/kode_spesimen, parameter lab tanpa kode_loinc/satuan_ucum,
 poli tanpa kode_tipe_pelayanan/ihs_location_id, dokter/nakes tanpa ihs_practitioner_id, lokasi tanpa ihs_location_id.
 KFA tidak dicek sebagai prasyarat (D33: Medication* di luar cakupan).
 Ringkasan jumlah per kategori + daftar dengan tautan ke form edit. Satu service PemetaanService::belumTerpetakan()
@@ -157,13 +157,15 @@ NIK tidak boleh masuk log; kegagalan menghasilkan pesan jelas. Tes dengan Fake c
 ### 7A.3 Infrastruktur event → sinkronisasi → job
 ```
 Protokol sesi (PEMBUKA) berlaku.
-Tugas: infrastruktur umum Fase 7: (1) service SinkronisasiService::buat(jenisResource, aksi, referensi, subKunci, induk)
-yang membuat/mengambil baris sts_sinkronisasi (unik per jenis+aksi+referensi+subKunci); (2) SatuSehatSyncJob generik
-(queue 'satusehat', tries 3, backoff [60,300,900], ShouldBeUnique per baris) yang: memeriksa induk (bergantung_pada_id)
-sudah 'berhasil' — jika belum release() tanpa menghitung percobaan; memanggil PayloadBuilder sesuai jenis_resource;
+Tugas: infrastruktur umum Fase 7: (1) service SinkronisasiService::buat(jenisResource, aksi, referensi, subKunci, induk[])
+yang membuat/mengambil baris sts_sinkronisasi (unik per jenis+aksi+referensi+subKunci) dan mencatat SEMUA induk di
+sts_sinkronisasi_dependen; (2) SatuSehatSyncJob generik
+(queue 'satusehat', tries 4, backoff [60,300,900], ShouldBeUnique per baris) yang: memeriksa semua induk — ada yang
+'menunggu' → release() tanpa menghitung percobaan; ada yang 'gagal' → anak 'gagal' dengan pesan jelas, KECUALI
+Composition yang tetap dikirim (D27); memanggil PayloadBuilder sesuai jenis_resource;
 mengirim lewat SatuSehatClient; menyimpan ihs_id/respons/status; menandai 'gagal' dengan pesan jelas untuk prasyarat
 belum lengkap (pakai PemetaanService); (3) kerangka PayloadBuilder per resource (kosong, diisi di tugas berikutnya).
-Dokumen: satusehat.md §2, §5, §8. Tes: urutan & ketergantungan, release saat induk belum berhasil, retry/gagal permanen,
+Dokumen: satusehat.md §2, §5, §8. Tes: urutan & ketergantungan banyak induk, release saat induk belum berhasil, retry/gagal permanen,
 idempotensi, tidak ada panggilan jaringan (Fake client).
 ```
 
@@ -173,9 +175,9 @@ Protokol sesi (PEMBUKA) berlaku.
 Tugas: listener untuk KunjunganDidaftarkan, PemeriksaanDimulai, PemeriksaanSelesai + EncounterPayloadBuilder.
 Dokumen: satusehat.md §3. WAJIB baca halaman resmi Encounter dan bagian "Pendaftaran Kunjungan Pasien" & "Pembaharuan Data
 Kunjungan" pada modul Resume Medis – Rawat Jalan; catat elemen wajib di docs/satusehat-payload-encounter.md.
-Alur: POST (arrived) → simpan ihs_encounter_id; PUT in-progress; PUT finished memuat cara keluar.
-PUT `finished` membawa `Encounter.diagnosis` yang merujuk Condition (D51) dan menunggu semua Condition diagnosis berhasil. Keluhan utama dilewati (Q26). PUT `in-progress` tetap dipakai sampai Q27 diuji di sandbox.
-statusHistory dari reg_kunjungan_riwayat_status; waktu dikonversi ke UTC+00; serviceType dari mtr_poli.
+Alur: POST (arrived) → simpan ihs_encounter_id; PUT in-progress; PUT finished memuat cara keluar. `sub_kunci` tiap baris = tahap (`arrived`/`in-progress`/`finished`) supaya dua PUT tidak saling menimpa.
+PUT `finished` membawa `Encounter.diagnosis` yang merujuk Condition (D51) dan menunggu semua Condition diagnosis berhasil lewat `sts_sinkronisasi_dependen`. Keluhan utama dilewati (Q26). PUT `in-progress` tetap dipakai sampai Q27 diuji di sandbox.
+statusHistory dari reg_kunjungan_riwayat_status; waktu dikonversi ke UTC+00; serviceType dari mtr_poli; lab_mandiri memakai poli LAB; apotek_umum memakai config serviceType apotek + mtr_lokasi APT; praktisi apotek lewat apt_penjualan_umum.petugas_id → mtr_nakes.pengguna_id. `kode_cara_keluar` berisi kunci internal, bukan kode terminologi; petakan di config, peta kosong → gagal permanen.
 Lab mandiri/apotek umum punya Encounter sendiri. Tes: tiap tahap, urutan PUT, konversi waktu, prasyarat belum terpetakan → gagal berpesan jelas.
 ```
 
@@ -214,8 +216,9 @@ Tes: urutan setelah MedicationRequest, nakes tanpa IHS → gagal berpesan jelas,
 ```
 Protokol sesi (PEMBUKA) berlaku.
 Tugas: payload builder + listener untuk LabDiminta (ServiceRequest, SATU per kode pemeriksaan, induk = Encounter) dan SpesimenDiambil
-(Specimen, induk = ServiceRequest). Baca halaman resmi ServiceRequest, Specimen, bagian "Pengiriman Data Pemeriksaan Penunjang Laboratorium"
+(Specimen, induk = Encounter; `Specimen.request` diisi dari semua `lab_permintaan_detail` yang tertaut ke spesimen saat kirim; controller menautkan detail lewat `detail_ids` di `SpesimenService::catat`). Baca halaman resmi ServiceRequest, Specimen, bagian "Pengiriman Data Pemeriksaan Penunjang Laboratorium"
 dan lampiran terminologi spesimen; catat di docs/satusehat-payload-lab.md. LOINC dari mtr_pemeriksaan_lab, SNOMED spesimen dari lab_spesimen.
+Kode spesimen `UNSPECIFIED` atau bukan SNOMED → gagal permanen berpesan jelas.
 Requester = dokter perujuk (rujukan) atau dokter lab (mandiri). Tes: satu ServiceRequest per kode, ketergantungan, prasyarat belum terpetakan.
 ```
 
@@ -251,8 +254,7 @@ Observation/Specimen/ServiceRequest di docs/satusehat-payload-diagnosticreport.m
 ### 7D.1 Composition
 ```
 Protokol sesi (PEMBUKA) berlaku.
-Tugas: CompositionPayloadBuilder + listener yang berjalan setelah Encounter 'finished' dan resource lain (Observation,
-ServiceRequest, Specimen) selesai atau gagal; induk gagal tidak memblokir, alasan dicatat (D27). Induk logis = semua itu. Diagnosis dan obat masuk
+Tugas: CompositionPayloadBuilder + listener `KunjunganSelesai` (status kunjungan menjadi `selesai`, setelah lab terkunci dan tagihan beres); bergantung pada Encounter `finished`, semua Condition, Observation, ServiceRequest, dan Specimen lewat `sts_sinkronisasi_dependen`; induk gagal tidak memblokir, alasan dicatat (D27). Induk logis = semua itu. Diagnosis dan obat masuk
 sebagai narasi section (D33). Diagnosis juga merujuk Condition (D51).
 WAJIB baca halaman resmi Composition dan Bab "Pengiriman Data Resume Medis" (modul Resume Medis – Rawat Jalan) VERSI TERBARU;
 catat Composition.type (jangan pakai kode dari PDF lama), section wajib, kode LOINC section, format narasi (SOAP → narasi),

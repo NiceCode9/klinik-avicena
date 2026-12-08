@@ -20,8 +20,8 @@ class PemetaanController extends Controller implements HasMiddleware
 
     public function index(Request $request, PemetaanService $pemetaan): View
     {
-        $kategori = $request->query('kategori', 'obat');
-        $kategori = is_string($kategori) ? $kategori : 'obat';
+        $kategori = $request->query('kategori', 'pasien');
+        $kategori = is_string($kategori) ? $kategori : 'pasien';
 
         return view('satusehat.pemetaan.index', $pemetaan->belumTerpetakan($kategori));
     }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Master;
 
+use App\Models\Master\ParameterLab;
 use App\Models\Master\PemeriksaanLab;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ class PemeriksaanLabService
     {
         return DB::transaction(function () use ($data) {
             $pemeriksaan = PemeriksaanLab::create($this->atribut($data));
-            $this->buatParameter($pemeriksaan, $data['parameter'] ?? []);
+            $this->sinkronParameter($pemeriksaan, $data['parameter'] ?? [], $data['parameter_ids'] ?? []);
 
             return $pemeriksaan;
         });
@@ -22,13 +23,16 @@ class PemeriksaanLabService
     {
         DB::transaction(function () use ($pemeriksaan, $data) {
             $pemeriksaan->update($this->atribut($data));
-            $this->sinkronParameter($pemeriksaan, $data['parameter'] ?? []);
+            $this->sinkronParameter($pemeriksaan, $data['parameter'] ?? [], $data['parameter_ids'] ?? []);
         });
     }
 
     public function hapus(PemeriksaanLab $pemeriksaan): void
     {
-        $pemeriksaan->delete();
+        DB::transaction(function () use ($pemeriksaan) {
+            $pemeriksaan->parameterLab()->detach();
+            $pemeriksaan->delete();
+        });
     }
 
     /**
@@ -39,6 +43,7 @@ class PemeriksaanLabService
         return Arr::only($data, [
             'kode',
             'nama',
+            'bidang',
             'kode_loinc',
             'nama_loinc',
             'kode_spesimen',
@@ -83,38 +88,56 @@ class PemeriksaanLabService
         ));
     }
 
-    private function buatParameter(PemeriksaanLab $pemeriksaan, array $baris): void
-    {
-        // Urutan mengikuti posisi baris di form.
-        foreach ($this->barisBernama($baris) as $posisi => $item) {
-            $pemeriksaan->parameterLab()->create(
-                $this->atributParameter($item) + ['urutan' => $posisi + 1],
-            );
-        }
-    }
-
-    private function sinkronParameter(PemeriksaanLab $pemeriksaan, array $baris): void
+    /**
+     * Parameter baru dibuat di katalog; parameter lama dipakai ulang lewat id.
+     * Parameter yang dibuang hanya dilepas dari panel, tidak dihapus dari katalog.
+     */
+    private function sinkronParameter(PemeriksaanLab $pemeriksaan, array $baris, array $idTerpilih): void
     {
         $idDipakai = [];
+        $urutan = 1;
 
-        foreach ($this->barisBernama($baris) as $posisi => $item) {
+        foreach ($this->barisBernama($baris) as $item) {
             $id = $item['id'] ?? null;
-            // Cari lewat relasi agar id milik pemeriksaan lain tidak bisa diubah.
-            $parameter = $id ? $pemeriksaan->parameterLab()->find($id) : null;
-            $atribut = $this->atributParameter($item) + ['urutan' => $posisi + 1];
+            $atribut = $this->atributParameter($item);
 
-            if ($parameter) {
+            if ($id) {
+                $parameter = ParameterLab::find($id);
+                if (! $parameter) {
+                    continue;
+                }
                 $parameter->update($atribut);
             } else {
-                $parameter = $pemeriksaan->parameterLab()->create($atribut);
+                $parameter = ParameterLab::create($atribut);
             }
 
+            $pemeriksaan->parameterLab()->syncWithoutDetaching([
+                $parameter->id => ['urutan' => $urutan],
+            ]);
+
             $idDipakai[] = $parameter->id;
+            $urutan++;
         }
 
-        // Baris yang dibuang cukup di-soft delete agar hasil lab lama tetap utuh.
-        foreach ($pemeriksaan->parameterLab()->whereNotIn('id', $idDipakai)->get() as $sisa) {
-            $sisa->delete();
+        foreach (array_filter((array) $idTerpilih) as $id) {
+            $parameter = ParameterLab::find($id);
+            if (! $parameter || in_array($parameter->id, $idDipakai, true)) {
+                continue;
+            }
+
+            $pemeriksaan->parameterLab()->syncWithoutDetaching([
+                $parameter->id => ['urutan' => $urutan],
+            ]);
+
+            $idDipakai[] = $parameter->id;
+            $urutan++;
         }
+
+        $pemeriksaan->parameterLab()->detach(
+            $pemeriksaan->parameterLab()
+                ->pluck('mtr_parameter_lab.id')
+                ->diff($idDipakai)
+                ->all(),
+        );
     }
 }

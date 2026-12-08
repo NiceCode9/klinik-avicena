@@ -74,6 +74,15 @@ class SpesimenService
                 'catatan' => $data['catatan'] ?? null,
             ]);
 
+            // Tautkan dalam transaksi yang sama supaya event SpesimenDiambil
+            // sudah melihat semua detail saat listener/job berjalan.
+            $detailIds = array_values(array_filter((array) ($data['detail_ids'] ?? [])));
+            if ($detailIds !== []) {
+                PermintaanDetail::whereIn('id', $detailIds)
+                    ->where('permintaan_id', $terkunci->id)
+                    ->update(['spesimen_id' => $spesimen->id]);
+            }
+
             if ($oleh !== null) {
                 LogAktivitas::catat($oleh, 'catat_spesimen', 'lab_spesimen', $spesimen->id);
             }

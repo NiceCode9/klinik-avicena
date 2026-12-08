@@ -2,7 +2,7 @@
 
 Simpan sebagai `docs/satusehat-kebutuhan-data.md`. Dokumen ini menjawab: **untuk sebuah KLINIK (bukan RS) yang menjalankan ERM, e-resep, dan laboratorium, resource FHIR apa yang perlu dikirim ke SATUSEHAT, dan data apa di sistem kita yang belum cukup untuk itu.**
 
-> **REVISI 29 Okt 2026 (D33): cakupan dipangkas.** Yang dikirim hanya **Encounter, Observation (TTV + hasil lab), Composition, ServiceRequest, dan Specimen**. Condition, Medication, MedicationRequest, MedicationDispense, dan DiagnosticReport **tidak dikirim**. Analisis Condition/Medication/DiagnosticReport di bawah adalah riwayat perencanaan, bukan target implementasi. Prasyarat Organization, Location, Practitioner, dan Patient tetap berlaku.
+> **REVISI 29 Okt 2026 (D33): cakupan dipangkas.** **Revisi D51 (3 Des 2026):** Condition (diagnosis) kembali dikirim. Yang dikirim: **Encounter, Condition, Observation (TTV + hasil lab), Composition, ServiceRequest, dan Specimen**. Medication, MedicationRequest, MedicationDispense, DiagnosticReport, dan Procedure **tidak dikirim**. **Revisi D52 (8 Des 2026):** ketergantungan banyak induk, Composition dipicu `KunjunganSelesai`, dan pemetaan serviceType/location/praktisi untuk lab mandiri & apotek umum. Prasyarat Organization, Location, Practitioner, dan Patient tetap berlaku.
 
 ## 0. Cara membaca & tingkat keyakinan
 Setiap klaim diberi label:
@@ -22,13 +22,13 @@ Setiap klaim diberi label:
 
 ## 2. Resource yang perlu dikirim (klasifikasi untuk klinik Anda)
 
-> Status target per 29 Okt 2026: hanya **Encounter, Observation, ServiceRequest, Specimen, Composition**. Baris **Condition**, **Medication/MedicationRequest/MedicationDispense**, dan **DiagnosticReport** di tabel ini disimpan sebagai analisis awal dan **tidak diimplementasikan** (D33).
+> Status target per 8 Des 2026 (D51/D52): **Encounter, Condition (diagnosis), Observation, ServiceRequest, Specimen, Composition**. Baris **Medication/MedicationRequest/MedicationDispense** dan **DiagnosticReport** di tabel ini disimpan sebagai analisis awal dan **tidak diimplementasikan** (D33).
 
 | Lapis | Resource | Sumber data kita | Keyakinan | Catatan |
 |---|---|---|---|---|
 | **Prasyarat (sekali/master)** | Organization, Location, Practitioner, Patient | klinik, `mtr_poli`, `mtr_dokter`, `mtr_pasien` | RESMI | Kolom IHS sudah ada untuk poli/dokter/pasien. **Belum ada untuk apoteker, perawat, petugas lab** (lihat §4.1) |
 | **A. Inti** | **Encounter** | `reg_kunjungan`, `reg_antrean` | RESMI | Berupa **siklus** beberapa kali kirim/ubah, bukan sekali (§3) |
-| **A. Inti** | **Condition** (diagnosis ICD-10) | `erm_diagnosis` | RESMI | Sudah sesuai rancangan |
+| **A. Inti** | **Condition** (diagnosis ICD-10) | `erm_diagnosis` | RESMI | Dikirim lagi sejak D51; induk = Encounter `arrived` |
 | **B. Layanan Anda: obat** | **MedicationRequest** | `erm_resep`, `erm_resep_item` | RESMI | Butuh data dosis terstruktur (§4.2) |
 | **B. Layanan Anda: obat** | **MedicationDispense** | `apt_pengeluaran_resep`, resep diserahkan | RESMI | Kode produk obat **aktual** (93xxxxxx) untuk dispense |
 | **B. Layanan Anda: obat** | Medication (data obat) | `mtr_obat`, bahan racikan | RESMI | Sejak v6.2 dikirim **menyatu** di dalam request/dispense, bukan POST terpisah (verifikasi) |
@@ -56,8 +56,8 @@ Rancangan awal mengirim **Encounter + Condition sekali** setelah "Simpan Data Me
 - **[RESMI]** Waktu dikirim dalam **UTC+00** (WIB dikurangi 7 jam); tanggal tidak boleh sebelum 3 Juni 2014.
 
 Dampaknya pada desain:
-1. **Event berganda**, bukan satu: `KunjunganDidaftarkan` (arrived), `PemeriksaanDimulai` (in-progress), `PemeriksaanSelesai` (finished + Condition), `ResepDiterbitkan`, `ResepDiserahkan`, `LabDiminta`, `SpesimenDiambil`, `LabDikunci`, `TtvDisimpan`.
-2. **Urutan & ketergantungan**: Encounter dulu; ServiceRequest sebelum Specimen/Observation; Observation sebelum DiagnosticReport; MedicationRequest sebelum MedicationDispense. `sts_sinkronisasi` perlu kolom ketergantungan agar job menunggu induknya.
+1. **Event berganda**, bukan satu: `KunjunganDidaftarkan` (arrived), `PemeriksaanDimulai` (in-progress), `PemeriksaanSelesai` (finished + Condition), `KunjunganSelesai` (pemicu Composition), `ResepDiterbitkan`, `ResepDiserahkan`, `LabDiminta`, `SpesimenDiambil`, `LabDikunci`, `TtvDisimpan`.
+2. **Urutan & ketergantungan**: Encounter dulu; ServiceRequest sebelum Observation; Observation sebelum Composition; Condition sebelum Encounter finished. `sts_sinkronisasi` memakai `sts_sinkronisasi_dependen` (banyak induk) agar job menunggu semua induknya.
 3. **Pembaruan (PUT)** harus idempotent dan menyimpan `ihs_id` tiap resource.
 4. **Riwayat status kunjungan** harus tercatat dengan waktu (untuk `statusHistory`), sedangkan sistem kita saat ini hanya menyimpan status terakhir.
 
@@ -84,7 +84,7 @@ Dampaknya pada desain:
 | Racikan sebagai satu Medication dengan bahan-bahan (ingredient) | bahan ada di `erm_resep_racikan_bahan` | pastikan tiap bahan punya KFA; cara pemodelan racikan di FHIR **verifikasi** |
 | **Pencatatan spesimen**: jenis, waktu pengambilan, petugas | tidak ada | `lab_spesimen` baru (atau kolom pada `lab_permintaan_detail`) |
 | Nilai kualitatif hasil + interpretasi baku | `penanda` normal/rendah/tinggi | pemetaan ke kode interpretasi baku (konstanta di `config/satusehat.php`) |
-| `ihs_id` & ketergantungan per resource (ServiceRequest, Specimen, Observation, DiagnosticReport, MedicationRequest, MedicationDispense, Observation TTV) | hanya Encounter & Condition punya kolom | **pusatkan di `sts_sinkronisasi`**: tambah `sub_kunci` (untuk banyak Observation per TTV/hasil) dan `bergantung_pada_id` |
+| `ihs_id` & ketergantungan per resource (ServiceRequest, Specimen, Observation, Composition, Condition) | hanya Encounter & Condition punya kolom | **pusatkan di `sts_sinkronisasi`**: tambah `sub_kunci` (banyak Observation per TTV/hasil) dan tabel `sts_sinkronisasi_dependen` (banyak induk) |
 
 Catatan: Observation TTV dan hasil lab **juga memakai LOINC**; untuk TTV cukup konstanta di config (sembilan ukuran), bukan kolom master.
 

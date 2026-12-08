@@ -1,35 +1,18 @@
-bidang;kode_pemeriksaan;nama_pemeriksaan;tarif;spesimen;catatan
-HEMATOLOGI;DL;Darah Lengkap;70000;Darah;Harga dari daftar
-URINALISIS;URIN;Urin Lengkap;45000;Urine;Parameter belum ada di sumber - user klinik menambahkan
-GULA DARAH;GDS;Gula Darah Sewaktu;25000;Serum;Harga dari daftar
-GULA DARAH;GDP;Gula Darah Puasa;25000;Serum;Harga dari daftar
-GULA DARAH;HBA1C;HbA1c;250000;Darah;Harga dari daftar
-TEST FUNGSI HATI;FL;Fungsi Liver;80000;Serum;Apakah harga paket untuk semua parameter
-FAAL GINJAL;FG;Fungsi Ginjal;120000;Serum;Apakah harga paket untuk semua parameter
-LEMAK;LL;Lemak Lengkap;160000;Serum;Apakah harga paket untuk semua parameter
-FAECES;FAE;Faeces Lengkap;40000;Feses;Harga dari daftar
-IMUNO SEROLOGI;WIDAL;Widal;30000;Serum;Harga dari daftar
-ENDOKRINOLOGI / HORMON;FT4;FT4;490000;Serum;Harga dari daftar
-ENDOKRINOLOGI / HORMON;TSH;TSH;245000;Serum;Harga dari daftar
-IMUNO SEROLOGI;ANA;ANA;550000;Serum;Harga dari daftar
-PENANDA TUMOR;AFP;AFP;325000;Serum;Harga dari daftar
-PENANDA TUMOR;CA125;CA 125;585000;Serum;Harga dari daftar
-PENANDA TUMOR;PSA;PSA;370000;Serum;Harga dari daftar
-PENANDA TUMOR;CEA;CEA;300000;Serum;Harga dari daftar
-ELEKTROLIT;EL;Elektrolit;;Serum;Harga belum ada
-HEMATOLOGI;KPTT;KPTT;;Plasma;Harga belum ada
-HEMATOLOGI;PPT;PPT;;Plasma;Harga belum ada
-HEMATOLOGI;CT;Waktu Pembekuan (CT);;Plasma;Harga belum ada
-HEMATOLOGI;BT;Waktu Pendarahan (BT);;Plasma;Harga belum ada
-HEMATOLOGI;GOLDAR;Golongan Darah ABO;;Darah;Harga belum ada
-HEMATOLOGI;HAPUSAN;Hapusan Darah;;Darah;Harga belum ada
-HEMATOLOGI;HB;HB;;Darah;Duplikat parameter Darah Lengkap - perlu keputusan
-HEMATOLOGI;HJ;Hitung Jenis;;Darah;Duplikat parameter Darah Lengkap - perlu keputusan
-HEMATOLOGI;EOS;Eosinofil;;Darah;Berbeda dari Eosinofil dalam hitung jenis
-ENDOKRINOLOGI / HORMON;T3;T3;;Serum;Harga belum ada
-ENDOKRINOLOGI / HORMON;T4;T4;;Serum;Harga belum ada
-ENDOKRINOLOGI / HORMON;FT3;FT3;;Serum;Harga belum ada - rentang belum ada
-IMUNO SEROLOGI;HBSAG;Hbs Ag;;Serum;Harga belum ada
-IMUNO SEROLOGI;TUBEX;IGM Salmonella (Tubex TF);;Serum;Harga belum ada
-PENANDA TUMOR;MCA;MCA;;Serum;Harga belum ada - rentang belum ada
-GULA DARAH;GD2PP;Glucosa 2 Jam PP;;Serum;Harga belum ada
+﻿"kode_pemeriksaan";"nama_pemeriksaan";"bidang";"tarif";"harga_bpjs";"spesimen";"panel_sumber";"jumlah_parameter";"catatan"
+"DL";"Darah Lengkap";"HEMATOLOGI";"70000";"55000";"Darah";"Darah Lengkap";"10";"Harga dari daftar. Harga BPJS ada; belum diimpor (D10)."
+"URIN";"Urin";"URINALISIS";"45000";"25000";"Urine";"";"0";"Parameter belum ada di layanan_pemeriksaan_lab.csv. Harga BPJS ada; belum diimpor (D10)."
+"GDS";"Gula darah sewaktu";"GULA DARAH";"25000";"15000";"Serum";"Sewaktu";"1";"Harga dari daftar. Harga BPJS ada; belum diimpor (D10)."
+"GDP";"Gula darah puasa";"GULA DARAH";"25000";"15000";"Serum";"Glucosa Puasa";"1";"Harga dari daftar. Harga BPJS ada; belum diimpor (D10)."
+"HBA1C";"HbA1c";"GULA DARAH";"250000";"";"Darah";"HbA-1C";"1";"Harga dari daftar. BPJS tidak diisi."
+"FL";"Fungsi liver";"TEST FUNGSI HATI";"80000";"";"Serum";"SGOT, SGPT, Albumin, Globulin, Billirubin Total, Protein Total, Gamma GT";"9";"Harga paket untuk semua parameter (dikonfirmasi 8 Des 2026). BPJS tidak diisi."
+"FG";"Fungsi ginjal";"FAAL GINJAL";"120000";"";"Serum";"Ureum (BUN), Serum Creatinin, Uric Acid";"3";"Harga paket untuk semua parameter (dikonfirmasi 8 Des 2026). BPJS tidak diisi."
+"LL";"Lemak lengkap";"LEMAK";"160000";"";"Serum";"Cholesterol Total, Cholesterol HDL, Cholesterol LDL, Trigliserida, Lipid Total";"5";"Harga paket untuk semua parameter (dikonfirmasi 8 Des 2026). BPJS tidak diisi."
+"FAE";"Faeces";"FAECES";"40000";"20000";"Feses";"Faeces Lengkap";"17";"Harga dari daftar. Harga BPJS ada; belum diimpor (D10)."
+"WIDAL";"Widal";"IMUNO SEROLOGI";"30000";"";"Serum";"WIDAL";"4";"Harga dari daftar. BPJS tidak diisi."
+"FT4";"FT4";"ENDOKRINOLOGI / HORMON";"490000";"";"Serum";"FT-4 (Free T-4 )";"1";"Harga dari daftar. BPJS tidak diisi."
+"TSH";"TSH";"ENDOKRINOLOGI / HORMON";"245000";"";"Serum";"TSHS";"1";"Harga dari daftar. BPJS tidak diisi."
+"ANA";"ANA";"IMUNO SEROLOGI";"550000";"";"Serum";"ANA TEST";"1";"Harga dari daftar. BPJS tidak diisi."
+"AFP";"AFP";"PENANDA TUMOR";"325000";"";"Serum";"AFP";"1";"Harga dari daftar. BPJS tidak diisi."
+"CA125";"CA 125";"PENANDA TUMOR";"585000";"";"Serum";"Ca-125";"1";"Harga dari daftar. BPJS tidak diisi."
+"PSA";"PSA";"PENANDA TUMOR";"370000";"";"Serum";"PSA";"1";"Harga dari daftar. BPJS tidak diisi."
+"CEA";"CEA";"PENANDA TUMOR";"300000";"";"Serum";"CEA";"1";"Harga dari daftar. BPJS tidak diisi."

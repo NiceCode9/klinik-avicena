@@ -93,7 +93,11 @@ class LabService
             foreach ($baris as $row) {
                 $parameterLabId = (int) ($row['parameter_lab_id'] ?? 0);
                 $parameter = ParameterLab::findOrFail($parameterLabId);
-                if ($parameter->pemeriksaan_lab_id !== $terkunciDetail->pemeriksaan_lab_id) {
+                $terdaftar = $terkunciDetail->pemeriksaanLab
+                    ->parameterLab()
+                    ->whereKey($parameter->id)
+                    ->exists();
+                if (! $terdaftar) {
                     throw new \InvalidArgumentException('Parameter lab tidak sesuai dengan pemeriksaan.');
                 }
 
@@ -266,7 +270,7 @@ class LabService
             // resolve parameter id jika kosong lewat detail
             foreach ($baris as $i => $row) {
                 if (empty($row['parameter_lab_id'])) {
-                    $params = $detail->pemeriksaanLab->parameterLab()->orderBy('urutan')->get();
+                    $params = $detail->pemeriksaanLab->parameterLab;
                     if (isset($params[$i])) {
                         $baris[$i]['parameter_lab_id'] = $params[$i]->id;
                     }
@@ -302,7 +306,7 @@ class LabService
         }
 
         if (isset($data['nilai'])) {
-            $params = $detail->pemeriksaanLab->parameterLab()->orderBy('urutan')->get();
+            $params = $detail->pemeriksaanLab->parameterLab;
             if ($params->count() === 1) {
                 return [[
                     'parameter_lab_id' => $params->first()->id,

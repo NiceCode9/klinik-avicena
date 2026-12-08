@@ -5,8 +5,8 @@ namespace App\Services\SatuSehat;
 use App\Models\Master\Dokter;
 use App\Models\Master\Lokasi;
 use App\Models\Master\Nakes;
-use App\Models\Master\Obat;
 use App\Models\Master\ParameterLab;
+use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,14 +22,14 @@ class PemetaanService
     private function kategori(): array
     {
         return [
-            'obat' => [
-                'label' => 'Obat',
-                'model' => Obat::class,
-                'wajib' => ['kode_kfa' => 'Kode KFA aktual'],
-                'rute_edit' => 'obat.edit',
-                'keterangan' => 'Kode produk KFA untuk MedicationDispense.',
-                'judul' => fn (Obat $obat) => $obat->nama,
-                'kode' => fn (Obat $obat) => $obat->kode,
+            'pasien' => [
+                'label' => 'Pasien',
+                'model' => Pasien::class,
+                'wajib' => ['ihs_number' => 'IHS Number'],
+                'rute_edit' => 'pasien.edit',
+                'keterangan' => 'IHS Number pasien dari MPI SATUSEHAT.',
+                'judul' => fn (Pasien $pasien) => $pasien->nama_lengkap,
+                'kode' => fn (Pasien $pasien) => $pasien->no_rekam_medis,
             ],
             'pemeriksaan_lab' => [
                 'label' => 'Pemeriksaan Lab',
@@ -53,9 +53,9 @@ class PemetaanService
                 'rute_edit' => 'pemeriksaan-lab.edit',
                 'keterangan' => 'LOINC parameter dan UCUM satuan hasil.',
                 'judul' => fn (ParameterLab $parameter) => $parameter->nama_parameter,
-                'kode' => fn (ParameterLab $parameter) => $parameter->pemeriksaanLab?->kode,
-                'catatan' => fn (ParameterLab $parameter) => $parameter->pemeriksaanLab?->nama,
-                'rute_arg' => fn (ParameterLab $parameter) => $parameter->pemeriksaan_lab_id,
+                'kode' => fn (ParameterLab $parameter) => $parameter->pemeriksaanLab->first()?->kode,
+                'catatan' => fn (ParameterLab $parameter) => $parameter->pemeriksaanLab->pluck('nama')->join(', '),
+                'rute_arg' => fn (ParameterLab $parameter) => $parameter->pemeriksaanLab->first()?->id,
                 'dengan' => ['pemeriksaanLab'],
                 'saringan' => fn (Builder $query) => $query->whereHas('pemeriksaanLab'),
             ],
@@ -106,10 +106,10 @@ class PemetaanService
      *
      * @return array{kategori: array<string, array{label: string, jumlah: int, daftar: mixed, keterangan: string}>, terpilih: string}
      */
-    public function belumTerpetakan(string $kategori = 'obat', int $perHalaman = 10): array
+    public function belumTerpetakan(string $kategori = 'pasien', int $perHalaman = 10): array
     {
         $definisi = $this->kategori();
-        $terpilih = array_key_exists($kategori, $definisi) ? $kategori : 'obat';
+        $terpilih = array_key_exists($kategori, $definisi) ? $kategori : 'pasien';
         $hasil = [];
 
         foreach ($definisi as $kunci => $item) {

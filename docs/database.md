@@ -53,7 +53,8 @@ erDiagram
   mtr_poli ||--o{ mtr_tindakan : "poli_id"
   mtr_kategori_obat ||--o{ mtr_obat : "kategori_obat_id"
   mtr_satuan ||--o{ mtr_obat : "satuan_id"
-  mtr_pemeriksaan_lab ||--o{ mtr_parameter_lab : "pemeriksaan_lab_id"
+  mtr_pemeriksaan_lab ||--o{ mtr_pemeriksaan_lab_parameter : "pemeriksaan_lab_id"
+  mtr_parameter_lab ||--o{ mtr_pemeriksaan_lab_parameter : "parameter_lab_id"
   mtr_racikan ||--o{ mtr_racikan_bahan : "racikan_id"
   mtr_obat ||--o{ mtr_racikan_bahan : "obat_id"
   mtr_satuan ||--o{ mtr_racikan_bahan : "satuan_id"
@@ -72,7 +73,8 @@ erDiagram
 | `mtr_obat` | `kategori_obat_id`→`mtr_kategori_obat`, `satuan_id`→`mtr_satuan` | (kode) |
 | `mtr_supplier` | — | — |
 | `mtr_pemeriksaan_lab` | — | (kode) |
-| `mtr_parameter_lab` | `pemeriksaan_lab_id`→`mtr_pemeriksaan_lab` | — |
+| `mtr_parameter_lab` | — | — |
+| `mtr_pemeriksaan_lab_parameter` | `pemeriksaan_lab_id`→`mtr_pemeriksaan_lab`, `parameter_lab_id`→`mtr_parameter_lab` | (pemeriksaan_lab_id, parameter_lab_id) |
 | `mtr_racikan` | — | — |
 | `mtr_racikan_bahan` | `racikan_id`→`mtr_racikan`, `obat_id`→`mtr_obat`, `satuan_id`→`mtr_satuan` | (racikan_id, obat_id) |
 | `mtr_metode_bayar` | — | (nama) |
@@ -261,11 +263,12 @@ erDiagram
 ### sts_ — SatuSehat
 Status sinkronisasi SATUSEHAT per resource dan token akses.
 
-_Relasi: `sts_sinkronisasi.bergantung_pada_id` → `sts_sinkronisasi.id` (self-reference). Tidak ada FK ke tabel domain._
+_Relasi: `sts_sinkronisasi_dependen` menghubungkan satu baris ke satu atau lebih induk (`sinkronisasi_id` dan `bergantung_pada_id` → `sts_sinkronisasi.id`). Tidak ada FK ke tabel domain._
 
 | Tabel | Induk (FK) | Unik |
 |---|---|---|
-| `sts_sinkronisasi` | `bergantung_pada_id`→`sts_sinkronisasi` | (jenis_resource, aksi, referensi_tabel, referensi_id, sub_kunci) |
+| `sts_sinkronisasi` | — | (jenis_resource, aksi, referensi_tabel, referensi_id, sub_kunci) |
+| `sts_sinkronisasi_dependen` | `sinkronisasi_id`, `bergantung_pada_id` → `sts_sinkronisasi` | (sinkronisasi_id, bergantung_pada_id) |
 | `sts_token` | — | — |
 
 ## Aturan yang TIDAK ditegakkan database (wajib di Service/Policy/tes)
@@ -309,7 +312,7 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 
 ## Migration `2026_10_21_000001_tambah_pemetaan_dan_kebutuhan_data_satusehat` menambah (total **60 tabel**):
 - **Tabel baru**: `mtr_nakes`, `mtr_lokasi`, `reg_kunjungan_riwayat_status`, `lab_spesimen`.
-- **Kolom baru**: `mtr_obat` (`kode_kfa_virtual`, `nama_kfa`, `kode_bentuk_sediaan`, `nama_bentuk_sediaan`; kolom lama `kode_kfa` = kode produk **aktual**); `mtr_pemeriksaan_lab` (`kode_loinc`, `nama_loinc`, `kode_spesimen`, `nama_spesimen`); `mtr_parameter_lab` (`kode_loinc`, `nama_loinc`, `satuan_ucum`, `jenis_nilai`); `mtr_poli` (`kode_tipe_pelayanan`, `nama_tipe_pelayanan`); `reg_kunjungan` (`waktu_datang`, `waktu_mulai`, `waktu_selesai`, `kode_cara_keluar`, `nama_cara_keluar`); `erm_resep_item` (`dosis`, `satuan_dosis`, `frekuensi`, `periode`, `satuan_periode`, `kode_rute`, `nama_rute`, `lama_hari`, `aturan_tambahan`); `lab_permintaan_detail.spesimen_id`; `sts_sinkronisasi` (`aksi`, `sub_kunci`, `bergantung_pada_id`, unik `(jenis_resource, aksi, referensi_tabel, referensi_id, sub_kunci)`).
+- **Kolom baru**: `mtr_obat` (`kode_kfa_virtual`, `nama_kfa`, `kode_bentuk_sediaan`, `nama_bentuk_sediaan`; kolom lama `kode_kfa` = kode produk **aktual**); `mtr_pemeriksaan_lab` (`kode_loinc`, `nama_loinc`, `kode_spesimen`, `nama_spesimen`); `mtr_parameter_lab` (`kode_loinc`, `nama_loinc`, `satuan_ucum`, `jenis_nilai`); `mtr_poli` (`kode_tipe_pelayanan`, `nama_tipe_pelayanan`); `reg_kunjungan` (`waktu_datang`, `waktu_mulai`, `waktu_selesai`, `kode_cara_keluar`, `nama_cara_keluar`); `erm_resep_item` (`dosis`, `satuan_dosis`, `frekuensi`, `periode`, `satuan_periode`, `kode_rute`, `nama_rute`, `lama_hari`, `aturan_tambahan`); `lab_permintaan_detail.spesimen_id`; `sts_sinkronisasi` (`aksi`, `sub_kunci`, `bergantung_pada_id` — **dihapus lagi 8 Des 2026**, unik `(jenis_resource, aksi, referensi_tabel, referensi_id, sub_kunci)`).
 - Kolom sensitif baru: `mtr_nakes.nik` (encrypted), `mtr_nakes.nik_hash` (HMAC).
 - Aturan app-level baru: kolom pemetaan boleh kosong, tetapi item belum terpetakan **tidak boleh dikirim** (status `gagal` dengan pesan jelas); satu `ServiceRequest` per kode pemeriksaan; `Specimen.type` wajib sebelum kirim lab.
 - Skrip DDL setara: `docs/schema-delta-satusehat.sql` (sudah diuji pada MariaDB 10.11 di atas schema dasar).
@@ -327,3 +330,16 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - **Kolom baru**: `mtr_obat.margin_persen` decimal(5,2) nullable (0–100; wajib diisi lewat Master Obat, nullable untuk baris lama/impor).
 - **Kolom dihapus**: `apt_stok_batch.harga_jual` (D47; harga jual tidak lagi disimpan di batch).
 - Aturan app-level baru: harga jual dihitung saat penyerahan/penjualan dari `HNA batch × (1 + ppn_persen/100) × (1 + margin_persen/100)`; margin kosong menolak transaksi; perubahan margin hanya berlaku untuk transaksi berikutnya; snapshot harga ke `apt_pengeluaran_resep.harga_jual_satuan`, `erm_resep_item.harga_satuan`, dan `apt_penjualan_umum_detail.harga_satuan`.
+
+## Migration `2026_12_08_000001_dependensi_banyak_induk_satusehat` (D52)
+- **Tabel baru**: `sts_sinkronisasi_dependen` (`sinkronisasi_id`, `bergantung_pada_id`, unik per pasangan).
+- **Kolom dihapus**: `sts_sinkronisasi.bergantung_pada_id` (diganti tabel dependensi; data lama di-backfill).
+- Aturan app-level baru: satu baris sinkronisasi boleh menunggu banyak induk; Composition tetap dikirim walau induk gagal (D27).
+
+
+## Migration `2026_12_08_000002_katalog_parameter_lab` (D53)
+- **Tabel baru**: `mtr_pemeriksaan_lab_parameter` (`pemeriksaan_lab_id`, `parameter_lab_id`, `urutan`, unik per pasangan).
+- **Kolom baru**: `mtr_pemeriksaan_lab.bidang` (nullable, index).
+- **Kolom dihapus**: `mtr_parameter_lab.pemeriksaan_lab_id` dan `mtr_parameter_lab.urutan` (dipindah ke pivot).
+- Aturan app-level baru: parameter lab adalah katalog bersama; panel/tes memilih parameter lewat pivot; menghapus dari panel hanya melepas pivot.
+

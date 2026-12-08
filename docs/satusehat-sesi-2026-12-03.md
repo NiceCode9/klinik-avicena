@@ -1,5 +1,7 @@
 # Ringkasan Sesi Integrasi SATUSEHAT — 3 Desember 2026
 
+> **Diperbarui 8 Des 2026:** draft master lab sekarang **17 panel** (sesuai `daftar harga pemeriksaan laboratorium.csv`), **58 parameter katalog**, dan mapping `draft_pemeriksaan_lab_parameter.csv`. Model parameter lab berubah menjadi katalog + pivot (D53); dokter boleh memesan satu parameter. Angka 34 panel/86 parameter di bawah adalah draft awal sebelum dikoreksi.
+
 Branch: `fitur/satusehat-integrasi-v1` (dari `develop`)
 Commit dokumen: `4847928 docs: buka kembali Condition untuk diagnosis Encounter (D51)`
 Remote: `origin` — https://github.com/NiceCode9/klinik-avicena.git

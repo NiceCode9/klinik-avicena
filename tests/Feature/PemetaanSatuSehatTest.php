@@ -3,11 +3,10 @@
 use App\Models\Master\Dokter;
 use App\Models\Master\Lokasi;
 use App\Models\Master\Nakes;
-use App\Models\Master\Obat;
 use App\Models\Master\ParameterLab;
+use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
-use App\Models\Master\Satuan;
 use App\Services\SatuSehat\PemetaanService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,16 +24,16 @@ beforeEach(function () {
  */
 function buatMasterBelumLengkap(): array
 {
-    $satuan = Satuan::create(['nama' => 'Tablet']);
-    $obat = Obat::create(['kode' => 'OBT-1', 'nama' => 'Paracetamol', 'satuan_id' => $satuan->id]);
+    $pasien = Pasien::factory()->create();
     $lab = PemeriksaanLab::create(['kode' => 'LAB-1', 'nama' => 'Darah Lengkap', 'tarif' => 0]);
-    $parameter = ParameterLab::create(['pemeriksaan_lab_id' => $lab->id, 'nama_parameter' => 'Hemoglobin']);
+    $parameter = ParameterLab::create(['nama_parameter' => 'Hemoglobin']);
+    $lab->parameterLab()->attach($parameter->id, ['urutan' => 1]);
     $poli = Poli::create(['kode' => 'INT', 'nama' => 'Poli Umum']);
     $dokter = Dokter::create(['nama' => 'dr. Budi', 'tarif_konsultasi' => 0]);
     $nakes = Nakes::create(['nama' => 'Ns. Rina', 'jenis' => 'perawat']);
     $lokasi = Lokasi::create(['kode' => 'APT', 'nama' => 'Apotek']);
 
-    return compact('obat', 'lab', 'parameter', 'poli', 'dokter', 'nakes', 'lokasi');
+    return compact('pasien', 'lab', 'parameter', 'poli', 'dokter', 'nakes', 'lokasi');
 }
 
 test('setiap kategori mendeteksi item yang belum lengkap', function () {
@@ -42,19 +41,13 @@ test('setiap kategori mendeteksi item yang belum lengkap', function () {
 
     $hasil = app(PemetaanService::class)->belumTerpetakan();
 
-    foreach (['obat', 'pemeriksaan_lab', 'parameter_lab', 'poli', 'dokter', 'nakes', 'lokasi'] as $kategori) {
+    foreach (['pasien', 'pemeriksaan_lab', 'parameter_lab', 'poli', 'dokter', 'nakes', 'lokasi'] as $kategori) {
         expect($hasil['kategori'][$kategori]['jumlah'])->toBe(1);
     }
 });
 
 test('item yang sudah lengkap tidak muncul', function () {
-    $satuan = Satuan::create(['nama' => 'Tablet']);
-    Obat::create([
-        'kode' => 'OBT-1',
-        'nama' => 'Paracetamol',
-        'satuan_id' => $satuan->id,
-        'kode_kfa' => '93000001',
-    ]);
+    Pasien::factory()->create(['ihs_number' => 'P123']);
 
     $lab = PemeriksaanLab::create([
         'kode' => 'LAB-1',
@@ -64,12 +57,12 @@ test('item yang sudah lengkap tidak muncul', function () {
         'kode_spesimen' => '119297000',
     ]);
 
-    ParameterLab::create([
-        'pemeriksaan_lab_id' => $lab->id,
+    $parameter = ParameterLab::create([
         'nama_parameter' => 'Hemoglobin',
         'kode_loinc' => '718-7',
         'satuan_ucum' => 'g/dL',
     ]);
+    $lab->parameterLab()->attach($parameter->id, ['urutan' => 1]);
 
     Poli::create([
         'kode' => 'INT',
@@ -122,9 +115,9 @@ test('service dapat memeriksa kekurangan satu item', function () {
     $data = buatMasterBelumLengkap();
     $service = app(PemetaanService::class);
 
-    expect($service->kekurangan('obat', $data['obat']))->toBe(['Kode KFA aktual'])
+    expect($service->kekurangan('pasien', $data['pasien']))->toBe(['IHS Number'])
         ->and($service->kekurangan('lokasi', $data['lokasi']))->toBe(['IHS Location'])
-        ->and($service->kekurangan('tidak-ada', $data['obat']))->toBe([]);
+        ->and($service->kekurangan('tidak-ada', $data['pasien']))->toBe([]);
 });
 
 test('parameter lab tertaut ke form edit pemeriksaan induk', function () {
@@ -140,28 +133,26 @@ test('parameter lab tertaut ke form edit pemeriksaan induk', function () {
 });
 
 test('daftar dipaginasi per sepuluh baris', function () {
-    $satuan = Satuan::create(['nama' => 'Tablet']);
-
     foreach (range(1, 12) as $i) {
-        Obat::create(['kode' => "OBT-{$i}", 'nama' => "Obat {$i}", 'satuan_id' => $satuan->id]);
+        Pasien::factory()->create();
     }
 
-    $hasil = app(PemetaanService::class)->belumTerpetakan('obat', 10);
+    $hasil = app(PemetaanService::class)->belumTerpetakan('pasien', 10);
 
-    expect($hasil['kategori']['obat']['jumlah'])->toBe(12)
-        ->and($hasil['kategori']['obat']['daftar']->count())->toBe(10)
-        ->and($hasil['kategori']['obat']['daftar']->total())->toBe(12);
+    expect($hasil['kategori']['pasien']['jumlah'])->toBe(12)
+        ->and($hasil['kategori']['pasien']['daftar']->count())->toBe(10)
+        ->and($hasil['kategori']['pasien']['daftar']->total())->toBe(12);
 });
 
 test('halaman menampilkan ringkasan dan tautan edit', function () {
     $data = buatMasterBelumLengkap();
 
     $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
-        ->get(route('satusehat-pemetaan.index', ['kategori' => 'obat']))
+        ->get(route('satusehat-pemetaan.index', ['kategori' => 'pasien']))
         ->assertOk()
         ->assertSee('Pemetaan Terminologi')
-        ->assertSee('Paracetamol')
-        ->assertSee(route('obat.edit', $data['obat']));
+        ->assertSee($data['pasien']->nama_lengkap)
+        ->assertSee(route('pasien.edit', $data['pasien']));
 });
 
 test('tamu dialihkan ke login', function () {

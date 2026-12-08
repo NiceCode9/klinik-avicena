@@ -27,9 +27,9 @@ Dokumen ini mengunci batas paket, lapisan, kontrak, alur, pemetaan terminologi, 
 ```
 Event domain (afterCommit)
   └─ Listener tipis
-       └─ SatuSehat\SinkronisasiService ──► sts_sinkronisasi
+       └─ SatuSehat\SinkronisasiService ──► sts_sinkronisasi + sts_sinkronisasi_dependen
                                               └─ SatuSehatSyncJob (queue satusehat)
-                                                   ├─ cek induk
+                                                   ├─ cek semua dependensi
                                                    ├─ *PayloadBuilder  (array murni)
                                                    ├─ ValidasiPayload  (config wajib)
                                                    └─ SatuSehatClient ──► HTTP / Fake
@@ -55,9 +55,9 @@ Aturan tambahan:
 ## 3. Alur satu baris sinkronisasi
 
 1. Service domain commit, lalu memancarkan event.
-2. Listener memanggil `SinkronisasiService::buat()`. Baris unik per `(jenis_resource, aksi, referensi, sub_kunci)`, jadi event ganda tidak menggandakan resource.
-3. Job memeriksa induk: `berhasil` lanjut, `menunggu/diproses` → `release()`, `gagal` → anak ditandai `gagal` dengan pesan "induk gagal" (tidak menunggu selamanya).
-4. Payload builder menyusun array. Prasyarat kurang (KFA/LOINC/SNOMED/IHS kosong) → `Permanen` sebelum HTTP, pesan menyebut field dan referensi.
+2. Listener memanggil `SinkronisasiService::buat()`. Baris unik per `(jenis_resource, aksi, referensi, sub_kunci)`, jadi event ganda tidak menggandakan resource; induk (boleh lebih dari satu) dicatat di `sts_sinkronisasi_dependen`. Untuk Encounter, `sub_kunci` = tahap (`arrived`/`in-progress`/`finished`).
+3. Job memeriksa semua dependensi: `berhasil` lanjut, `menunggu` → `release()`, `gagal` → anak ditandai `gagal` dengan pesan "induk gagal" (tidak menunggu selamanya), **kecuali Composition** yang tetap dikirim dengan resource tersedia (D27).
+4. Payload builder menyusun array. Prasyarat kurang (LOINC/SNOMED/UCUM/IHS kosong) → `Permanen` sebelum HTTP, pesan menyebut field dan referensi.
 5. `ValidasiPayload` memeriksa elemen wajib. Config resource kosong berarti resource belum boleh diimplementasikan, bukan lolos apa adanya.
 6. Kirim. Sukses simpan `ihs_id`, `respons`, `terkirim_pada`, status `berhasil`.
 7. Setelah induk berhasil, dispatch anak yang masih `menunggu`.
@@ -87,7 +87,7 @@ Bertahap: 7.0c laporan "belum terpetakan" tetap bisa jalan dengan input manual. 
 | K1 | KFA aktual vs virtual | `kode_kfa` = aktual (93xxxxxx) untuk MedicationDispense; `kode_kfa_virtual` untuk MedicationRequest **hanya jika** halaman resmi mengonfirmasi. Tanpa fallback diam-diam. Laporan punya dua status terpisah, bukan satu. |
 | K2 | Satuan dosis UCUM | Tambah `mtr_satuan.kode_ucum` (nullable, migration baru). `erm_resep_item.satuan_dosis` tetap nama satuan pilihan dari master; builder me-resolve ke UCUM. UCUM kosong → gagal permanen, tidak menebak `{nama}`. `frekuensi/periode/satuan_periode` dipetakan ke `Timing.repeat`. |
 | K3 | KFA di master atau batch | Master (`mtr_obat`). KFA adalah identitas produk, batch hanya untuk FEFO/kedaluwarsa. Batch tidak menyimpan KFA. |
-| K4 | Composition saat sebagian induk gagal | Tunggu selama ada induk `menunggu/diproses`; kalau induk `gagal`, Composition tetap dikirim dengan resource yang tersedia dan alasannya dicatat. Detail final saat 7D.1 membaca halaman resmi. |
+| K4 | Composition saat sebagian induk gagal | Dipicu event `KunjunganSelesai` (status kunjungan `selesai`, setelah lab terkunci dan tagihan beres). Tunggu selama ada induk `menunggu`; kalau induk `gagal`, Composition tetap dikirim dengan resource yang tersedia dan alasannya dicatat. Detail final saat 7D.1 membaca halaman resmi. |
 
 ## 6. Retry dan klasifikasi galat
 

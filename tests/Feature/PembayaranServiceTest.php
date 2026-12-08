@@ -204,13 +204,12 @@ test('lunas lab tidak mengubah hasil dan menyelesaikan kunjungan', function () {
         'tarif' => 25000,
     ]);
     $parameter = ParameterLab::create([
-        'pemeriksaan_lab_id' => $lab->id,
         'nama_parameter' => 'Hemoglobin',
         'satuan' => 'g/dL',
         'nilai_rujukan_min' => 12,
         'nilai_rujukan_max' => 16,
-        'urutan' => 0,
     ]);
+    $lab->parameterLab()->attach($parameter->id, ['urutan' => 0]);
     $hasil = Hasil::create([
         'permintaan_detail_id' => $detail->id,
         'parameter_lab_id' => $parameter->id,

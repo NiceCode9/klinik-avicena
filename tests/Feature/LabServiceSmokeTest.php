@@ -55,7 +55,8 @@ function setupPermintaanLabSmoke(): array
     $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
 
     $lab = PemeriksaanLab::create(['kode' => 'HMT', 'nama' => 'Hematologi', 'tarif' => 30000, 'aktif' => true]);
-    ParameterLab::create(['pemeriksaan_lab_id' => $lab->id, 'nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL', 'nilai_rujukan_min' => 12, 'nilai_rujukan_max' => 16, 'urutan' => 0]);
+    $parameter = ParameterLab::create(['nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL', 'nilai_rujukan_min' => 12, 'nilai_rujukan_max' => 16]);
+    $lab->parameterLab()->attach($parameter->id, ['urutan' => 0]);
 
     app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
 
@@ -124,6 +125,24 @@ test('spesimen ditolak wajib catatan; event spesimen terpancar', function () {
 
     expect(fn () => app(SpesimenService::class)->ubahStatus($spesimen, 'ditolak', null, $user))
         ->toThrow(InvalidArgumentException::class);
+});
+
+test('catat spesimen dengan detail_ids menautkan detail sebelum event', function () {
+    [$permintaan, $user] = setupPermintaanLabSmoke();
+    $detail = $permintaan->permintaanDetail()->first();
+
+    Event::fake([SpesimenDiambil::class]);
+
+    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+        'kode_spesimen' => 'X',
+        'nama_spesimen' => 'X',
+        'detail_ids' => [$detail->id],
+    ], $user);
+
+    expect($spesimen->permintaanDetail()->count())->toBe(1)
+        ->and($detail->fresh()->spesimen_id)->toBe($spesimen->id);
+
+    Event::assertDispatched(SpesimenDiambil::class);
 });
 
 test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', function () {

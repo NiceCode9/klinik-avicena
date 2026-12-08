@@ -194,7 +194,8 @@ test('riwayat lab pasien tampil di modal ERM', function () {
     $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
 
     $lab = PemeriksaanLab::create(['kode' => 'HGB', 'nama' => 'Hemoglobin', 'tarif' => 50000, 'aktif' => true, 'kategori' => 'lab']);
-    $parameter = ParameterLab::create(['pemeriksaan_lab_id' => $lab->id, 'nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL', 'urutan' => 1]);
+    $parameter = ParameterLab::create(['nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL']);
+    $lab->parameterLab()->attach($parameter->id, ['urutan' => 1]);
     $kunjunganLama = Kunjungan::factory()->create(['pasien_id' => $pasien->id, 'tanggal_kunjungan' => today()->subDay()]);
     $permintaan = Permintaan::create([
         'no_permintaan' => 'LP-20261101-0001',
