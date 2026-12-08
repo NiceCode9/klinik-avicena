@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Master;
 
 use App\Models\Master\ParameterLab;
+use App\Rules\KodeTerminologi;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,9 +30,9 @@ class SimpanPemeriksaanLabRequest extends FormRequest
             ],
             'nama' => ['required', 'string', 'max:150'],
             'bidang' => ['nullable', 'string', 'max:50'],
-            'kode_loinc' => ['nullable', 'string', 'max:20'],
+            'kode_loinc' => ['nullable', 'string', 'max:20', new KodeTerminologi('loinc')],
             'nama_loinc' => ['nullable', 'string', 'max:255'],
-            'kode_spesimen' => ['nullable', 'string', 'max:30'],
+            'kode_spesimen' => ['nullable', 'string', 'max:30', new KodeTerminologi('snomed')],
             'nama_spesimen' => ['nullable', 'string', 'max:100'],
             'tarif' => ['required', 'numeric', 'min:0'],
             'aktif' => ['boolean'],
@@ -42,7 +43,7 @@ class SimpanPemeriksaanLabRequest extends FormRequest
                 Rule::exists('mtr_parameter_lab', 'id')->whereNull('deleted_at'),
             ],
             'parameter.*.nama_parameter' => ['nullable', 'string', 'max:150'],
-            'parameter.*.kode_loinc' => ['nullable', 'string', 'max:20'],
+            'parameter.*.kode_loinc' => ['nullable', 'string', 'max:20', new KodeTerminologi('loinc')],
             'parameter.*.nama_loinc' => ['nullable', 'string', 'max:255'],
             'parameter.*.satuan' => ['nullable', 'string', 'max:50'],
             'parameter.*.satuan_ucum' => ['nullable', 'string', 'max:30'],

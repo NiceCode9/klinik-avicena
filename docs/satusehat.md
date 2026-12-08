@@ -77,6 +77,27 @@ Dipetakan (D51): Condition dari `erm_diagnosis` (ICD-10, tanpa keluhan utama, Q2
 
 Catatan Specimen: `lab_spesimen` milik `lab_permintaan`, dan satu spesimen bisa ditautkan ke beberapa `lab_permintaan_detail`. Karena itu **induk sinkronisasi Specimen = Encounter**, bukan satu ServiceRequest; referensi `Specimen.request` diisi dari semua detail yang tertaut saat kirim. Spesimen dengan `kode_spesimen = 'UNSPECIFIED'` atau bukan kode SNOMED → gagal permanen berpesan jelas (jangan mengirim kode palsu).
 
+### 6.1 Referensi terminologi, impor, dan picker
+
+- Tabel `mtr_terminologi` menyimpan `sistem` (`kfa|loinc|snomed|ucum`), `kode`, `display`, `metadata`, `aktif`; unik `(sistem, kode)`.
+- Impor dari CSV lokal (tidak di-commit):
+  ```bash
+  # LOINC: nama Indonesia dipakai sebagai display, hanya baris code_of_system = LOINC
+  php artisan satusehat:impor-terminologi loinc docs/csvdata/smis_ss_laboratory.csv \
+    --kolom-kode=code --kolom-display=nama_pemeriksaan \
+    --kolom-filter=code_of_system --nilai-filter=http://loinc.org --sumber=SIMRS
+
+  # SNOMED: satu baris per concept_id (sinonim digabung)
+  php artisan satusehat:impor-terminologi snomed docs/csvdata/smis_ss_snomed.csv \
+    --kolom-kode=concept_id --kolom-display=term --sumber=SIMRS
+  ```
+- Picker di Master Pemeriksaan Lab:
+  - Panel: **LOINC panel** (`kode_loinc`, boleh kosong) + **SNOMED spesimen** (`kode_spesimen`).
+  - Baris parameter: **LOINC parameter** (`parameter.*.kode_loinc`).
+  - Tidak ada SNOMED di parameter; spesimen adalah properti order/sampel.
+- Validasi: kode nullable; jika diisi harus ada di `mtr_terminologi` aktif. Impor referensi harus dijalankan sebelum menyimpan kode.
+- `smis_lab_hasil.kode_snomed` adalah kode tes/prosedur, **bukan** `Specimen.type`. Jangan dipakai untuk `kode_spesimen`.
+
 ## 7. Composition (resume medis)
 
 - Dikirim **terakhir** per kunjungan, **satu payload** yang memuat section berisi referensi ke resource yang sudah punya ID (Encounter, Condition, Observation, ServiceRequest, Specimen) dan/atau narasi.

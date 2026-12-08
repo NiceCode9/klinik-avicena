@@ -75,6 +75,7 @@ erDiagram
 | `mtr_pemeriksaan_lab` | — | (kode) |
 | `mtr_parameter_lab` | — | — |
 | `mtr_pemeriksaan_lab_parameter` | `pemeriksaan_lab_id`→`mtr_pemeriksaan_lab`, `parameter_lab_id`→`mtr_parameter_lab` | (pemeriksaan_lab_id, parameter_lab_id) |
+| `mtr_terminologi` | — | (sistem, kode) |
 | `mtr_racikan` | — | — |
 | `mtr_racikan_bahan` | `racikan_id`→`mtr_racikan`, `obat_id`→`mtr_obat`, `satuan_id`→`mtr_satuan` | (racikan_id, obat_id) |
 | `mtr_metode_bayar` | — | (nama) |
@@ -342,4 +343,10 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - **Kolom baru**: `mtr_pemeriksaan_lab.bidang` (nullable, index).
 - **Kolom dihapus**: `mtr_parameter_lab.pemeriksaan_lab_id` dan `mtr_parameter_lab.urutan` (dipindah ke pivot).
 - Aturan app-level baru: parameter lab adalah katalog bersama; panel/tes memilih parameter lewat pivot; menghapus dari panel hanya melepas pivot.
+
+
+## Migration `2026_12_08_000003_buat_mtr_terminologi` (D54)
+- **Tabel baru**: `mtr_terminologi` (`sistem`, `kode`, `display`, `metadata`, `aktif`; unik `(sistem, kode)`; index `(sistem, aktif)` dan `(sistem, display)`).
+- **Command**: `satusehat:impor-terminologi` (CSV lokal, idempoten, filter kolom opsional).
+- Aturan app-level baru: kode LOINC/SNOMED di master lab nullable; jika diisi harus ada di `mtr_terminologi` aktif. Kode SNOMED spesimen hanya di panel/`lab_spesimen`.
 

@@ -2,6 +2,7 @@
 
 use App\Models\Master\ParameterLab;
 use App\Models\Master\PemeriksaanLab;
+use App\Models\Master\Terminologi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -249,6 +250,11 @@ test('pengguna dengan hak dapat menghapus pemeriksaan (soft delete) tanpa mengha
 });
 
 test('kolom LOINC, spesimen, UCUM, dan jenis nilai tersimpan', function () {
+    Terminologi::create(['sistem' => 'loinc', 'kode' => '58410-2', 'display' => 'CBC panel']);
+    Terminologi::create(['sistem' => 'loinc', 'kode' => '718-7', 'display' => 'Hemoglobin']);
+    Terminologi::create(['sistem' => 'loinc', 'kode' => '6690-2', 'display' => 'Leukocytes']);
+    Terminologi::create(['sistem' => 'snomed', 'kode' => '119297000', 'display' => 'Blood specimen']);
+
     $data = dataPemeriksaan([
         'kode_loinc' => '58410-2',
         'nama_loinc' => 'CBC panel',
@@ -299,4 +305,16 @@ test('kolom LOINC, spesimen, UCUM, dan jenis nilai tersimpan', function () {
         'pemeriksaan_lab_id' => $pemeriksaan->id,
         'parameter_lab_id' => $hemoglobin->id,
     ]);
+});
+
+test('kode LOINC dan SNOMED yang tidak ada di referensi ditolak', function () {
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([
+            'kode_loinc' => '9999-9',
+            'kode_spesimen' => '999999',
+            'parameter' => [
+                ['nama_parameter' => 'Hemoglobin', 'kode_loinc' => '888-8'],
+            ],
+        ]))
+        ->assertSessionHasErrors(['kode_loinc', 'kode_spesimen', 'parameter.0.kode_loinc']);
 });

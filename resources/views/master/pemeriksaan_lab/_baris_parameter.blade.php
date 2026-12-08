@@ -5,8 +5,15 @@
             class="form-control form-control-sm" value="{{ $baris['nama_parameter'] ?? '' }}">
     </td>
     <td>
-        <input type="text" name="parameter[{{ $index }}][kode_loinc]" maxlength="20"
-            class="form-control form-control-sm" value="{{ $baris['kode_loinc'] ?? '' }}">
+        <div class="input-group input-group-sm">
+            <input type="text" name="parameter[{{ $index }}][kode_loinc]" maxlength="20"
+                class="form-control form-control-sm" value="{{ $baris['kode_loinc'] ?? '' }}">
+            @include('satusehat.terminologi._tombol', [
+                'sistem' => 'loinc',
+                'kodeName' => "parameter[$index][kode_loinc]",
+                'displayName' => "parameter[$index][nama_loinc]",
+            ])
+        </div>
     </td>
     <td>
         <input type="text" name="parameter[{{ $index }}][nama_loinc]" maxlength="255"

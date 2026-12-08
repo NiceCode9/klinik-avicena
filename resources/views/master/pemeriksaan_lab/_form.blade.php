@@ -63,9 +63,16 @@
 <div class="row">
     <div class="col-md-4 mb-3">
         <label for="kode_loinc" class="form-label">Kode LOINC (opsional)</label>
-        <input type="text" id="kode_loinc" name="kode_loinc" maxlength="20"
-            class="form-control @error('kode_loinc') is-invalid @enderror"
-            value="{{ old('kode_loinc', $pemeriksaanLab->kode_loinc ?? '') }}">
+        <div class="input-group">
+            <input type="text" id="kode_loinc" name="kode_loinc" maxlength="20"
+                class="form-control @error('kode_loinc') is-invalid @enderror"
+                value="{{ old('kode_loinc', $pemeriksaanLab->kode_loinc ?? '') }}">
+            @include('satusehat.terminologi._tombol', [
+                'sistem' => 'loinc',
+                'kodeName' => 'kode_loinc',
+                'displayName' => 'nama_loinc',
+            ])
+        </div>
         @error('kode_loinc')
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
@@ -85,9 +92,16 @@
 <div class="row">
     <div class="col-md-4 mb-3">
         <label for="kode_spesimen" class="form-label">Kode Spesimen SNOMED (opsional)</label>
-        <input type="text" id="kode_spesimen" name="kode_spesimen" maxlength="30"
-            class="form-control @error('kode_spesimen') is-invalid @enderror"
-            value="{{ old('kode_spesimen', $pemeriksaanLab->kode_spesimen ?? '') }}">
+        <div class="input-group">
+            <input type="text" id="kode_spesimen" name="kode_spesimen" maxlength="30"
+                class="form-control @error('kode_spesimen') is-invalid @enderror"
+                value="{{ old('kode_spesimen', $pemeriksaanLab->kode_spesimen ?? '') }}">
+            @include('satusehat.terminologi._tombol', [
+                'sistem' => 'snomed',
+                'kodeName' => 'kode_spesimen',
+                'displayName' => 'nama_spesimen',
+            ])
+        </div>
         @error('kode_spesimen')
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
@@ -178,6 +192,8 @@
     <a href="{{ route('pemeriksaan-lab.index') }}" class="btn btn-secondary">Batal</a>
 </div>
 
+@include('satusehat.terminologi._modal')
+
 <template id="template-parameter">
     @include('master.pemeriksaan_lab._baris_parameter', ['index' => '__INDEX__', 'baris' => []])
 </template>
@@ -191,8 +207,16 @@
 
             document.getElementById('tambah-parameter').addEventListener('click', function () {
                 var baris = template.content.cloneNode(true);
-                baris.querySelectorAll('input, select').forEach(function (input) {
-                    input.name = input.name.replace('__INDEX__', berikutnya);
+                baris.querySelectorAll('input, select, .pilih-terminologi').forEach(function (el) {
+                    if (el.name) {
+                        el.name = el.name.replace('__INDEX__', berikutnya);
+                    }
+                    if (el.dataset.kodeName) {
+                        el.dataset.kodeName = el.dataset.kodeName.replace('__INDEX__', berikutnya);
+                    }
+                    if (el.dataset.displayName) {
+                        el.dataset.displayName = el.dataset.displayName.replace('__INDEX__', berikutnya);
+                    }
                 });
                 tabel.appendChild(baris);
                 berikutnya++;
