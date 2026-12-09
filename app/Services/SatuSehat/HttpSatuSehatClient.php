@@ -89,7 +89,7 @@ class HttpSatuSehatClient implements SatuSehatClient
                 null,
                 null,
                 [],
-                'Koneksi ke SATUSEHAT gagal: '.$e->getMessage(),
+                'Koneksi ke SATUSEHAT gagal.',
                 HasilKirim::SEMENTARA,
             );
         }

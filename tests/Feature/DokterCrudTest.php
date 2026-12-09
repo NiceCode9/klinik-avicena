@@ -2,6 +2,7 @@
 
 use App\Models\Master\Dokter;
 use App\Models\Master\Poli;
+use App\Services\NikHasher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -56,10 +57,45 @@ test('nik dokter disimpan terenkripsi', function () {
         ->assertRedirect(route('dokter.index'));
 
     $dokter = Dokter::firstWhere('nama', 'dr. Andi Pratama');
-    expect($dokter->nik)->toBe('3273010101010001');
+    expect($dokter->nik)->toBe('3273010101010001')
+        ->and($dokter->nik_hash)->toBe(NikHasher::hash('3273010101010001'));
 
     $mentah = DB::table('mtr_dokter')->where('id', $dokter->id)->value('nik');
     expect($mentah)->not->toBe('3273010101010001');
+});
+
+test('NIK dokter duplikat ditolak termasuk milik dokter terhapus', function () {
+    $lama = Dokter::create([
+        'nama' => 'dr. Lama',
+        'tarif_konsultasi' => 0,
+        'nik' => '3273010101010001',
+    ]);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.dokter']))
+        ->post(route('dokter.store'), dataDokter(['nama' => 'dr. Baru']))
+        ->assertSessionHasErrors('nik');
+
+    $lama->delete();
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.dokter']))
+        ->post(route('dokter.store'), dataDokter(['nama' => 'dr. Baru']))
+        ->assertSessionHasErrors('nik');
+});
+
+test('IHS Practitioner dokter unik', function () {
+    Dokter::create([
+        'nama' => 'dr. Lama',
+        'tarif_konsultasi' => 0,
+        'ihs_practitioner_id' => 'N100',
+    ]);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.dokter']))
+        ->post(route('dokter.store'), dataDokter([
+            'nama' => 'dr. Baru',
+            'nik' => '3273010101010002',
+            'ihs_practitioner_id' => 'N100',
+        ]))
+        ->assertSessionHasErrors('ihs_practitioner_id');
 });
 
 test('nik dokter opsional tetapi harus 16 digit angka', function () {

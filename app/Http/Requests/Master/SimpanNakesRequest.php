@@ -43,7 +43,12 @@ class SimpanNakesRequest extends FormRequest
                 },
             ],
             'no_str' => ['nullable', 'string', 'max:50'],
-            'ihs_practitioner_id' => ['nullable', 'string', 'max:64'],
+            'ihs_practitioner_id' => [
+                'nullable',
+                'string',
+                'max:64',
+                Rule::unique('mtr_nakes', 'ihs_practitioner_id')->ignore($nakesId),
+            ],
             'pengguna_id' => [
                 'nullable',
                 'exists:sys_pengguna,id',

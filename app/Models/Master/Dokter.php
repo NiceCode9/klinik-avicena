@@ -8,6 +8,7 @@ use App\Models\Erm\RujukanLab;
 use App\Models\Lab\Permintaan;
 use App\Models\ModelDasar;
 use App\Models\User;
+use App\Services\NikHasher;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +28,13 @@ class Dokter extends ModelDasar
             'tarif_konsultasi' => 'decimal:2',
             'aktif' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Dokter $dokter) {
+            $dokter->nik_hash = NikHasher::hash($dokter->nik);
+        });
     }
 
     public function poli(): BelongsTo
