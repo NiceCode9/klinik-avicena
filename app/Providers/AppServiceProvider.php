@@ -19,6 +19,7 @@ use App\Models\Sys\Peran;
 use App\Models\User;
 use App\Observers\CatatAktivitasObserver;
 use App\Services\SatuSehat\HttpSatuSehatClient;
+use App\Services\SatuSehat\PayloadBuilderResolver;
 use App\Services\SatuSehat\SatuSehatClient;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SatuSehatClient::class, HttpSatuSehatClient::class);
+        $this->app->singleton(PayloadBuilderResolver::class, fn () => PayloadBuilderResolver::bawaan());
     }
 
     /**
