@@ -1,12 +1,20 @@
 @extends('layouts.app')
 
-@section('title', 'Pemetaan Terminologi')
-@section('page-title', 'Pemetaan Terminologi')
+@section('title', 'Kesiapan Data')
+@section('page-title', 'Kesiapan Data')
 
 @section('content')
     <p class="text-muted">
-        Master yang belum lengkap untuk SATUSEHAT. Pilih kategori untuk melihat daftar, lalu lengkapi lewat form edit.
+        Master yang belum lengkap untuk SATUSEHAT. Lengkapi lewat form edit, cari IHS otomatis, atau verifikasi IHS Location.
     </p>
+
+    @if (session('sukses'))
+        <div class="alert alert-success">{{ session('sukses') }}</div>
+    @endif
+
+    @if (session('galat'))
+        <div class="alert alert-danger">{{ session('galat') }}</div>
+    @endif
 
     <div class="row g-3">
         @foreach ($kategori as $kunci => $item)
@@ -26,6 +34,7 @@
     </div>
 
     @php($aktif = $kategori[$terpilih])
+    @php($kategoriIhs = in_array($terpilih, ['pasien', 'dokter', 'nakes'], true))
 
     <div class="card mt-4">
         <div class="card-header d-flex justify-content-between align-items-center">
@@ -45,7 +54,7 @@
                             <th>Nama</th>
                             <th style="width:160px">Kode</th>
                             <th>Yang belum lengkap</th>
-                            <th class="text-end pe-3" style="width:120px">Aksi</th>
+                            <th class="text-end pe-3" style="width:230px">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -64,7 +73,27 @@
                                     @endforeach
                                 </td>
                                 <td class="text-end pe-3">
-                                    <a href="{{ $baris['rute_edit'] }}" class="btn btn-sm btn-warning">Lengkapi</a>
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        @if ($baris['bisa_cari_ihs'])
+                                            <form method="POST"
+                                                action="{{ route('satusehat-pemetaan.ihs', ['kategori' => $terpilih, 'id' => $baris['id']]) }}">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-primary">Cari IHS</button>
+                                            </form>
+                                        @endif
+
+                                        @if ($baris['bisa_verifikasi'])
+                                            <form method="POST"
+                                                action="{{ route('satusehat-pemetaan.ihs', ['kategori' => $terpilih, 'id' => $baris['id']]) }}">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">Verifikasi</button>
+                                            </form>
+                                        @endif
+
+                                        <a href="{{ $baris['rute_edit'] }}" class="btn btn-sm btn-warning">
+                                            {{ $kategoriIhs && ! $baris['nik_terisi'] ? 'Lengkapi NIK' : 'Lengkapi' }}
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -79,4 +108,44 @@
             @endif
         @endif
     </div>
+
+    @if (in_array($terpilih, ['poli', 'lokasi'], true)
+        && ($lokasiTerisi['poli']->isNotEmpty() || $lokasiTerisi['lokasi']->isNotEmpty()))
+        <div class="card mt-4">
+            <div class="card-header">Verifikasi IHS Location</div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Jenis</th>
+                            <th>Nama</th>
+                            <th>Kode</th>
+                            <th>IHS Location</th>
+                            <th class="text-end pe-3" style="width:120px">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (['poli' => 'Poli', 'lokasi' => 'Lokasi'] as $kunci => $label)
+                            @foreach ($lokasiTerisi[$kunci] as $lokasi)
+                                <tr>
+                                    <td>{{ $label }}</td>
+                                    <td>{{ $lokasi->nama }}</td>
+                                    <td>{{ $lokasi->kode }}</td>
+                                    <td class="text-break">{{ $lokasi->ihs_location_id }}</td>
+                                    <td class="text-end pe-3">
+                                        <form method="POST"
+                                            action="{{ route('satusehat-pemetaan.ihs', ['kategori' => $kunci, 'id' => $lokasi->id]) }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Verifikasi</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 @endsection

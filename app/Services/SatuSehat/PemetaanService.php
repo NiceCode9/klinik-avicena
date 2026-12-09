@@ -10,6 +10,7 @@ use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class PemetaanService
@@ -158,6 +159,37 @@ class PemetaanService
     }
 
     /**
+     * Model untuk satu baris kategori; null bila kategori tidak dikenal atau data tidak ada.
+     */
+    public function model(string $kategori, int $id): ?Model
+    {
+        $model = $this->kategori()[$kategori]['model'] ?? null;
+
+        return $model ? $model::query()->find($id) : null;
+    }
+
+    /**
+     * Poli/lokasi yang sudah punya IHS Location, untuk diverifikasi manual.
+     *
+     * @return array{poli: Collection<int, Poli>, lokasi: Collection<int, Lokasi>}
+     */
+    public function lokasiTerisi(): array
+    {
+        return [
+            'poli' => Poli::query()
+                ->whereNotNull('ihs_location_id')
+                ->where('ihs_location_id', '!=', '')
+                ->orderBy('nama')
+                ->get(),
+            'lokasi' => Lokasi::query()
+                ->whereNotNull('ihs_location_id')
+                ->where('ihs_location_id', '!=', '')
+                ->orderBy('nama')
+                ->get(),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $definisi
      */
     private function query(array $definisi): Builder
@@ -186,11 +218,17 @@ class PemetaanService
 
     /**
      * @param  array<string, mixed>  $definisi
-     * @return array{id: int, judul: string, kode: ?string, catatan: ?string, kurang: array<int, string>, rute_edit: string}
+     * @return array{id: int, judul: string, kode: ?string, catatan: ?string, kurang: array<int, string>, rute_edit: string, nik_terisi: bool, bisa_cari_ihs: bool, bisa_verifikasi: bool}
      */
     private function baris(string $kategori, array $definisi, Model $model): array
     {
         $arg = isset($definisi['rute_arg']) ? ($definisi['rute_arg'])($model) : $model;
+        $kolomIhs = match ($kategori) {
+            'pasien' => 'ihs_number',
+            'dokter', 'nakes' => 'ihs_practitioner_id',
+            default => null,
+        };
+        $nikTerisi = filled($model->getAttribute('nik'));
 
         return [
             'id' => $model->getKey(),
@@ -199,6 +237,10 @@ class PemetaanService
             'catatan' => isset($definisi['catatan']) ? ($definisi['catatan'])($model) : null,
             'kurang' => $this->kekurangan($kategori, $model),
             'rute_edit' => route($definisi['rute_edit'], $arg),
+            'nik_terisi' => $nikTerisi,
+            'bisa_cari_ihs' => $kolomIhs !== null && $nikTerisi && blank($model->getAttribute($kolomIhs)),
+            'bisa_verifikasi' => in_array($kategori, ['poli', 'lokasi'], true)
+                && filled($model->getAttribute('ihs_location_id')),
         ];
     }
 }

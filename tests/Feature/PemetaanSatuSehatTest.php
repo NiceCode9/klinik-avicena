@@ -150,7 +150,7 @@ test('halaman menampilkan ringkasan dan tautan edit', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
         ->get(route('satusehat-pemetaan.index', ['kategori' => 'pasien']))
         ->assertOk()
-        ->assertSee('Pemetaan Terminologi')
+        ->assertSee('Kesiapan Data')
         ->assertSee($data['pasien']->nama_lengkap)
         ->assertSee(route('pasien.edit', $data['pasien']));
 });

@@ -23,6 +23,9 @@ Route::middleware('auth')->group(function () {
     })->name('dashboard')->middleware('izin:dasbor,lihat');
 
     Route::get('satusehat/pemetaan', [PemetaanController::class, 'index'])->name('satusehat-pemetaan.index');
+    Route::post('satusehat/pemetaan/{kategori}/{id}/ihs', [PemetaanController::class, 'cariIhs'])
+        ->whereIn('kategori', ['pasien', 'dokter', 'nakes', 'poli', 'lokasi'])
+        ->name('satusehat-pemetaan.ihs');
     Route::get('satusehat/terminologi/cari', [TerminologiController::class, 'cari'])->name('satusehat-terminologi.cari');
 
     Route::get('ganti-kata-sandi', [KataSandiController::class, 'edit'])->name('kata-sandi.edit');

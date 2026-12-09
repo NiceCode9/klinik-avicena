@@ -69,7 +69,7 @@ return [
 
     ['kode' => 'satusehat', 'nama' => 'SATUSEHAT', 'ikon' => 'bi-cloud-arrow-up', 'anak' => [
         ['kode' => 'satusehat.sinkronisasi', 'nama' => 'Monitor & Re-sync', 'rute' => 'satusehat.index'],
-        ['kode' => 'satusehat.pemetaan', 'nama' => 'Pemetaan Terminologi', 'rute' => 'satusehat-pemetaan.index'],
+        ['kode' => 'satusehat.pemetaan', 'nama' => 'Kesiapan Data', 'rute' => 'satusehat-pemetaan.index'],
     ]],
 
     ['kode' => 'sistem', 'nama' => 'Sistem', 'ikon' => 'bi-gear', 'anak' => [
