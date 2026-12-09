@@ -17,12 +17,20 @@ class EncounterInProgressListener
             $kunjungan = $event->pemeriksaan->kunjungan;
             $arrived = $this->sinkronisasi->cari('Encounter', 'POST', $kunjungan, 'arrived');
 
+            if (! $arrived) {
+                $arrived = $this->sinkronisasi->buat('Encounter', 'POST', $kunjungan, 'arrived');
+
+                if ($arrived->status === 'menunggu') {
+                    SatuSehatSyncJob::dispatch($arrived);
+                }
+            }
+
             $baris = $this->sinkronisasi->buat(
                 'Encounter',
                 'PUT',
                 $kunjungan,
                 'in-progress',
-                $arrived ? [$arrived] : [],
+                [$arrived],
             );
 
             if ($baris->status === 'menunggu') {

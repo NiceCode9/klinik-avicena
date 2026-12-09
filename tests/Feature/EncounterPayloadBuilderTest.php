@@ -141,6 +141,8 @@ test('payload arrived memuat identitas, poli, praktisi, dan waktu UTC', function
             'value' => 'KJ-001',
         ])
         ->and($payload['class']['code'])->toBe('AMB')
+        ->and($payload['classHistory'][0]['class']['code'])->toBe('AMB')
+        ->and($payload['classHistory'][0]['period']['start'])->toBe('2026-12-09T03:00:00+00:00')
         ->and($payload['serviceType']['coding'][0])->toBe([
             'system' => 'http://snomed.info/sct',
             'code' => '419192003',
@@ -197,6 +199,7 @@ test('payload finished memuat diagnosis, cara keluar, dan lama perawatan', funct
 
     expect($payload['status'])->toBe('finished')
         ->and($payload['period']['end'])->toBe('2026-12-09T04:00:00+00:00')
+        ->and($payload['classHistory'][0]['period']['end'])->toBe('2026-12-09T04:00:00+00:00')
         ->and($payload['length']['value'])->toBe(60)
         ->and($payload['length']['code'])->toBe('min')
         ->and($payload['hospitalization']['dischargeDisposition']['coding'][0])->toBe([
@@ -293,6 +296,27 @@ test('peta cara keluar kosong gagal permanen', function () {
 
     expect(fn () => app(EncounterPayloadBuilder::class)->bangun(barisEncounter($data['kunjungan'], 'finished')))
         ->toThrow(PrasyaratBelumLengkapException::class, 'Cara keluar');
+});
+
+test('serviceType memakai kode sebagai display bila nama kosong', function () {
+    $data = siapkanEncounterPoli();
+    $data['poli']->update(['nama_tipe_pelayanan' => null]);
+    riwayatEncounter($data['kunjungan'], [['terdaftar', '10:00']]);
+
+    $payload = app(EncounterPayloadBuilder::class)->bangun(barisEncounter($data['kunjungan'], 'arrived', 'POST'));
+
+    expect($payload['serviceType']['coding'][0]['display'])->toBe('419192003');
+});
+
+test('waktu datang kosong memakai created_at', function () {
+    $data = siapkanEncounterPoli([
+        'waktu_datang' => null,
+        'created_at' => Carbon::parse('2026-12-09 10:00:00', 'Asia/Jakarta'),
+    ]);
+
+    $payload = app(EncounterPayloadBuilder::class)->bangun(barisEncounter($data['kunjungan'], 'arrived', 'POST'));
+
+    expect($payload['period']['start'])->toBe('2026-12-09T03:00:00+00:00');
 });
 
 test('kunjungan lab mandiri memakai poli LAB dan dokter lab', function () {

@@ -91,6 +91,21 @@ test('event mulai membuat baris in-progress dengan induk arrived', function () {
     Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $baris->id);
 });
 
+test('event mulai membuat arrived bila belum ada', function () {
+    $data = siapkanKunjunganListener();
+
+    PemeriksaanDimulai::dispatch($data['pemeriksaan']);
+
+    $arrived = barisEncounterUntuk('arrived');
+    $baris = barisEncounterUntuk('in-progress');
+
+    expect($arrived)->not->toBeNull()
+        ->and($baris)->not->toBeNull()
+        ->and($baris->bergantungPada()->get()->pluck('id')->all())->toBe([$arrived->id]);
+
+    Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $arrived->id);
+});
+
 test('event selesai membuat baris finished dengan induk in-progress dan condition', function () {
     $data = siapkanKunjunganListener();
     $layanan = app(SinkronisasiService::class);
@@ -120,9 +135,93 @@ test('event selesai membuat baris finished dengan induk in-progress dan conditio
     expect($baris)->not->toBeNull()
         ->and($baris->aksi)->toBe('PUT')
         ->and($baris->bergantungPada()->get()->pluck('id')->sort()->values()->all())
-        ->toBe(collect([$inProgress->id, $condition->id])->sort()->values()->all());
+        ->toBe(collect([$arrived->id, $inProgress->id, $condition->id])->sort()->values()->all());
 
     Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $baris->id);
+});
+
+test('event selesai tanpa in-progress tetap menunggu arrived', function () {
+    $data = siapkanKunjunganListener();
+    $layanan = app(SinkronisasiService::class);
+    $arrived = $layanan->buat('Encounter', 'POST', $data['kunjungan'], 'arrived');
+
+    $icd10 = Icd10::create(['kode' => 'A15.0', 'nama_diagnosis' => 'Tuberculosis of lung']);
+    $diagnosis = Diagnosis::create([
+        'pemeriksaan_id' => $data['pemeriksaan']->id,
+        'icd10_id' => $icd10->id,
+        'jenis' => 'primer',
+    ]);
+    $condition = Sinkronisasi::create([
+        'jenis_resource' => 'Condition',
+        'aksi' => 'POST',
+        'referensi_tabel' => 'erm_diagnosis',
+        'referensi_id' => $diagnosis->id,
+        'sub_kunci' => 'diag-'.$diagnosis->id,
+        'status' => 'berhasil',
+        'ihs_id' => 'cond-1',
+    ]);
+
+    PemeriksaanSelesai::dispatch($data['pemeriksaan']);
+
+    $baris = barisEncounterUntuk('finished');
+
+    expect($baris)->not->toBeNull()
+        ->and($baris->bergantungPada()->get()->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$arrived->id, $condition->id])->sort()->values()->all());
+});
+
+test('event selesai tanpa condition menunda pengiriman finished', function () {
+    $data = siapkanKunjunganListener();
+    $layanan = app(SinkronisasiService::class);
+    $arrived = $layanan->buat('Encounter', 'POST', $data['kunjungan'], 'arrived');
+    $layanan->buat('Encounter', 'PUT', $data['kunjungan'], 'in-progress', [$arrived]);
+
+    $icd10 = Icd10::create(['kode' => 'A15.0', 'nama_diagnosis' => 'Tuberculosis of lung']);
+    Diagnosis::create([
+        'pemeriksaan_id' => $data['pemeriksaan']->id,
+        'icd10_id' => $icd10->id,
+        'jenis' => 'primer',
+    ]);
+
+    PemeriksaanSelesai::dispatch($data['pemeriksaan']);
+
+    $baris = barisEncounterUntuk('finished');
+
+    expect($baris)->not->toBeNull()
+        ->and($baris->status)->toBe('menunggu');
+});
+
+test('event selesai ulang mengembalikan finished berhasil ke menunggu', function () {
+    $data = siapkanKunjunganListener();
+    $layanan = app(SinkronisasiService::class);
+    $arrived = $layanan->buat('Encounter', 'POST', $data['kunjungan'], 'arrived');
+    $layanan->buat('Encounter', 'PUT', $data['kunjungan'], 'in-progress', [$arrived]);
+
+    $icd10 = Icd10::create(['kode' => 'A15.0', 'nama_diagnosis' => 'Tuberculosis of lung']);
+    $diagnosis = Diagnosis::create([
+        'pemeriksaan_id' => $data['pemeriksaan']->id,
+        'icd10_id' => $icd10->id,
+        'jenis' => 'primer',
+    ]);
+    Sinkronisasi::create([
+        'jenis_resource' => 'Condition',
+        'aksi' => 'POST',
+        'referensi_tabel' => 'erm_diagnosis',
+        'referensi_id' => $diagnosis->id,
+        'sub_kunci' => 'diag-'.$diagnosis->id,
+        'status' => 'berhasil',
+        'ihs_id' => 'cond-1',
+    ]);
+
+    $finished = $layanan->buat('Encounter', 'PUT', $data['kunjungan'], 'finished');
+    $finished->update(['status' => 'berhasil', 'ihs_id' => 'enc-1']);
+
+    PemeriksaanSelesai::dispatch($data['pemeriksaan']);
+
+    expect($finished->refresh()->status)->toBe('menunggu')
+        ->and($finished->ihs_id)->toBe('enc-1');
+
+    Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $finished->id);
 });
 
 test('event pendaftaran sampai job mengirim Encounter memakai builder asli', function () {

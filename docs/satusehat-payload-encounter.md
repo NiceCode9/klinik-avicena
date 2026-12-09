@@ -17,12 +17,13 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 | `status` | `arrived` / `in-progress` / `finished` sesuai tahap |
 | `statusHistory` | dari `reg_kunjungan_riwayat_status`, dikelompokkan ke fase FHIR; waktu UTC+00 |
 | `class` | `AMB` / `ambulatory`, system `http://terminology.hl7.org/CodeSystem/v3-ActCode` |
+| `classHistory` | satu entri `class` dengan `period.start`; `period.end` saat `finished` |
 | `subject` | `Patient/{mtr_pasien.ihs_number}`, display nama pasien |
 | `participant.type` | `ATND` / `attender`, system `http://terminology.hl7.org/CodeSystem/v3-ParticipationType` |
 | `participant.individual` | `Practitioner/{ihs_practitioner_id}` dokter/nakes |
-| `period.start` | `waktu_datang` (UTC) |
+| `period.start` | `waktu_datang` (fallback riwayat `terdaftar`/`created_at`) |
 | `period.end` | `waktu_selesai` hanya saat `finished` |
-| `serviceType` | `mtr_poli.kode_tipe_pelayanan`/`nama_tipe_pelayanan`; system `http://snomed.info/sct` (contoh resmi Rawat Jalan) |
+| `serviceType` | kode `mtr_poli.kode_tipe_pelayanan`/config apotek wajib; nama dipakai sebagai display, fallback ke kode; system `http://snomed.info/sct` (contoh resmi Rawat Jalan) |
 | `location.location` | `Location/{mtr_poli.ihs_location_id}` atau `mtr_lokasi.ihs_location_id` untuk apotek |
 | `serviceProvider` | `Organization/{SATUSEHAT_ORGANIZATION_ID}` |
 | `diagnosis` | hanya `finished`; referensi `Condition/{ihs_id}` dari `erm_diagnosis`, primary rank 1, sekunder berikutnya, `use` `DD` |
@@ -47,26 +48,29 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 - `lab_mandiri`: poli `LAB` untuk `serviceType`/`location`; praktisi dari `lab_permintaan.dokter_id`.
 - `apotek_umum`: `config('satusehat.service_type_apotek')` + `nama_service_type_apotek`; location `mtr_lokasi` kode `APT`; praktisi dari `apt_penjualan_umum.petugas_id` → `mtr_nakes.pengguna_id`.
 - Kode apotek kosong → gagal permanen, jangan menebak.
+- **Siklus finished lab mandiri/apotek umum ditunda**: saat ini keduanya baru mengirim `arrived`. Belum ada kebijakan `dischargeDisposition`/diagnosis untuk kunjungan non-poli, jadi jangan mengarang payload `finished`.
 
-## Cara keluar (Tabel 33/34 resmi)
+## Cara keluar
 
-- `pulang` → `home` / `Home`
-- `dirujuk` → `other-hcf` / `Other healthcare facility`
-- `kontrol_lagi` → `home` / `Home` + teks kontrol kembali
+- `pulang` → `home` / `Home` (Tabel 34)
+- `dirujuk` → `other-hcf` / `Other healthcare facility` (Tabel 33, kondisi saat meninggalkan RS)
+- `kontrol_lagi` → `home` / `Home` + teks kontrol kembali (contoh Postman "Pulang dan Kontrol Kembali"; opsi lokal)
 
 ## TODO(verifikasi-resmi)
 
-- `Encounter.classHistory` tercantum wajib di tabel pemetaan, tetapi tidak ada di contoh Postman; belum dikirim sampai diverifikasi di sandbox.
 - Extension `EncounterToFacility`, `EncounterToSpecialty`, `EncounterToEpisode`, `HealthcareService`, dan `serviceClass` belum dikirim karena data lokal belum tersedia.
 - Kebijakan kunjungan `batal` dan kode `serviceType` apotek belum ditetapkan.
+- Idempotensi POST setelah timeout: pencarian Encounter resmi yang tersedia hanya `GET /Encounter?subject=`, belum ada pencarian berdasarkan identifier lokal. Jangan menebak; 409 masih diklasifikasikan sementara.
+- Kunjungan aktif saat cutover: listener in-progress/finished membuat baris `arrived` yang hilang; `waktu_datang` kosong memakai `created_at`. Backfill khusus belum dibuat.
 
 ## Catatan integrasi 7A.5
 
-Listener `PemeriksaanSelesai` sudah melampirkan Condition yang **sudah ada** sebagai induk Encounter `finished`. Saat 7A.5 membuat baris Condition, listener tersebut harus dijalankan lebih dulu atau memanggil ulang:
+Listener `PemeriksaanSelesai` membuat baris Encounter `finished` dan melampirkan Condition yang sudah ada. Jika Condition diagnosis belum lengkap, baris tetap `menunggu` tetapi **tidak** dijadwalkan agar tidak gagal permanen. Saat 7A.5 membuat Condition, listener tersebut harus melampirkan semua Condition dan baru menjadwalkan job:
 
 ```php
 $sinkronisasi->buat('Encounter', 'PUT', $kunjungan, 'finished', $barisCondition);
+SatuSehatSyncJob::dispatch($finished);
 ```
 
-agar Encounter `finished` menunggu semua Condition diagnosis sebelum dikirim.
+Encounter `finished` juga selalu menunggu `arrived` dan `in-progress` (bila ada), jadi urutan `arrived → in-progress → finished` tetap terjaga meskipun `PemeriksaanDimulai` terlewat.
 

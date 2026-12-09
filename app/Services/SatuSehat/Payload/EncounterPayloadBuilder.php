@@ -63,7 +63,8 @@ class EncounterPayloadBuilder implements PayloadBuilder
 
         $konteks = $this->konteks($kunjungan);
         $waktuDatang = $kunjungan->waktu_datang
-            ?: $kunjungan->riwayatStatus->firstWhere('status', 'terdaftar')?->waktu;
+            ?: $kunjungan->riwayatStatus->firstWhere('status', 'terdaftar')?->waktu
+            ?: $kunjungan->created_at;
         $waktuMulai = $kunjungan->waktu_mulai
             ?: $kunjungan->riwayatStatus->firstWhere('status', 'diperiksa')?->waktu;
         $waktuSelesai = $kunjungan->waktu_selesai
@@ -113,6 +114,7 @@ class EncounterPayloadBuilder implements PayloadBuilder
             ]],
             'status' => $tahap,
             'class' => self::KELAS,
+            'classHistory' => $this->classHistory($tahap, $waktuDatang, $tahap === 'finished' ? $waktuSelesai : null),
             'serviceType' => $this->serviceType($konteks),
             'subject' => [
                 'reference' => 'Patient/'.$pasien->ihs_number,
@@ -240,14 +242,18 @@ class EncounterPayloadBuilder implements PayloadBuilder
             throw new PrasyaratBelumLengkapException('System serviceType SATUSEHAT belum diisi.');
         }
 
-        if ($konteks['service_code'] === '' || $konteks['service_name'] === '') {
-            throw new PrasyaratBelumLengkapException("Kode/nama serviceType {$konteks['service_label']} belum diisi.");
+        if ($konteks['service_code'] === '') {
+            throw new PrasyaratBelumLengkapException("Kode serviceType {$konteks['service_label']} belum diisi.");
         }
+
+        $display = $konteks['service_name'] !== ''
+            ? $konteks['service_name']
+            : $konteks['service_code'];
 
         return ['coding' => [[
             'system' => $system,
             'code' => $konteks['service_code'],
-            'display' => $konteks['service_name'],
+            'display' => $display,
         ]]];
     }
 
@@ -258,7 +264,7 @@ class EncounterPayloadBuilder implements PayloadBuilder
     private function location(array $konteks, CarbonInterface $mulai, ?CarbonInterface $selesai): array
     {
         if ($konteks['location_id'] === '') {
-            throw new PrasyaratBelumLengkapException('IHS Location poli/lokasi belum diisi.');
+            throw new PrasyaratBelumLengkapException("IHS Location {$konteks['service_label']} belum diisi.");
         }
 
         $item = [
@@ -270,6 +276,20 @@ class EncounterPayloadBuilder implements PayloadBuilder
         ];
 
         if ($selesai) {
+            $item['period']['end'] = $this->waktu($selesai);
+        }
+
+        return [$item];
+    }
+
+    private function classHistory(string $tahap, CarbonInterface $mulai, ?CarbonInterface $selesai): array
+    {
+        $item = [
+            'class' => self::KELAS,
+            'period' => ['start' => $this->waktu($mulai)],
+        ];
+
+        if ($tahap === 'finished' && $selesai) {
             $item['period']['end'] = $this->waktu($selesai);
         }
 
@@ -334,6 +354,7 @@ class EncounterPayloadBuilder implements PayloadBuilder
         foreach ($diagnosis as $index => $item) {
             $condition = Sinkronisasi::where('jenis_resource', 'Condition')
                 ->where('referensi_tabel', 'erm_diagnosis')
+                ->where('aksi', 'POST')
                 ->where('referensi_id', $item->id)
                 ->where('status', 'berhasil')
                 ->whereNotNull('ihs_id')
