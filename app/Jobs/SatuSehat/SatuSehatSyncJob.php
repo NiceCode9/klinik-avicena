@@ -27,6 +27,8 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
     /** @var array<int, int> */
     public array $backoff = [60, 300, 900];
 
+    public int $uniqueFor = 3600;
+
     public function __construct(public Sinkronisasi $sinkronisasi)
     {
         $this->onQueue('satusehat');
@@ -41,7 +43,17 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
     {
         $baris = $this->sinkronisasi->fresh();
 
-        if (! $baris || $baris->status !== 'menunggu') {
+        if (! $baris) {
+            return;
+        }
+
+        if ($baris->status === 'berhasil') {
+            $this->lepasAnak($baris);
+
+            return;
+        }
+
+        if ($baris->status !== 'menunggu') {
             return;
         }
 
@@ -49,7 +61,7 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
         $menunggu = $induk->where('status', 'menunggu');
 
         if ($menunggu->isNotEmpty()) {
-            $this->release(60);
+            TungguIndukJob::dispatch($baris)->delay(now()->addMinute());
 
             return;
         }
@@ -59,6 +71,12 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
 
         if ($gagal->isNotEmpty() && ! $composition) {
             $this->tandaiGagal($baris, 'Induk gagal: '.$this->daftarInduk($gagal).'.');
+
+            return;
+        }
+
+        if ($baris->aksi === 'PUT' && blank($baris->ihs_id)) {
+            $this->tandaiGagal($baris, 'IHS ID belum tersedia untuk PUT.');
 
             return;
         }
@@ -77,12 +95,6 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
         $baris->payload = $payload;
         $baris->save();
 
-        if ($baris->aksi === 'PUT' && blank($baris->ihs_id)) {
-            $this->tandaiGagal($baris, 'IHS ID belum tersedia untuk PUT.');
-
-            return;
-        }
-
         $path = $baris->aksi === 'PUT'
             ? $baris->jenis_resource.'/'.$baris->ihs_id
             : $baris->jenis_resource;
@@ -98,7 +110,7 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             $baris->save();
 
             if ($hasil->klasifikasi === HasilKirim::SEMENTARA) {
-                throw new RuntimeException($hasil->pesan ?? 'Gagal sementara mengirim SATUSEHAT.');
+                throw new RuntimeException('Gagal sementara mengirim SATUSEHAT.');
             }
 
             $this->tandaiGagal($baris, $hasil->pesan ?? 'Gagal permanen mengirim SATUSEHAT.');
@@ -114,10 +126,7 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             : null;
         $baris->save();
 
-        $baris->dependen()
-            ->where('status', 'menunggu')
-            ->get()
-            ->each(fn (Sinkronisasi $anak) => self::dispatch($anak));
+        $this->lepasAnak($baris);
     }
 
     public function failed(?Throwable $e = null): void
@@ -128,13 +137,21 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        if ($baris->bergantungPada()->where('status', 'menunggu')->exists()) {
-            self::dispatch($baris)->delay(now()->addMinute());
+        if ($baris->jumlah_percobaan === 0 && $baris->bergantungPada()->exists()) {
+            TungguIndukJob::dispatch($baris)->delay(now()->addMinute());
 
             return;
         }
 
-        $this->tandaiGagal($baris, $baris->pesan_galat ?: $e?->getMessage() ?? 'Job SATUSEHAT gagal.');
+        $this->tandaiGagal($baris, $baris->pesan_galat ?: 'Job SATUSEHAT gagal saat mengirim.');
+    }
+
+    private function lepasAnak(Sinkronisasi $baris): void
+    {
+        $baris->dependen()
+            ->where('status', 'menunggu')
+            ->get()
+            ->each(fn (Sinkronisasi $anak) => self::dispatch($anak));
     }
 
     private function tandaiGagal(Sinkronisasi $baris, ?string $pesan): void

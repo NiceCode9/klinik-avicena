@@ -1,13 +1,13 @@
 <?php
 
 use App\Jobs\SatuSehat\SatuSehatSyncJob;
+use App\Jobs\SatuSehat\TungguIndukJob;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\FakeSatuSehatClient;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\PayloadBuilder;
 use App\Services\SatuSehat\PayloadBuilderResolver;
 use App\Services\SatuSehat\PrasyaratBelumLengkapException;
-use Illuminate\Contracts\Queue\Job;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -108,10 +108,13 @@ test('PUT tanpa ihs_id gagal permanen tanpa HTTP', function () {
 
     expect($baris->refresh()->status)->toBe('gagal')
         ->and($baris->pesan_galat)->toContain('IHS ID')
+        ->and($baris->payload)->toBeNull()
+        ->and($baris->jumlah_percobaan)->toBe(0)
         ->and($fake->panggilan)->toBe([]);
 });
 
-test('induk yang masih menunggu me-release job tanpa menambah percobaan', function () {
+test('induk yang masih menunggu menjadwalkan job tunggu tanpa menambah percobaan', function () {
+    Queue::fake();
     $induk = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
     $anak = buatBarisSync('Condition', 'POST', ['sub_kunci' => 'diag-1']);
     $anak->bergantungPada()->attach($induk);
@@ -119,9 +122,6 @@ test('induk yang masih menunggu me-release job tanpa menambah percobaan', functi
     $fake = new FakeSatuSehatClient;
     $pembuat = new PembuatPayloadUji;
     $job = new SatuSehatSyncJob($anak);
-    $pekerjaan = Mockery::mock(Job::class);
-    $pekerjaan->shouldReceive('release')->once()->with(60);
-    $job->job = $pekerjaan;
 
     $job->handle($fake, new PayloadBuilderResolver(['Condition' => $pembuat]));
 
@@ -131,6 +131,56 @@ test('induk yang masih menunggu me-release job tanpa menambah percobaan', functi
         ->and($anak->status)->toBe('menunggu')
         ->and($anak->jumlah_percobaan)->toBe(0)
         ->and($fake->panggilan)->toBe([]);
+
+    Queue::assertPushed(TungguIndukJob::class, fn (TungguIndukJob $job) => $job->sinkronisasi->id === $anak->id);
+});
+
+test('job tunggu mengirim ulang job sinkronisasi', function () {
+    Queue::fake();
+    $baris = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
+    $job = new TungguIndukJob($baris);
+
+    $job->handle();
+
+    expect($job->uniqueFor)->toBe(3600)
+        ->and($job->queue)->toBe('satusehat');
+
+    Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $baris->id);
+});
+
+test('induk menunggu lebih diutamakan daripada induk gagal', function () {
+    Queue::fake();
+    $menunggu = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
+    $gagal = buatBarisSync('Condition', 'POST', ['sub_kunci' => 'diag-1', 'status' => 'gagal']);
+    $anak = buatBarisSync('Composition', 'POST', ['sub_kunci' => 'resume']);
+    $anak->bergantungPada()->attach([$menunggu, $gagal]);
+
+    $fake = new FakeSatuSehatClient;
+    $pembuat = new PembuatPayloadUji;
+    $job = new SatuSehatSyncJob($anak);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Composition' => $pembuat]));
+
+    expect($anak->refresh()->status)->toBe('menunggu')
+        ->and($fake->panggilan)->toBe([])
+        ->and($pembuat->dipanggil)->toBe(0);
+
+    Queue::assertPushed(TungguIndukJob::class, fn (TungguIndukJob $job) => $job->sinkronisasi->id === $anak->id);
+});
+
+test('anak dengan induk berhasil tetap dikirim', function () {
+    $induk = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived', 'status' => 'berhasil']);
+    $anak = buatBarisSync('Condition', 'POST', ['sub_kunci' => 'diag-1']);
+    $anak->bergantungPada()->attach($induk);
+
+    $fake = new FakeSatuSehatClient;
+    $fake->atur('post', 'Condition', new HasilKirim(true, 'cond-1', 201, ['resourceType' => 'Condition']));
+    $job = new SatuSehatSyncJob($anak);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Condition' => new PembuatPayloadUji(['resourceType' => 'Condition'])]));
+
+    expect($anak->refresh()->status)->toBe('berhasil')
+        ->and($fake->panggilan)->toHaveCount(1);
 });
 
 test('induk gagal menandai anak gagal tanpa HTTP', function () {
@@ -195,32 +245,38 @@ test('galat permanen menandai baris gagal tanpa retry', function () {
         ->and($baris->respons)->toHaveKey('issue');
 });
 
-test('galat sementara melempar exception lalu failed menandai gagal', function () {
+test('galat sementara melempar exception umum tanpa membocorkan detail API', function () {
     $baris = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
+    $pesanApi = 'identifier 3273010101010001 tidak valid';
     $fake = new FakeSatuSehatClient;
     $fake->atur('post', 'Encounter', new HasilKirim(
         false,
         null,
         500,
         [],
-        'Gateway Timeout',
+        $pesanApi,
         HasilKirim::SEMENTARA,
     ));
     $job = new SatuSehatSyncJob($baris);
 
-    expect(fn () => $job->handle($fake, new PayloadBuilderResolver(['Encounter' => new PembuatPayloadUji])))
-        ->toThrow(RuntimeException::class, 'Gateway Timeout');
+    try {
+        $job->handle($fake, new PayloadBuilderResolver(['Encounter' => new PembuatPayloadUji]));
+        $this->fail('Seharusnya melempar RuntimeException.');
+    } catch (RuntimeException $e) {
+        expect($e->getMessage())->toBe('Gagal sementara mengirim SATUSEHAT.')
+            ->and($e->getMessage())->not->toContain('3273010101010001');
+    }
 
     $baris->refresh();
 
     expect($baris->status)->toBe('menunggu')
-        ->and($baris->pesan_galat)->toBe('Gateway Timeout')
+        ->and($baris->pesan_galat)->toBe($pesanApi)
         ->and($baris->jumlah_percobaan)->toBe(1);
 
     $job->failed(new RuntimeException('Percobaan habis.'));
 
     expect($baris->refresh()->status)->toBe('gagal')
-        ->and($baris->pesan_galat)->toBe('Gateway Timeout');
+        ->and($baris->pesan_galat)->toBe($pesanApi);
 });
 
 test('prasyarat belum lengkap menandai gagal tanpa HTTP', function () {
@@ -251,6 +307,50 @@ test('resource tanpa builder ditandai gagal tanpa HTTP', function () {
         ->and($fake->panggilan)->toBe([]);
 });
 
+test('job berhasil yang di-retry tetap melepas anak', function () {
+    Queue::fake();
+    $baris = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived', 'status' => 'berhasil']);
+    $anak = buatBarisSync('Condition', 'POST', ['sub_kunci' => 'diag-1']);
+    $anak->bergantungPada()->attach($baris);
+
+    $fake = new FakeSatuSehatClient;
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->handle($fake, new PayloadBuilderResolver);
+
+    expect($fake->panggilan)->toBe([]);
+
+    Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $anak->id);
+});
+
+test('fan-out hanya mengirim anak yang masih menunggu', function () {
+    Queue::fake();
+    $baris = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
+    $menunggu = buatBarisSync('Condition', 'POST', ['sub_kunci' => 'diag-1']);
+    $selesai = buatBarisSync('Observation', 'POST', ['sub_kunci' => 'nadi', 'status' => 'berhasil']);
+    $menunggu->bergantungPada()->attach($baris);
+    $selesai->bergantungPada()->attach($baris);
+
+    $fake = new FakeSatuSehatClient;
+    $fake->atur('post', 'Encounter', new HasilKirim(true, 'enc-1', 201, ['resourceType' => 'Encounter']));
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Encounter' => new PembuatPayloadUji]));
+
+    Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $menunggu->id);
+    Queue::assertNotPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $selesai->id);
+});
+
+test('failed tanpa percobaan dan tanpa induk memakai pesan Indonesia', function () {
+    $baris = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->failed(new RuntimeException('MaxAttemptsExceededException'));
+
+    expect($baris->refresh()->status)->toBe('gagal')
+        ->and($baris->pesan_galat)->toBe('Job SATUSEHAT gagal saat mengirim.');
+});
+
 test('failed saat induk masih menunggu menjadwalkan ulang tanpa menandai gagal', function () {
     Queue::fake();
     $induk = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
@@ -262,7 +362,21 @@ test('failed saat induk masih menunggu menjadwalkan ulang tanpa menandai gagal',
 
     expect($anak->refresh()->status)->toBe('menunggu');
 
-    Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $anak->id);
+    Queue::assertPushed(TungguIndukJob::class, fn (TungguIndukJob $job) => $job->sinkronisasi->id === $anak->id);
+});
+
+test('failed tanpa percobaan mengirim menjadwalkan tunggu meski induk sudah berhasil', function () {
+    Queue::fake();
+    $induk = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived', 'status' => 'berhasil']);
+    $anak = buatBarisSync('Condition', 'POST', ['sub_kunci' => 'diag-1']);
+    $anak->bergantungPada()->attach($induk);
+
+    $job = new SatuSehatSyncJob($anak);
+    $job->failed(new RuntimeException('Worker berhenti sebelum mengirim.'));
+
+    expect($anak->refresh()->status)->toBe('menunggu');
+
+    Queue::assertPushed(TungguIndukJob::class, fn (TungguIndukJob $job) => $job->sinkronisasi->id === $anak->id);
 });
 
 test('job memakai queue, retry, backoff, dan unique per baris', function () {
@@ -271,6 +385,7 @@ test('job memakai queue, retry, backoff, dan unique per baris', function () {
 
     expect($job)->toBeInstanceOf(ShouldBeUnique::class)
         ->and($job->tries)->toBe(4)
+        ->and($job->uniqueFor)->toBe(3600)
         ->and($job->backoff)->toBe([60, 300, 900])
         ->and($job->queue)->toBe('satusehat')
         ->and($job->uniqueId())->toBe((string) $baris->id);
