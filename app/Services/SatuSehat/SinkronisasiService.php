@@ -9,6 +9,24 @@ use Illuminate\Support\Facades\DB;
 class SinkronisasiService
 {
     /**
+     * Cari baris sinkronisasi yang sudah ada.
+     */
+    public function cari(
+        string $jenisResource,
+        string $aksi,
+        Model $referensi,
+        string $subKunci = '',
+    ): ?Sinkronisasi {
+        return Sinkronisasi::query()->where([
+            'jenis_resource' => $jenisResource,
+            'aksi' => strtoupper($aksi),
+            'referensi_tabel' => $referensi->getTable(),
+            'referensi_id' => (int) $referensi->getKey(),
+            'sub_kunci' => $subKunci,
+        ])->first();
+    }
+
+    /**
      * Buat atau ambil baris sinkronisasi, lalu catat seluruh induknya.
      *
      * @param  array<int, Sinkronisasi|int>  $induk

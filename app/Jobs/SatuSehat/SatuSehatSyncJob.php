@@ -2,6 +2,7 @@
 
 namespace App\Jobs\SatuSehat;
 
+use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\PayloadBuilderResolver;
@@ -48,6 +49,10 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
         }
 
         if ($baris->status === 'berhasil') {
+            if ($baris->jenis_resource === 'Encounter' && filled($baris->ihs_id)) {
+                $this->simpanIhsEncounter($baris, $baris->ihs_id);
+            }
+
             $this->lepasAnak($baris);
 
             return;
@@ -73,6 +78,14 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             $this->tandaiGagal($baris, 'Induk gagal: '.$this->daftarInduk($gagal).'.');
 
             return;
+        }
+
+        if ($baris->jenis_resource === 'Encounter' && $baris->aksi === 'PUT' && blank($baris->ihs_id)) {
+            $baris->ihs_id = Kunjungan::whereKey($baris->referensi_id)->value('ihs_encounter_id');
+
+            if (filled($baris->ihs_id)) {
+                $baris->save();
+            }
         }
 
         if ($baris->aksi === 'PUT' && blank($baris->ihs_id)) {
@@ -126,7 +139,23 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             : null;
         $baris->save();
 
+        if ($baris->jenis_resource === 'Encounter' && filled($hasil->ihsId)) {
+            $this->simpanIhsEncounter($baris, $hasil->ihsId);
+        }
+
         $this->lepasAnak($baris);
+    }
+
+    private function simpanIhsEncounter(Sinkronisasi $baris, string $ihsId): void
+    {
+        if ($baris->sub_kunci === 'arrived') {
+            Kunjungan::whereKey($baris->referensi_id)->update(['ihs_encounter_id' => $ihsId]);
+
+            $baris->dependen()
+                ->where('jenis_resource', 'Encounter')
+                ->whereNull('ihs_id')
+                ->update(['ihs_id' => $ihsId]);
+        }
     }
 
     public function failed(?Throwable $e = null): void

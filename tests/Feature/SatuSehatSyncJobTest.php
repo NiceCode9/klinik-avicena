@@ -2,6 +2,7 @@
 
 use App\Jobs\SatuSehat\SatuSehatSyncJob;
 use App\Jobs\SatuSehat\TungguIndukJob;
+use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\FakeSatuSehatClient;
 use App\Services\SatuSehat\HasilKirim;
@@ -378,6 +379,68 @@ test('failed tanpa percobaan mengirim menjadwalkan tunggu meski induk sudah berh
     expect($anak->refresh()->status)->toBe('menunggu');
 
     Queue::assertPushed(TungguIndukJob::class, fn (TungguIndukJob $job) => $job->sinkronisasi->id === $anak->id);
+});
+
+test('sukses arrived menyimpan ihs_encounter_id dan menyalin ke anak', function () {
+    Queue::fake();
+    $kunjungan = Kunjungan::factory()->create();
+    $baris = buatBarisSync('Encounter', 'POST', [
+        'referensi_id' => $kunjungan->id,
+        'sub_kunci' => 'arrived',
+    ]);
+    $anak = buatBarisSync('Encounter', 'PUT', [
+        'referensi_id' => $kunjungan->id,
+        'sub_kunci' => 'in-progress',
+    ]);
+    $anak->bergantungPada()->attach($baris);
+
+    $fake = new FakeSatuSehatClient;
+    $fake->atur('post', 'Encounter', new HasilKirim(
+        true,
+        'enc-1',
+        201,
+        ['resourceType' => 'Encounter', 'id' => 'enc-1'],
+    ));
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Encounter' => new PembuatPayloadUji]));
+
+    expect($kunjungan->refresh()->ihs_encounter_id)->toBe('enc-1')
+        ->and($anak->refresh()->ihs_id)->toBe('enc-1');
+});
+
+test('PUT Encounter memakai ihs_encounter_id domain bila baris belum punya', function () {
+    $kunjungan = Kunjungan::factory()->create(['ihs_encounter_id' => 'enc-domain']);
+    $baris = buatBarisSync('Encounter', 'PUT', [
+        'referensi_id' => $kunjungan->id,
+        'sub_kunci' => 'in-progress',
+    ]);
+
+    $fake = new FakeSatuSehatClient;
+    $fake->atur('put', 'Encounter/enc-domain', new HasilKirim(true, 'enc-domain', 200, ['resourceType' => 'Encounter']));
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Encounter' => new PembuatPayloadUji]));
+
+    expect($baris->refresh()->status)->toBe('berhasil')
+        ->and($baris->ihs_id)->toBe('enc-domain')
+        ->and($fake->panggilan[0]['path'])->toBe('Encounter/enc-domain');
+});
+
+test('job berhasil tetap menyinkronkan ihs_encounter_id saat di-retry', function () {
+    Queue::fake();
+    $kunjungan = Kunjungan::factory()->create();
+    $baris = buatBarisSync('Encounter', 'POST', [
+        'referensi_id' => $kunjungan->id,
+        'sub_kunci' => 'arrived',
+        'status' => 'berhasil',
+        'ihs_id' => 'enc-1',
+    ]);
+
+    $job = new SatuSehatSyncJob($baris);
+    $job->handle(new FakeSatuSehatClient, new PayloadBuilderResolver);
+
+    expect($kunjungan->refresh()->ihs_encounter_id)->toBe('enc-1');
 });
 
 test('job memakai queue, retry, backoff, dan unique per baris', function () {

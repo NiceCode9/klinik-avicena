@@ -29,8 +29,8 @@ test('resource tanpa builder ditolak permanen', function () {
 });
 
 test('builder kerangka memberi pesan yang jelas', function () {
-    $baris = new Sinkronisasi(['jenis_resource' => 'Encounter']);
+    $baris = new Sinkronisasi(['jenis_resource' => 'Composition']);
 
-    expect(fn () => (new EncounterPayloadBuilder)->bangun($baris))
-        ->toThrow(PayloadTidakTersediaException::class, 'Payload Encounter belum diimplementasikan.');
+    expect(fn () => (new CompositionPayloadBuilder)->bangun($baris))
+        ->toThrow(PayloadTidakTersediaException::class, 'Payload Composition belum diimplementasikan.');
 });

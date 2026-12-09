@@ -2,6 +2,12 @@
 
 namespace App\Providers;
 
+use App\Events\KunjunganDidaftarkan;
+use App\Events\PemeriksaanDimulai;
+use App\Events\PemeriksaanSelesai;
+use App\Listeners\SatuSehat\EncounterArrivedListener;
+use App\Listeners\SatuSehat\EncounterFinishedListener;
+use App\Listeners\SatuSehat\EncounterInProgressListener;
 use App\Models\Master\Dokter;
 use App\Models\Master\Icd10;
 use App\Models\Master\KategoriObat;
@@ -24,6 +30,7 @@ use App\Services\SatuSehat\SatuSehatClient;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -62,6 +69,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Paginator bergaya Bootstrap 5 agar cocok dengan AdminLTE.
         Paginator::useBootstrapFive();
+
+        Event::listen(KunjunganDidaftarkan::class, EncounterArrivedListener::class);
+        Event::listen(PemeriksaanDimulai::class, EncounterInProgressListener::class);
+        Event::listen(PemeriksaanSelesai::class, EncounterFinishedListener::class);
 
         // Tabel transaksional (lab, billing, stok) sengaja tidak dipantau agar log tidak banjir.
         $modelTercatat = [
