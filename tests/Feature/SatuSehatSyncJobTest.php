@@ -198,6 +198,7 @@ test('induk gagal menandai anak gagal tanpa HTTP', function () {
 
     expect($anak->status)->toBe('gagal')
         ->and($anak->pesan_galat)->toContain('Induk gagal')
+        ->and($anak->pesan_galat)->toContain('arrived')
         ->and($pembuat->dipanggil)->toBe(0)
         ->and($fake->panggilan)->toBe([]);
 });

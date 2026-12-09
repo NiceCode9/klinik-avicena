@@ -40,7 +40,16 @@ class SinkronisasiService
                 ->all();
 
             if ($idInduk !== []) {
-                $baris->bergantungPada()->syncWithoutDetaching($idInduk);
+                $waktu = now();
+
+                DB::table($baris->bergantungPada()->getTable())->insertOrIgnore(
+                    array_map(fn (int $id) => [
+                        'sinkronisasi_id' => $baris->getKey(),
+                        'bergantung_pada_id' => $id,
+                        'created_at' => $waktu,
+                        'updated_at' => $waktu,
+                    ], $idInduk),
+                );
             }
 
             return $baris;

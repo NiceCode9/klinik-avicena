@@ -168,7 +168,11 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
     private function daftarInduk(Collection $induk): string
     {
         return $induk
-            ->map(fn (Sinkronisasi $baris) => $baris->jenis_resource.'#'.$baris->referensi_id)
+            ->map(function (Sinkronisasi $baris) {
+                $kunci = $baris->jenis_resource.'#'.$baris->referensi_id;
+
+                return filled($baris->sub_kunci) ? $kunci.'/'.$baris->sub_kunci : $kunci;
+            })
             ->implode(', ');
     }
 }
