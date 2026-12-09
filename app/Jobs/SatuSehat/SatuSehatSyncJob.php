@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Jobs\SatuSehat;
+
+use App\Models\SatuSehat\Sinkronisasi;
+use App\Services\SatuSehat\HasilKirim;
+use App\Services\SatuSehat\PayloadBuilderResolver;
+use App\Services\SatuSehat\PayloadTidakTersediaException;
+use App\Services\SatuSehat\PrasyaratBelumLengkapException;
+use App\Services\SatuSehat\SatuSehatClient;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use RuntimeException;
+use Throwable;
+
+class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 4;
+
+    /** @var array<int, int> */
+    public array $backoff = [60, 300, 900];
+
+    public function __construct(public Sinkronisasi $sinkronisasi)
+    {
+        $this->onQueue('satusehat');
+    }
+
+    public function uniqueId(): string
+    {
+        return (string) $this->sinkronisasi->getKey();
+    }
+
+    public function handle(SatuSehatClient $client, PayloadBuilderResolver $pembuat): void
+    {
+        $baris = $this->sinkronisasi->fresh();
+
+        if (! $baris || $baris->status !== 'menunggu') {
+            return;
+        }
+
+        $induk = $baris->bergantungPada()->get();
+        $menunggu = $induk->where('status', 'menunggu');
+
+        if ($menunggu->isNotEmpty()) {
+            $this->release(60);
+
+            return;
+        }
+
+        $gagal = $induk->where('status', 'gagal');
+        $composition = $baris->jenis_resource === 'Composition';
+
+        if ($gagal->isNotEmpty() && ! $composition) {
+            $this->tandaiGagal($baris, 'Induk gagal: '.$this->daftarInduk($gagal).'.');
+
+            return;
+        }
+
+        try {
+            $pembangun = $pembuat->untuk($baris->jenis_resource);
+            $baris->increment('jumlah_percobaan');
+            $baris->refresh();
+            $payload = $pembangun->bangun($baris);
+        } catch (PayloadTidakTersediaException|PrasyaratBelumLengkapException $e) {
+            $this->tandaiGagal($baris, $e->getMessage());
+
+            return;
+        }
+
+        $baris->payload = $payload;
+        $baris->save();
+
+        if ($baris->aksi === 'PUT' && blank($baris->ihs_id)) {
+            $this->tandaiGagal($baris, 'IHS ID belum tersedia untuk PUT.');
+
+            return;
+        }
+
+        $path = $baris->aksi === 'PUT'
+            ? $baris->jenis_resource.'/'.$baris->ihs_id
+            : $baris->jenis_resource;
+
+        $hasil = $baris->aksi === 'PUT'
+            ? $client->put($path, $payload)
+            : $client->post($path, $payload);
+
+        $baris->respons = $hasil->body;
+
+        if (! $hasil->berhasil) {
+            $baris->pesan_galat = $hasil->pesan;
+            $baris->save();
+
+            if ($hasil->klasifikasi === HasilKirim::SEMENTARA) {
+                throw new RuntimeException($hasil->pesan ?? 'Gagal sementara mengirim SATUSEHAT.');
+            }
+
+            $this->tandaiGagal($baris, $hasil->pesan ?? 'Gagal permanen mengirim SATUSEHAT.');
+
+            return;
+        }
+
+        $baris->status = 'berhasil';
+        $baris->ihs_id = $hasil->ihsId ?? $baris->ihs_id;
+        $baris->terkirim_pada = now();
+        $baris->pesan_galat = $composition && $gagal->isNotEmpty()
+            ? 'Induk gagal: '.$this->daftarInduk($gagal).'.'
+            : null;
+        $baris->save();
+
+        $baris->dependen()
+            ->where('status', 'menunggu')
+            ->get()
+            ->each(fn (Sinkronisasi $anak) => self::dispatch($anak));
+    }
+
+    public function failed(?Throwable $e = null): void
+    {
+        $baris = $this->sinkronisasi->fresh();
+
+        if (! $baris || $baris->status !== 'menunggu') {
+            return;
+        }
+
+        if ($baris->bergantungPada()->where('status', 'menunggu')->exists()) {
+            self::dispatch($baris)->delay(now()->addMinute());
+
+            return;
+        }
+
+        $this->tandaiGagal($baris, $baris->pesan_galat ?: $e?->getMessage() ?? 'Job SATUSEHAT gagal.');
+    }
+
+    private function tandaiGagal(Sinkronisasi $baris, ?string $pesan): void
+    {
+        $baris->forceFill([
+            'status' => 'gagal',
+            'pesan_galat' => $pesan ?: 'Gagal memproses SATUSEHAT.',
+        ])->save();
+    }
+
+    /**
+     * @param  Collection<int, Sinkronisasi>  $induk
+     */
+    private function daftarInduk(Collection $induk): string
+    {
+        return $induk
+            ->map(fn (Sinkronisasi $baris) => $baris->jenis_resource.'#'.$baris->referensi_id)
+            ->implode(', ');
+    }
+}
