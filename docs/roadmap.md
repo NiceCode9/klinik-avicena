@@ -168,18 +168,18 @@ Fase paling berisiko: kerjakan `StokService` + tes dulu, baru UI.
 Sudah ditutup 3 Des 2026: pembayaran tanpa shift (0 baris), `belum_dibayar` memakai uang bersih, lock order + retry `batalkan`, guard form pembatalan, pesan 403 netral, format waktu rekap shift, empty state apotek, dan filter tanggal sargable.
 
 ## Fase 7 — Integrasi SATUSEHAT (dipecah)
-| Sub-fase | Isi | Ukuran |
-|---|---|---|
-| **7.0 Pemetaan terminologi** 🔄 | kolom pemetaan di form master (pemeriksaan/parameter lab→LOINC/SNOMED/UCUM, poli→tipe pelayanan; obat→KFA opsional & tidak dipakai selama D33), CRUD `mtr_nakes` & `mtr_lokasi`, laporan "master belum terpetakan" | L |
-| **7A Fondasi + Tahap A** | client/token, sinkron IHS master, siklus Encounter, listener & ketergantungan | XL |
-| **7B Obat** | ⬜ ditunda: Medication/MedicationRequest/MedicationDispense di luar cakupan (D33) | — |
-| **7C Lab + TTV** | ServiceRequest, Specimen, Observation lab, Observation TTV | XL |
-| **7D Resume medis** | Composition (referensi Encounter, Observation, ServiceRequest, Specimen + narasi SOAP) | M |
-| **7E Monitor & uji sandbox** | monitor, Re-sync, rasio Composition:Encounter, checklist sandbox | M |
+| Sub-fase | Isi | Ukuran | Status |
+|---|---|---|---|
+| **7.0 Pemetaan terminologi** | kolom pemetaan di form master (pemeriksaan/parameter lab→LOINC/SNOMED/UCUM, poli→tipe pelayanan; obat→KFA opsional & tidak dipakai selama D33), CRUD `mtr_nakes` & `mtr_lokasi`, laporan "master belum terpetakan" | L | ✅ Selesai |
+| **7A Fondasi + Tahap A** | client/token, sinkron IHS master, siklus Encounter, listener & ketergantungan | XL | ✅ Selesai |
+| **7B Obat** | ⬜ ditunda: Medication/MedicationRequest/MedicationDispense di luar cakupan (D33) | — | ⬜ Di luar cakupan (D33) |
+| **7C Lab + TTV** | ServiceRequest, Specimen, Observation lab, Observation TTV | XL | ✅ Selesai |
+| **7D Resume medis** | Composition (referensi Encounter, Observation, ServiceRequest, Specimen + narasi SOAP) | M | ✅ Selesai |
+| **7E Monitor & uji sandbox** | monitor, Re-sync, rasio Composition:Encounter, checklist sandbox | M | ⏳ Kode selesai; uji sandbox belum |
 
-**Status 21 Okt 2026**: 7.0 🔄 — migration pemetaan, model `Nakes`/`Lokasi`/`Spesimen`/`KunjunganRiwayatStatus`, menu `master.nakes`/`master.lokasi`/`satusehat.*`, dan seeder `APT` sudah ada; CRUD master, form pemetaan, dan laporan "belum terpetakan" belum.
-**Status 10 Des 2026**: Fase 7 selesai di kode — 7A.1–7A.5, 7C.1–7C.3, 7D.1, 7E.1, 7E.2. 7B dan 7C.4 di luar cakupan D33. Suite **1.069 tes / 4.076 assertion** lulus; Pint bersih. Uji sandbox nyata belum dijalankan; checklist di `docs/uji-sandbox-satusehat.md`. Temuan P-AUDIT F1–F13 sudah ditutup.
+**Status 21 Okt 2026 (historis)**: 7.0 dimulai — migration pemetaan, model `Nakes`/`Lokasi`/`Spesimen`/`KunjunganRiwayatStatus`, menu `master.nakes`/`master.lokasi`/`satusehat.*`, dan seeder `APT` sudah ada; saat itu CRUD master, form pemetaan, dan laporan "belum terpetakan" belum selesai.
 **Status 29 Okt 2026**: cakupan dikunci ke Encounter, Observation, Composition, ServiceRequest, Specimen (D33). Medication* tidak dikerjakan. Condition dibuka kembali untuk diagnosis (D51, 3 Des 2026); keluhan utama dilewati (Q26).
+**Status 10 Des 2026**: Fase 7 selesai di kode — 7A.1–7A.5, 7C.1–7C.3, 7D.1, 7E.1, 7E.2. 7B dan 7C.4 di luar cakupan D33. Suite **1.069 tes / 4.076 assertion** lulus; Pint bersih. Uji sandbox nyata belum dijalankan; checklist di `docs/uji-sandbox-satusehat.md`. Temuan P-AUDIT F1–F13 sudah ditutup.
 
 **Selesai bila**: simpan data medis tidak menunggu API; gangguan SATUSEHAT tidak mengganggu pelayanan; data gagal bisa disinkron ulang manual.
 
