@@ -34,8 +34,29 @@ Satu Observation per baris `lab_hasil`. `sub_kunci` = id `lab_hasil`.
 - Specimen harus berhasil bila detail punya `spesimen_id`.
 - Parameter tanpa LOINC/UCUM (numerik) atau nilai kosong → gagal permanen, tanpa HTTP.
 
+## 7C.3 TTV
+
+Sumber kode: Postman Rawat Jalan TTV/Antropometri, ditambah LOINC vital signs untuk ukuran yang tidak ada di contoh.
+
+| `sub_kunci` | LOINC | Display | UCUM |
+|---|---|---|---|
+| `tekanan_darah` | `85354-9` panel, komponen `8480-6`/`8462-4` | Blood pressure panel | `mm[Hg]` |
+| `nadi` | `8867-4` | Heart rate | `{beats}/min` |
+| `frekuensi_napas` | `9279-1` | Respiratory rate | `/min` |
+| `suhu` | `8310-5` | Body temperature | `Cel` |
+| `berat_badan` | `29463-7` | Body weight | `kg` |
+| `tinggi_badan` | `8302-2` | Body height | `cm` |
+| `saturasi_oksigen` | `59408-5` | Oxygen saturation in Arterial blood by Pulse oximetry | `%` |
+| `gula_darah` | `2339-0` | Glucose [Mass/volume] in Blood | `mg/dL` |
+| `skala_nyeri` | `72514-3` | Pain severity - 0-10 verbal numeric rating [Score] - Reported | `{score}` |
+
+- Satu Observation per ukuran; tekanan darah satu panel dengan dua komponen.
+- Nilai kosong dilewati; sub_kunci dipakai untuk idempotensi.
+- Induk: Encounter `arrived`.
+- Performer: perawat pengambil TTV (`reg_ttv.perawat_id` → `mtr_nakes`), bila IHS tersedia.
+
 ## TODO(verifikasi-resmi)
 
+- Contoh Postman mengirim TD sistolik/diastolik sebagai dua Observation terpisah, sedangkan rancangan proyek memakai satu panel `85354-9` + komponen. Verifikasi di sandbox.
 - Hasil kualitatif dikirim sebagai `valueString`; contoh resmi memakai `valueCodeableConcept` SNOMED. Belum ada mapping nilai kualitatif → SNOMED di master.
 - `performer` Organization dan `dataAbsentReason` belum dikirim.
-- 7C.3 TTV akan memakai builder Observation terpisah dengan kategori `vital-signs` dan konstanta LOINC/UCUM di `config/satusehat.php`.

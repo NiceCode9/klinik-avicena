@@ -47,6 +47,85 @@ return [
         ],
     ],
 
-    // TODO(verifikasi-resmi): kode LOINC/UCUM TTV diisi saat 7C.3.
-    'ttv' => [],
+    // Sumber kode: Postman Rawat Jalan (TTV/Antropometri) dan LOINC vital signs.
+    // Tekanan darah satu Observation panel dengan dua komponen.
+    'ttv' => [
+        'tekanan_darah' => [
+            'field' => null,
+            'code' => '85354-9',
+            'display' => 'Blood pressure panel',
+            'components' => [
+                'sistolik' => [
+                    'field' => 'tekanan_darah_sistolik',
+                    'code' => '8480-6',
+                    'display' => 'Systolic blood pressure',
+                    'unit' => 'mm[Hg]',
+                    'ucum' => 'mm[Hg]',
+                ],
+                'diastolik' => [
+                    'field' => 'tekanan_darah_diastolik',
+                    'code' => '8462-4',
+                    'display' => 'Diastolic blood pressure',
+                    'unit' => 'mm[Hg]',
+                    'ucum' => 'mm[Hg]',
+                ],
+            ],
+        ],
+        'nadi' => [
+            'field' => 'nadi',
+            'code' => '8867-4',
+            'display' => 'Heart rate',
+            'unit' => '{beats}/min',
+            'ucum' => '{beats}/min',
+        ],
+        'frekuensi_napas' => [
+            'field' => 'frekuensi_napas',
+            'code' => '9279-1',
+            'display' => 'Respiratory rate',
+            'unit' => 'breaths/min',
+            'ucum' => '/min',
+        ],
+        'suhu' => [
+            'field' => 'suhu',
+            'code' => '8310-5',
+            'display' => 'Body temperature',
+            'unit' => 'Cel',
+            'ucum' => 'Cel',
+        ],
+        'berat_badan' => [
+            'field' => 'berat_badan',
+            'code' => '29463-7',
+            'display' => 'Body weight',
+            'unit' => 'kg',
+            'ucum' => 'kg',
+        ],
+        'tinggi_badan' => [
+            'field' => 'tinggi_badan',
+            'code' => '8302-2',
+            'display' => 'Body height',
+            'unit' => 'cm',
+            'ucum' => 'cm',
+        ],
+        'saturasi_oksigen' => [
+            'field' => 'saturasi_oksigen',
+            'code' => '59408-5',
+            'display' => 'Oxygen saturation in Arterial blood by Pulse oximetry',
+            'unit' => '%',
+            'ucum' => '%',
+        ],
+        'gula_darah' => [
+            'field' => 'gula_darah',
+            'code' => '2339-0',
+            'display' => 'Glucose [Mass/volume] in Blood',
+            'unit' => 'mg/dL',
+            'ucum' => 'mg/dL',
+        ],
+        'skala_nyeri' => [
+            'field' => 'skala_nyeri',
+            'code' => '72514-3',
+            'display' => 'Pain severity - 0-10 verbal numeric rating [Score] - Reported',
+            'unit' => '{score}',
+            'ucum' => '{score}',
+        ],
+    ],
 ];
