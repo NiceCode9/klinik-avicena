@@ -182,3 +182,18 @@ test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', fun
 
     Event::assertDispatched(LabDikunci::class);
 });
+
+test('SpesimenDiambil terpancar saat status berubah menjadi diambil', function () {
+    [$permintaan, $user] = setupPermintaanLabSmoke();
+
+    Event::fake([SpesimenDiambil::class]);
+
+    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+        'kode_spesimen' => '119297000',
+        'nama_spesimen' => 'Blood specimen',
+    ], $user);
+
+    app(SpesimenService::class)->ubahStatus($spesimen, 'diambil', $user);
+
+    Event::assertDispatchedTimes(SpesimenDiambil::class, 2);
+});

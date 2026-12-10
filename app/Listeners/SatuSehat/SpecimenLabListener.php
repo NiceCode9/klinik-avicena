@@ -16,7 +16,7 @@ class SpecimenLabListener
         try {
             $spesimen = $event->spesimen;
 
-            if (! $spesimen->permintaan) {
+            if (! $spesimen->permintaan || ! in_array($spesimen->status, ['diambil', 'diterima'], true)) {
                 return;
             }
 

@@ -137,6 +137,8 @@ class SpesimenService
                 throw new \InvalidArgumentException('Catatan wajib diisi jika spesimen ditolak.');
             }
 
+            $statusLama = $terkunci->status;
+
             $izinkan = [
                 'menunggu_diambil' => ['diambil', 'ditolak'],
                 'diambil' => ['diterima', 'ditolak'],
@@ -157,6 +159,10 @@ class SpesimenService
             }
 
             $terkunci->update($perubahan);
+
+            if ($statusLama !== $status && in_array($status, ['diambil', 'diterima'], true)) {
+                SpesimenDiambil::dispatch($terkunci->fresh());
+            }
 
             if ($oleh !== null) {
                 LogAktivitas::catat($oleh, 'ubah_status_spesimen', 'lab_spesimen', $terkunci->id);
