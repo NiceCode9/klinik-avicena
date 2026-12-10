@@ -2,6 +2,7 @@
 
 namespace App\Jobs\SatuSehat;
 
+use App\Models\Erm\Diagnosis;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\HasilKirim;
@@ -49,10 +50,7 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
         }
 
         if ($baris->status === 'berhasil') {
-            if ($baris->jenis_resource === 'Encounter' && filled($baris->ihs_id)) {
-                $this->simpanIhsEncounter($baris, $baris->ihs_id);
-            }
-
+            $this->simpanIhsDomain($baris, $baris->ihs_id);
             $this->lepasAnak($baris);
 
             return;
@@ -139,22 +137,30 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             : null;
         $baris->save();
 
-        if ($baris->jenis_resource === 'Encounter' && filled($hasil->ihsId)) {
-            $this->simpanIhsEncounter($baris, $hasil->ihsId);
+        if (filled($hasil->ihsId)) {
+            $this->simpanIhsDomain($baris, $hasil->ihsId);
         }
 
         $this->lepasAnak($baris);
     }
 
-    private function simpanIhsEncounter(Sinkronisasi $baris, string $ihsId): void
+    private function simpanIhsDomain(Sinkronisasi $baris, ?string $ihsId): void
     {
-        if ($baris->sub_kunci === 'arrived') {
+        if (blank($ihsId)) {
+            return;
+        }
+
+        if ($baris->jenis_resource === 'Encounter' && $baris->sub_kunci === 'arrived') {
             Kunjungan::whereKey($baris->referensi_id)->update(['ihs_encounter_id' => $ihsId]);
 
             $baris->dependen()
                 ->where('jenis_resource', 'Encounter')
                 ->whereNull('ihs_id')
                 ->update(['ihs_id' => $ihsId]);
+        }
+
+        if ($baris->jenis_resource === 'Condition' && $baris->referensi_tabel === 'erm_diagnosis') {
+            Diagnosis::whereKey($baris->referensi_id)->update(['ihs_condition_id' => $ihsId]);
         }
     }
 

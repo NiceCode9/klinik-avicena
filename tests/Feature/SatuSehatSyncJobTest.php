@@ -2,6 +2,9 @@
 
 use App\Jobs\SatuSehat\SatuSehatSyncJob;
 use App\Jobs\SatuSehat\TungguIndukJob;
+use App\Models\Erm\Diagnosis;
+use App\Models\Erm\Pemeriksaan;
+use App\Models\Master\Icd10;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\FakeSatuSehatClient;
@@ -441,6 +444,51 @@ test('job berhasil tetap menyinkronkan ihs_encounter_id saat di-retry', function
     $job->handle(new FakeSatuSehatClient, new PayloadBuilderResolver);
 
     expect($kunjungan->refresh()->ihs_encounter_id)->toBe('enc-1');
+});
+
+test('sukses Condition menyimpan ihs_condition_id', function () {
+    $pemeriksaan = Pemeriksaan::factory()->create();
+    $icd10 = Icd10::create(['kode' => 'K35.8', 'nama_diagnosis' => 'Acute appendicitis']);
+    $diagnosis = Diagnosis::create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'icd10_id' => $icd10->id,
+        'jenis' => 'primer',
+    ]);
+    $baris = buatBarisSync('Condition', 'POST', [
+        'referensi_tabel' => 'erm_diagnosis',
+        'referensi_id' => $diagnosis->id,
+        'sub_kunci' => 'diag-'.$diagnosis->id,
+    ]);
+
+    $fake = new FakeSatuSehatClient;
+    $fake->atur('post', 'Condition', new HasilKirim(true, 'cond-1', 201, ['resourceType' => 'Condition']));
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Condition' => new PembuatPayloadUji(['resourceType' => 'Condition'])]));
+
+    expect($diagnosis->refresh()->ihs_condition_id)->toBe('cond-1');
+});
+
+test('job Condition berhasil yang di-retry tetap menyimpan ihs_condition_id', function () {
+    $pemeriksaan = Pemeriksaan::factory()->create();
+    $icd10 = Icd10::create(['kode' => 'K35.8', 'nama_diagnosis' => 'Acute appendicitis']);
+    $diagnosis = Diagnosis::create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'icd10_id' => $icd10->id,
+        'jenis' => 'primer',
+    ]);
+    $baris = buatBarisSync('Condition', 'POST', [
+        'referensi_tabel' => 'erm_diagnosis',
+        'referensi_id' => $diagnosis->id,
+        'sub_kunci' => 'diag-'.$diagnosis->id,
+        'status' => 'berhasil',
+        'ihs_id' => 'cond-1',
+    ]);
+
+    $job = new SatuSehatSyncJob($baris);
+    $job->handle(new FakeSatuSehatClient, new PayloadBuilderResolver);
+
+    expect($diagnosis->refresh()->ihs_condition_id)->toBe('cond-1');
 });
 
 test('job memakai queue, retry, backoff, dan unique per baris', function () {

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Events\KunjunganDidaftarkan;
 use App\Events\PemeriksaanDimulai;
 use App\Events\PemeriksaanSelesai;
+use App\Listeners\SatuSehat\ConditionDiagnosisListener;
 use App\Listeners\SatuSehat\EncounterArrivedListener;
 use App\Listeners\SatuSehat\EncounterFinishedListener;
 use App\Listeners\SatuSehat\EncounterInProgressListener;
@@ -72,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(KunjunganDidaftarkan::class, EncounterArrivedListener::class);
         Event::listen(PemeriksaanDimulai::class, EncounterInProgressListener::class);
+        Event::listen(PemeriksaanSelesai::class, ConditionDiagnosisListener::class);
         Event::listen(PemeriksaanSelesai::class, EncounterFinishedListener::class);
 
         // Tabel transaksional (lab, billing, stok) sengaja tidak dipantau agar log tidak banjir.
