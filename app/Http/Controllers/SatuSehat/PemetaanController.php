@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\SatuSehat;
 
 use App\Http\Controllers\Controller;
-use App\Services\SatuSehat\IhsService;
+use App\Jobs\SatuSehat\CariIhsJob;
 use App\Services\SatuSehat\PemetaanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class PemetaanController extends Controller implements HasMiddleware
@@ -29,32 +30,27 @@ class PemetaanController extends Controller implements HasMiddleware
         $data = $pemetaan->belumTerpetakan($kategori);
         $data['lokasiTerisi'] = $pemetaan->lokasiTerisi();
 
+        $penggunaId = (int) $request->user()->id;
+        $data['hasilIhs'] = Cache::pull('ihs_hasil:'.$penggunaId);
+        $data['ihsDiproses'] = Cache::has('ihs_proses:'.$penggunaId);
+
         return view('satusehat.pemetaan.index', $data);
     }
 
-    public function cariIhs(string $kategori, int $id, PemetaanService $pemetaan, IhsService $ihs): RedirectResponse
+    public function cariIhs(Request $request, string $kategori, int $id, PemetaanService $pemetaan): RedirectResponse
     {
         $model = $pemetaan->model($kategori, $id);
 
         abort_if($model === null, 404);
 
-        $hasil = match ($kategori) {
-            'pasien' => $ihs->pasien($model),
-            'dokter' => $ihs->dokter($model),
-            'nakes' => $ihs->nakes($model),
-            'poli', 'lokasi' => $ihs->lokasi($model),
-            default => abort(404),
-        };
+        $penggunaId = (int) $request->user()->id;
 
-        $pesanSukses = in_array($kategori, ['poli', 'lokasi'], true)
-            ? 'IHS Location berhasil diverifikasi.'
-            : 'IHS berhasil disimpan.';
+        Cache::put('ihs_proses:'.$penggunaId, true, now()->addMinute());
+
+        CariIhsJob::dispatch($kategori, (int) $model->getKey(), $penggunaId);
 
         return redirect()
             ->route('satusehat-pemetaan.index', ['kategori' => $kategori])
-            ->with(
-                $hasil->berhasil ? 'sukses' : 'galat',
-                $hasil->berhasil ? $pesanSukses : ($hasil->pesan ?? 'Gagal memproses IHS.'),
-            );
+            ->with('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
     }
 }

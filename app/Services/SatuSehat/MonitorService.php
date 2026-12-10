@@ -35,6 +35,13 @@ class MonitorService
             ->get();
     }
 
+    public function kegagalanListenerHariIni(): int
+    {
+        return LogAktivitas::where('aksi', 'gagal_listener_satusehat')
+            ->whereDate('created_at', today())
+            ->count();
+    }
+
     /**
      * Ekspor CSV baris gagal (tanpa payload/respons).
      *

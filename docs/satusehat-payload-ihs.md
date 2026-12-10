@@ -18,6 +18,8 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 
 Parameter `identifier` wajib memakai format sistem NIK di atas. Pencarian tidak diulang bila kolom IHS lokal sudah terisi.
 
+Pencarian dijalankan lewat job `CariIhsJob` di antrean `satusehat`; controller hanya menjadwalkan dan membaca hasil dari cache. Request web tidak memanggil API SATUSEHAT secara langsung.
+
 ## Aturan implementasi
 
 - `IhsService::pasien()`, `dokter()`, `nakes()`, `lokasi()` mengembalikan `HasilKirim`.

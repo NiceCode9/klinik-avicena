@@ -133,6 +133,10 @@ class SpesimenService
         return DB::transaction(function () use ($spesimenModel, $status, $catatan, $oleh) {
             $terkunci = Spesimen::whereKey($spesimenModel->id)->lockForUpdate()->firstOrFail();
 
+            if (Permintaan::whereKey($terkunci->permintaan_id)->value('dikunci')) {
+                throw new DataTerkunciException('Spesimen tidak dapat diubah karena hasil lab sudah dikunci.');
+            }
+
             if ($status === 'ditolak' && trim((string) $catatan) === '') {
                 throw new \InvalidArgumentException('Catatan wajib diisi jika spesimen ditolak.');
             }
@@ -192,6 +196,11 @@ class SpesimenService
 
         return DB::transaction(function () use ($detailModel, $spesimenModel, $oleh) {
             $terkunci = PermintaanDetail::whereKey($detailModel->id)->lockForUpdate()->firstOrFail();
+
+            if (Permintaan::whereKey($terkunci->permintaan_id)->value('dikunci')) {
+                throw new DataTerkunciException('Spesimen tidak dapat ditautkan karena hasil lab sudah dikunci.');
+            }
+
             $terkunci->update(['spesimen_id' => $spesimenModel->id]);
 
             if ($oleh !== null) {

@@ -39,7 +39,7 @@ class HttpSatuSehatClient implements SatuSehatClient
 
         if ($hasil->statusHttp === 401) {
             try {
-                $token = $this->token->refresh(true);
+                $token = $this->token->refresh(true, $token);
             } catch (TokenSatuSehatException $e) {
                 return new HasilKirim(false, null, 401, $hasil->body, $e->getMessage(), $e->klasifikasi);
             }

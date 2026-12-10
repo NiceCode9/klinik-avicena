@@ -1,8 +1,10 @@
 <?php
 
 use App\Jobs\SatuSehat\SatuSehatSyncJob;
+use App\Models\Master\Pasien;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\MonitorService;
+use App\Services\SatuSehat\SinkronisasiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 
@@ -166,6 +168,17 @@ test('pengguna tanpa izin ubah tidak boleh Re-sync', function () {
         ->assertForbidden();
 
     expect($baris->refresh()->status)->toBe('gagal');
+});
+
+test('kegagalan listener muncul di monitor', function () {
+    $pasien = Pasien::factory()->create();
+
+    app(SinkronisasiService::class)->catatKegagalanListener(new RuntimeException('db down'), $pasien, 'Encounter');
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.sinkronisasi']))
+        ->get(route('satusehat.index'))
+        ->assertOk()
+        ->assertSee('1 kegagalan listener SATUSEHAT hari ini.');
 });
 
 test('rasio Composition dibanding Encounter finished dihitung per hari', function () {

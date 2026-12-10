@@ -39,6 +39,7 @@ class CompositionListener
             }
         } catch (Throwable $e) {
             report($e);
+            $this->sinkronisasi->catatKegagalanListener($e, $event->kunjungan, 'Composition');
         }
     }
 }

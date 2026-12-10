@@ -66,6 +66,7 @@ class EncounterFinishedListener
             }
         } catch (Throwable $e) {
             report($e);
+            $this->sinkronisasi->catatKegagalanListener($e, $event->pemeriksaan->kunjungan, 'Encounter');
         }
     }
 }

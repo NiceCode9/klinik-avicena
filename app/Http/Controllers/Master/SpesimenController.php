@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Models\Lab\Permintaan;
 use App\Models\Lab\Spesimen;
+use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Lab\SpesimenService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,12 @@ class SpesimenController extends Controller implements HasMiddleware
 
         $permintaan = Permintaan::findOrFail((int) $data['permintaan_id']);
         $data['detail_ids'] = $permintaan->permintaanDetail()->pluck('id')->all();
-        $layanan->catat($permintaan, $data, $request->user());
+
+        try {
+            $layanan->catat($permintaan, $data, $request->user());
+        } catch (DataTerkunciException $e) {
+            return back()->with('galat', $e->getMessage());
+        }
 
         return redirect()->route('spesimen.index')->with('sukses', 'Pengambilan spesimen dicatat.');
     }
@@ -68,7 +74,11 @@ class SpesimenController extends Controller implements HasMiddleware
             'catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $layanan->ubahStatus($spesimen, $data['status'], $data['catatan'] ?? null, $request->user());
+        try {
+            $layanan->ubahStatus($spesimen, $data['status'], $data['catatan'] ?? null, $request->user());
+        } catch (DataTerkunciException $e) {
+            return back()->with('galat', $e->getMessage());
+        }
 
         return redirect()->route('spesimen.index')->with('sukses', 'Status spesimen diperbarui.');
     }

@@ -78,6 +78,7 @@ class ObservationLabListener
             }
         } catch (Throwable $e) {
             report($e);
+            $this->sinkronisasi->catatKegagalanListener($e, $event->permintaan, 'Observation');
         }
     }
 }

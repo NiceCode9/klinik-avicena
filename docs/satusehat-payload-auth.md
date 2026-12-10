@@ -30,7 +30,7 @@ Properti yang dipakai:
 - `expires_in` — durasi token dalam detik (contoh `3599`).
 - `token_type` — `BearerToken`.
 
-Token disimpan di `sts_token` dengan cast `encrypted`; kedaluwarsa disimpan di `kedaluwarsa_pada`. Token diperbarui sebelum kedaluwarsa (buffer 60 detik). Setelah respons **401**, client memaksa satu kali refresh token lalu mengulang request sekali.
+Token disimpan di `sts_token` dengan cast `encrypted`; kedaluwarsa disimpan di `kedaluwarsa_pada`. Token diperbarui sebelum kedaluwarsa (buffer 60 detik). Setelah respons **401**, client memaksa satu kali refresh token lalu mengulang request sekali. Refresh paksa mengirim token yang gagal; jika proses lain sudah mengganti token di database, token baru itu dipakai tanpa memanggil endpoint lagi.
 
 ## Rate limit dan galat
 

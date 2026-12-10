@@ -21,6 +21,7 @@ class EncounterArrivedListener
             }
         } catch (Throwable $e) {
             report($e);
+            $this->sinkronisasi->catatKegagalanListener($e, $event->kunjungan, 'Encounter');
         }
     }
 }

@@ -5,8 +5,10 @@ namespace App\Services\SatuSehat;
 use App\Jobs\SatuSehat\SatuSehatSyncJob;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
+use App\Models\Sys\LogAktivitas;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class SinkronisasiService
 {
@@ -94,5 +96,20 @@ class SinkronisasiService
 
             return $baris;
         });
+    }
+
+    /**
+     * Catat kegagalan listener agar terlihat di Monitor tanpa menyimpan pesan sensitif.
+     */
+    public function catatKegagalanListener(Throwable $galat, ?Model $referensi = null, string $jenisResource = 'Listener'): void
+    {
+        try {
+            LogAktivitas::catat(null, 'gagal_listener_satusehat', $referensi?->getTable(), $referensi?->getKey(), [
+                'jenis_resource' => $jenisResource,
+                'kelas_galat' => $galat::class,
+            ]);
+        } catch (Throwable $galatCatat) {
+            report($galatCatat);
+        }
     }
 }

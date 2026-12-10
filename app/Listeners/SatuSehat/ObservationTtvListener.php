@@ -50,6 +50,7 @@ class ObservationTtvListener
             }
         } catch (Throwable $e) {
             report($e);
+            $this->sinkronisasi->catatKegagalanListener($e, $event->ttv, 'Observation');
         }
     }
 }

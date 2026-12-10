@@ -16,6 +16,21 @@
         <div class="alert alert-danger">{{ session('galat') }}</div>
     @endif
 
+    @if ($hasilIhs)
+        <div class="alert {{ $hasilIhs['berhasil'] ? 'alert-success' : 'alert-danger' }}">
+            {{ $hasilIhs['pesan'] }}
+        </div>
+    @endif
+
+    @if ($ihsDiproses)
+        <div class="alert alert-info d-flex justify-content-between align-items-center">
+            <span>Pencarian IHS sedang diproses di antrean.</span>
+            <a href="{{ route('satusehat-pemetaan.index', ['kategori' => $terpilih]) }}" class="btn btn-sm btn-outline-primary">
+                Muat ulang
+            </a>
+        </div>
+    @endif
+
     <div class="row g-3">
         @foreach ($kategori as $kunci => $item)
             <div class="col-6 col-md-4 col-xl-3">

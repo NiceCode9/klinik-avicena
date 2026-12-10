@@ -106,6 +106,10 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        if ($perluUpdate && ! isset($payload['id'])) {
+            $payload['id'] = $baris->ihs_id;
+        }
+
         $baris->payload = $payload;
         $baris->save();
 

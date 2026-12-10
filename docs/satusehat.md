@@ -104,15 +104,16 @@ Catatan Specimen: `lab_spesimen` milik `lab_permintaan`, dan satu spesimen bisa 
 - Pemicu: event `KunjunganSelesai` (status kunjungan menjadi `selesai`). Saat itu semua permintaan lab sudah terkunci dan tagihan sudah beres, jadi hasil lab sudah tersedia. Composition tidak dibuat untuk kunjungan `batal`.
 - Dependensi: menunggu Encounter `finished`, semua Condition, Observation TTV, ServiceRequest, Specimen, dan Observation hasil yang terkait. Induk yang masih `menunggu` menahan; induk `gagal` **tidak** menahan (D27) — alasan dicatat di `pesan_galat`.
 - Diagnosis (ICD-10) merujuk **Condition** yang sudah berhasil (D51). Obat (e-resep) tetap masuk sebagai **narasi** section selama D33 berlaku.
-- `Composition.type` di halaman resmi saat ini memakai LOINC `88645-7`; PDF playbook lama memakai `18842-5` → **ikuti halaman resmi terbaru**, verifikasi saat implementasi.
-- Section wajib dan format narasi: baca halaman Composition + Bab "Pengiriman Data Resume Medis" pada modul Rawat Jalan; catat di `satusehat-payload-composition.md`.
+- `Composition.type` memakai LOINC `88645-7` (Outpatient hospital Discharge summary) sesuai halaman resmi terbaru; sumber dan TODO dicatat di `satusehat-payload-composition.md`.
+- Section wajib dan format narasi: lihat `satusehat-payload-composition.md`.
 - Hanya dibuat bila ada isi; narasi bisa diambil dari SOAP (S, O, A, P) sehingga SOAP berbasis teks tetap berguna.
 - **[SEKUNDER]** dashboard memantau rasio Composition terhadap Encounter (idealnya mendekati 1:1) — pantau di monitor kita.
 
 ## 8. Job, retry, error
 
 - Antrean `satusehat`; `tries = 4` (3 retry), `backoff = [60, 300, 900]` detik; `ShouldBeUnique` per baris `sts_sinkronisasi`; sebelum dikirim, job memeriksa **semua** baris di `sts_sinkronisasi_dependen` — ada yang `menunggu` → `release()` dengan jeda (tidak menghitung percobaan gagal); ada yang `gagal` → anak ditandai `gagal` dengan pesan "induk gagal", **kecuali Composition** (D27) yang tetap dikirim dengan resource yang tersedia.
-- Gagal setelah 3 retry (4 percobaan) → `failed_jobs` + status `gagal` + pesan galat + notifikasi admin; **Manual Re-sync** mengembalikan ke `menunggu` (satuan/massal) tanpa menggandakan resource yang sudah berhasil.
+- Gagal setelah 3 retry (4 percobaan) → `failed_jobs` + status `gagal` + pesan galat + notifikasi admin; **Manual Re-sync** mengembalikan ke `menunggu` (satuan/massal) tanpa menggandakan resource yang sudah berhasil. Re-sync baris berhasil mengirim **PUT** dengan `id` resource di body.
+- Kegagalan listener (bukan job) dicatat ke `sys_log_aktivitas` sebagai `gagal_listener_satusehat` dan ditampilkan sebagai peringatan di Monitor.
 - **[USULAN]** 5xx/timeout/401 → retry; 4xx validasi → langsung `gagal` (simpan pesan agar bisa diperbaiki lalu Re-sync).
 - **Prasyarat tidak lengkap** (pemeriksaan lab tanpa LOINC/spesimen, nakes tanpa IHS) → status `gagal` dengan pesan jelas, bukan error umum. Laporan "master belum terpetakan" (menu `satusehat.pemetaan`) membantu staf melengkapi.
 - Payload/respons = data pribadi: tidak di-log, akses terbatas.

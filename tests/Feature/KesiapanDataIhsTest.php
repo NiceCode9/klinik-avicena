@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\SatuSehat\CariIhsJob;
 use App\Models\Master\Dokter;
 use App\Models\Master\Lokasi;
 use App\Models\Master\Nakes;
@@ -7,13 +8,19 @@ use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Services\SatuSehat\FakeSatuSehatClient;
 use App\Services\SatuSehat\HasilKirim;
+use App\Services\SatuSehat\IhsService;
+use App\Services\SatuSehat\PemetaanService;
 use App\Services\SatuSehat\SatuSehatClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->withoutVite();
+    Queue::fake();
+    Cache::flush();
     buatMenu('dasbor', 'dashboard', 'Dasbor');
     buatMenu('satusehat.pemetaan', 'satusehat-pemetaan.index', 'Kesiapan Data');
 });
@@ -40,7 +47,7 @@ test('halaman menampilkan tombol cari IHS dan tautan lengkapi NIK', function () 
         ->assertDontSee('Cari IHS');
 });
 
-test('aksi cari IHS pasien menyimpan hasil', function () {
+test('aksi cari IHS pasien menjadwalkan job dan menyimpan hasil', function () {
     $pasien = Pasien::factory()->create(['nik' => '3273010101010001']);
     $fake = new FakeSatuSehatClient;
     $fake->atur('get', pathIhsNikKesiapan('Patient', '3273010101010001'), new HasilKirim(
@@ -51,15 +58,30 @@ test('aksi cari IHS pasien menyimpan hasil', function () {
     ));
     $this->app->instance(SatuSehatClient::class, $fake);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
+    $pengguna = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    $this->actingAs($pengguna)
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'pasien', 'id' => $pasien->id]))
         ->assertRedirect(route('satusehat-pemetaan.index', ['kategori' => 'pasien']))
-        ->assertSessionHas('sukses', 'IHS berhasil disimpan.');
+        ->assertSessionHas('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
+
+    Queue::assertPushed(CariIhsJob::class, fn (CariIhsJob $job) => $job->kategori === 'pasien'
+        && $job->id === $pasien->id
+        && $job->penggunaId === $pengguna->id);
+
+    expect($pasien->refresh()->ihs_number)->toBeNull();
+
+    (new CariIhsJob('pasien', $pasien->id, $pengguna->id))
+        ->handle(app(PemetaanService::class), app(IhsService::class));
 
     expect($pasien->refresh()->ihs_number)->toBe('P123');
+
+    $this->get(route('satusehat-pemetaan.index', ['kategori' => 'pasien']))
+        ->assertOk()
+        ->assertSee('IHS berhasil disimpan.');
 });
 
-test('aksi cari IHS dokter menyimpan hasil', function () {
+test('aksi cari IHS dokter menjadwalkan job dan menyimpan hasil', function () {
     $dokter = Dokter::create([
         'nama' => 'dr. Yoga',
         'tarif_konsultasi' => 0,
@@ -74,14 +96,21 @@ test('aksi cari IHS dokter menyimpan hasil', function () {
     ));
     $this->app->instance(SatuSehatClient::class, $fake);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
+    $pengguna = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    $this->actingAs($pengguna)
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'dokter', 'id' => $dokter->id]))
-        ->assertSessionHas('sukses', 'IHS berhasil disimpan.');
+        ->assertSessionHas('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
+
+    Queue::assertPushed(CariIhsJob::class, fn (CariIhsJob $job) => $job->kategori === 'dokter' && $job->id === $dokter->id);
+
+    (new CariIhsJob('dokter', $dokter->id, $pengguna->id))
+        ->handle(app(PemetaanService::class), app(IhsService::class));
 
     expect($dokter->refresh()->ihs_practitioner_id)->toBe('N100');
 });
 
-test('aksi cari IHS tenaga kesehatan menyimpan hasil', function () {
+test('aksi cari IHS tenaga kesehatan menjadwalkan job dan menyimpan hasil', function () {
     $nakes = Nakes::create([
         'nama' => 'Ns. Rina',
         'jenis' => 'perawat',
@@ -96,26 +125,44 @@ test('aksi cari IHS tenaga kesehatan menyimpan hasil', function () {
     ));
     $this->app->instance(SatuSehatClient::class, $fake);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
+    $pengguna = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    $this->actingAs($pengguna)
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'nakes', 'id' => $nakes->id]))
-        ->assertSessionHas('sukses', 'IHS berhasil disimpan.');
+        ->assertSessionHas('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
+
+    Queue::assertPushed(CariIhsJob::class, fn (CariIhsJob $job) => $job->kategori === 'nakes' && $job->id === $nakes->id);
+
+    (new CariIhsJob('nakes', $nakes->id, $pengguna->id))
+        ->handle(app(PemetaanService::class), app(IhsService::class));
 
     expect($nakes->refresh()->ihs_practitioner_id)->toBe('N200');
 });
 
-test('NIK kosong menghasilkan pesan galat yang jelas', function () {
+test('NIK kosong menghasilkan pesan galat yang jelas setelah job diproses', function () {
     $dokter = Dokter::create(['nama' => 'dr. Tanpa NIK', 'tarif_konsultasi' => 0]);
     $fake = new FakeSatuSehatClient;
     $this->app->instance(SatuSehatClient::class, $fake);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
+    $pengguna = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    $this->actingAs($pengguna)
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'dokter', 'id' => $dokter->id]))
-        ->assertSessionHas('galat', 'NIK dokter belum diisi; IHS Practitioner tidak dapat dicari.');
+        ->assertSessionHas('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
+
+    Queue::assertPushed(CariIhsJob::class, fn (CariIhsJob $job) => $job->kategori === 'dokter' && $job->id === $dokter->id);
+
+    (new CariIhsJob('dokter', $dokter->id, $pengguna->id))
+        ->handle(app(PemetaanService::class), app(IhsService::class));
+
+    $this->get(route('satusehat-pemetaan.index', ['kategori' => 'dokter']))
+        ->assertOk()
+        ->assertSee('NIK dokter belum diisi; IHS Practitioner tidak dapat dicari.');
 
     expect($fake->panggilan)->toBe([]);
 });
 
-test('verifikasi IHS Location poli berhasil', function () {
+test('verifikasi IHS Location poli berhasil setelah job diproses', function () {
     $poli = Poli::create([
         'kode' => 'INT',
         'nama' => 'Poli Umum',
@@ -130,9 +177,18 @@ test('verifikasi IHS Location poli berhasil', function () {
     ));
     $this->app->instance(SatuSehatClient::class, $fake);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
+    $pengguna = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    $this->actingAs($pengguna)
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'poli', 'id' => $poli->id]))
-        ->assertSessionHas('sukses', 'IHS Location berhasil diverifikasi.');
+        ->assertSessionHas('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
+
+    (new CariIhsJob('poli', $poli->id, $pengguna->id))
+        ->handle(app(PemetaanService::class), app(IhsService::class));
+
+    $this->get(route('satusehat-pemetaan.index', ['kategori' => 'poli']))
+        ->assertOk()
+        ->assertSee('IHS Location berhasil diverifikasi.');
 });
 
 test('verifikasi IHS Location yang tidak ditemukan menampilkan pesan galat', function () {
@@ -152,9 +208,18 @@ test('verifikasi IHS Location yang tidak ditemukan menampilkan pesan galat', fun
     ));
     $this->app->instance(SatuSehatClient::class, $fake);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
+    $pengguna = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    $this->actingAs($pengguna)
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'poli', 'id' => $poli->id]))
-        ->assertSessionHas('galat', 'IHS Location poli INT tidak ditemukan di SATUSEHAT.');
+        ->assertSessionHas('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
+
+    (new CariIhsJob('poli', $poli->id, $pengguna->id))
+        ->handle(app(PemetaanService::class), app(IhsService::class));
+
+    $this->get(route('satusehat-pemetaan.index', ['kategori' => 'poli']))
+        ->assertOk()
+        ->assertSee('IHS Location poli INT tidak ditemukan di SATUSEHAT.');
 });
 
 test('daftar verifikasi menampilkan poli dan lokasi yang sudah punya IHS Location', function () {
@@ -175,6 +240,8 @@ test('pengguna tanpa hak ubah ditolak', function () {
     $this->actingAs(penggunaHanyaLihat('satusehat.pemetaan'))
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'pasien', 'id' => $pasien->id]))
         ->assertForbidden();
+
+    Queue::assertNotPushed(CariIhsJob::class);
 });
 
 test('kategori atau data yang tidak dikenal menghasilkan 404', function () {
@@ -187,4 +254,6 @@ test('kategori atau data yang tidak dikenal menghasilkan 404', function () {
     $this->actingAs($pengguna)
         ->post(route('satusehat-pemetaan.ihs', ['kategori' => 'pasien', 'id' => 999999]))
         ->assertNotFound();
+
+    Queue::assertNotPushed(CariIhsJob::class);
 });

@@ -16,6 +16,13 @@
         <div class="alert alert-danger">{{ session('galat') }}</div>
     @endif
 
+    @if ($kegagalanListener > 0)
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle"></i>
+            {{ $kegagalanListener }} kegagalan listener SATUSEHAT hari ini. Periksa log aplikasi dan log aktivitas sistem.
+        </div>
+    @endif
+
     <div class="row g-3">
         <div class="col-lg-8">
             <div class="card h-100">

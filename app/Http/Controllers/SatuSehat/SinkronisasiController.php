@@ -31,6 +31,7 @@ class SinkronisasiController extends Controller implements HasMiddleware
             'gagal' => $monitor->gagal($filter),
             'terbaru' => $monitor->berhasilTerbaru(),
             'rasio' => $monitor->rasioHariIni(),
+            'kegagalanListener' => $monitor->kegagalanListenerHariIni(),
             'jenis' => $monitor->jenisResource(),
             'filter' => $filter,
         ]);

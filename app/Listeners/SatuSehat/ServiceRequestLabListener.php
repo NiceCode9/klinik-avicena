@@ -7,6 +7,7 @@ use App\Jobs\SatuSehat\SatuSehatSyncJob;
 use App\Models\Erm\RujukanLab;
 use App\Models\Lab\Permintaan;
 use App\Services\SatuSehat\SinkronisasiService;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 class ServiceRequestLabListener
@@ -39,6 +40,11 @@ class ServiceRequestLabListener
             }
         } catch (Throwable $e) {
             report($e);
+            $this->sinkronisasi->catatKegagalanListener(
+                $e,
+                $event->sumber instanceof Model ? $event->sumber : null,
+                'ServiceRequest',
+            );
         }
     }
 

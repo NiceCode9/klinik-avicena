@@ -197,3 +197,22 @@ test('SpesimenDiambil terpancar saat status berubah menjadi diambil', function (
 
     Event::assertDispatchedTimes(SpesimenDiambil::class, 2);
 });
+
+test('status dan tautan spesimen ditolak setelah hasil lab dikunci', function () {
+    [$permintaan, $user] = setupPermintaanLabSmoke();
+    $detail = $permintaan->permintaanDetail()->first();
+
+    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+        'kode_spesimen' => '119297000',
+        'nama_spesimen' => 'Blood specimen',
+    ], $user);
+
+    $permintaan->update(['dikunci' => true]);
+
+    expect(fn () => app(SpesimenService::class)->ubahStatus($spesimen, 'diambil', $user))
+        ->toThrow(DataTerkunciException::class)
+        ->and(fn () => app(SpesimenService::class)->tautkan($detail, $spesimen))
+        ->toThrow(DataTerkunciException::class);
+
+    expect($spesimen->refresh()->status)->toBe('menunggu_diambil');
+});

@@ -16,12 +16,12 @@ class TokenSatuSehatService
     }
 
     /** Paksa token baru; dipakai setelah respons 401. */
-    public function refresh(bool $paksa = false): string
+    public function refresh(bool $paksa = false, ?string $tokenLama = null): string
     {
-        return $this->ambil($paksa);
+        return $this->ambil($paksa, $tokenLama);
     }
 
-    private function ambil(bool $paksa): string
+    private function ambil(bool $paksa, ?string $tokenLama = null): string
     {
         $baris = Token::query()->first();
 
@@ -30,10 +30,18 @@ class TokenSatuSehatService
         }
 
         try {
-            return Cache::lock('satusehat-token-refresh', 15)->block(10, function () use ($paksa) {
+            return Cache::lock('satusehat-token-refresh', 15)->block(10, function () use ($paksa, $tokenLama) {
                 $baris = Token::query()->first();
 
                 if (! $paksa && $baris && $baris->kedaluwarsa_pada?->isFuture()) {
+                    return $baris->token;
+                }
+
+                // Proses lain sudah mengganti token yang gagal; pakai token itu
+                // agar 401 bersamaan tidak memicu banyak permintaan token.
+                if ($paksa && $tokenLama !== null && $baris
+                    && $baris->token !== $tokenLama
+                    && $baris->kedaluwarsa_pada?->isFuture()) {
                     return $baris->token;
                 }
 

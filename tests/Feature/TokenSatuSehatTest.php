@@ -77,6 +77,16 @@ test('refresh paksa mengambil token baru meski token lama masih berlaku', functi
         ->and(Token::first()->token)->toBe('token-baru');
 });
 
+test('refresh paksa memakai token yang sudah diperbarui proses lain', function () {
+    Token::create(['token' => 'token-baru', 'kedaluwarsa_pada' => now()->addHour()]);
+
+    Http::fake();
+
+    expect(app(TokenSatuSehatService::class)->refresh(true, 'token-lama'))->toBe('token-baru');
+
+    Http::assertNothingSent();
+});
+
 test('kredensial kosong gagal permanen', function () {
     config(['satusehat.client_id' => '', 'satusehat.client_secret' => '']);
 

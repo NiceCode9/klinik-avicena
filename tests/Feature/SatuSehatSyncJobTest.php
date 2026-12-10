@@ -117,6 +117,7 @@ test('baris Re-sync yang sudah punya ihs_id dikirim PUT tanpa duplikasi', functi
     expect($fake->panggilan)->toHaveCount(1)
         ->and($fake->panggilan[0]['method'])->toBe('PUT')
         ->and($fake->panggilan[0]['path'])->toBe('Observation/obs-1')
+        ->and($fake->panggilan[0]['payload']['id'])->toBe('obs-1')
         ->and($baris->refresh()->status)->toBe('berhasil');
 });
 
