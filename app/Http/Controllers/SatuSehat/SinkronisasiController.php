@@ -10,14 +10,15 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SinkronisasiController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
         return [
-            new Middleware('izin:satusehat.sinkronisasi,lihat', only: ['index']),
-            new Middleware('izin:satusehat.sinkronisasi,ubah', only: ['resync', 'resyncMassal']),
+            new Middleware('izin:satusehat.sinkronisasi,lihat', only: ['index', 'ekspor']),
+            new Middleware('izin:satusehat.sinkronisasi,ubah', only: ['detail', 'resync', 'resyncMassal']),
         ];
     }
 
@@ -40,6 +41,16 @@ class SinkronisasiController extends Controller implements HasMiddleware
         $monitor->resync($sinkronisasi, $request->user());
 
         return back()->with('sukses', 'Sinkronisasi dijadwalkan ulang.');
+    }
+
+    public function detail(Sinkronisasi $sinkronisasi): View
+    {
+        return view('satusehat.sinkronisasi.detail', ['baris' => $sinkronisasi]);
+    }
+
+    public function ekspor(Request $request, MonitorService $monitor): StreamedResponse
+    {
+        return $monitor->eksporGagal($this->filter($request));
     }
 
     public function resyncMassal(Request $request, MonitorService $monitor): RedirectResponse

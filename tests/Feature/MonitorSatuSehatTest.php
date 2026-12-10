@@ -55,6 +55,43 @@ test('halaman menampilkan pesan gagal tanpa payload pribadi', function () {
         ->assertDontSee('Patient/P123');
 });
 
+test('halaman detail menampilkan payload dan respons untuk pengguna dengan izin ubah', function () {
+    $baris = buatBarisMonitor([
+        'payload' => ['resourceType' => 'Observation', 'subject' => ['reference' => 'Patient/P123']],
+        'respons' => ['issue' => [['details' => ['text' => 'Nilai tidak valid']]]],
+    ]);
+
+    $this->actingAs(penggunaHanyaLihat('satusehat.sinkronisasi'))
+        ->get(route('satusehat.detail', $baris))
+        ->assertForbidden();
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.sinkronisasi']))
+        ->get(route('satusehat.detail', $baris))
+        ->assertOk()
+        ->assertSee('Validasi payload gagal.')
+        ->assertSee('Patient/P123')
+        ->assertSee('Nilai tidak valid');
+});
+
+test('ekspor CSV memuat pesan gagal tanpa payload', function () {
+    buatBarisMonitor([
+        'payload' => ['resourceType' => 'Observation', 'subject' => ['reference' => 'Patient/P123']],
+        'pesan_galat' => 'Nilai hasil lab tidak valid.',
+    ]);
+    buatBarisMonitor(['referensi_id' => 2, 'pesan_galat' => '=HYPERLINK("x")']);
+
+    $respons = $this->actingAs(penggunaHanyaLihat('satusehat.sinkronisasi'))
+        ->get(route('satusehat.ekspor'));
+
+    $respons->assertOk()->assertDownload();
+
+    $isi = $respons->streamedContent();
+
+    expect($isi)->toContain('Nilai hasil lab tidak valid.')
+        ->and($isi)->toContain("'=HYPERLINK")
+        ->and($isi)->not->toContain('Patient/P123');
+});
+
 test('Re-sync satuan mengembalikan baris gagal ke menunggu tanpa menggandakan baris', function () {
     $baris = buatBarisMonitor();
     $pengguna = penggunaDenganIzin(['dasbor', 'satusehat.sinkronisasi']);
@@ -118,6 +155,7 @@ test('Re-sync massal hanya memproses baris gagal pada filter tanggal dan jenis',
         ->and(Sinkronisasi::count())->toBe(4);
 
     Queue::assertPushed(SatuSehatSyncJob::class, 1);
+    Queue::assertPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->delay !== null);
 });
 
 test('pengguna tanpa izin ubah tidak boleh Re-sync', function () {

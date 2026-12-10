@@ -8,9 +8,13 @@ use App\Models\Sys\LogAktivitas;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MonitorService
 {
+    /** Jeda antar job Re-sync massal agar worker tidak mengambil seluruh antrean sekaligus. */
+    private const JEDA_MASSAL_DETIK = 1;
+
     /**
      * @param  array{tanggal?: string|null, jenis?: string|null}  $filter
      */
@@ -29,6 +33,51 @@ class MonitorService
             ->latest('terkirim_pada')
             ->limit($batas)
             ->get();
+    }
+
+    /**
+     * Ekspor CSV baris gagal (tanpa payload/respons).
+     *
+     * @param  array{tanggal?: string|null, jenis?: string|null}  $filter
+     */
+    public function eksporGagal(array $filter): StreamedResponse
+    {
+        $query = $this->queryFilter($filter)->where('status', 'gagal')->orderBy('id');
+
+        return response()->streamDownload(function () use ($query) {
+            $keluaran = fopen('php://output', 'w');
+
+            fwrite($keluaran, "\xEF\xBB\xBF");
+            fputcsv($keluaran, [
+                'ID', 'Dibuat', 'Resource', 'Aksi', 'Referensi', 'Sub kunci',
+                'Percobaan', 'IHS ID', 'Pesan galat',
+            ]);
+
+            $query->chunk(500, function (Collection $baris) use ($keluaran) {
+                foreach ($baris as $item) {
+                    $pesan = (string) $item->pesan_galat;
+
+                    // Cegah formula injection saat CSV dibuka di Excel.
+                    if (preg_match('/^[=+\-@]/', $pesan)) {
+                        $pesan = "'".$pesan;
+                    }
+
+                    fputcsv($keluaran, [
+                        $item->id,
+                        $item->created_at?->format('Y-m-d H:i:s'),
+                        $item->jenis_resource,
+                        $item->aksi,
+                        $item->referensi_tabel.'#'.$item->referensi_id,
+                        $item->sub_kunci,
+                        $item->jumlah_percobaan,
+                        $item->ihs_id,
+                        $pesan,
+                    ]);
+                }
+            });
+
+            fclose($keluaran);
+        }, 'satusehat-gagal-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**
@@ -85,7 +134,7 @@ class MonitorService
             ->all();
     }
 
-    public function resync(Sinkronisasi $baris, User $oleh): Sinkronisasi
+    public function resync(Sinkronisasi $baris, User $oleh, int $jedaDetik = 0): Sinkronisasi
     {
         if ($baris->status !== 'menunggu') {
             $baris->forceFill([
@@ -95,7 +144,11 @@ class MonitorService
             ])->save();
         }
 
-        SatuSehatSyncJob::dispatch($baris);
+        $job = SatuSehatSyncJob::dispatch($baris);
+
+        if ($jedaDetik > 0) {
+            $job->delay(now()->addSeconds($jedaDetik));
+        }
 
         LogAktivitas::catat($oleh, 'resync_satusehat', 'sts_sinkronisasi', $baris->id, [
             'jenis_resource' => $baris->jenis_resource,
@@ -112,14 +165,16 @@ class MonitorService
     public function resyncMassal(array $filter, User $oleh): int
     {
         $jumlah = 0;
+        $jeda = self::JEDA_MASSAL_DETIK;
 
         $this->queryFilter($filter)
             ->where('status', 'gagal')
             ->orderBy('id')
-            ->chunkById(100, function (Collection $baris) use (&$jumlah, $oleh) {
+            ->chunkById(100, function (Collection $baris) use (&$jumlah, &$jeda, $oleh) {
                 foreach ($baris as $item) {
-                    $this->resync($item, $oleh);
+                    $this->resync($item, $oleh, $jeda);
                     $jumlah++;
+                    $jeda += self::JEDA_MASSAL_DETIK;
                 }
             });
 

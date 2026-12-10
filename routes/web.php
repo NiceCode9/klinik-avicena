@@ -30,6 +30,8 @@ Route::middleware('auth')->group(function () {
     })->name('dashboard')->middleware('izin:dasbor,lihat');
 
     Route::get('satusehat/sinkronisasi', [SinkronisasiController::class, 'index'])->name('satusehat.index');
+    Route::get('satusehat/sinkronisasi/ekspor', [SinkronisasiController::class, 'ekspor'])->name('satusehat.ekspor');
+    Route::get('satusehat/sinkronisasi/{sinkronisasi}', [SinkronisasiController::class, 'detail'])->name('satusehat.detail');
     Route::post('satusehat/sinkronisasi/resync-massal', [SinkronisasiController::class, 'resyncMassal'])
         ->name('satusehat.resync-massal');
     Route::post('satusehat/sinkronisasi/{sinkronisasi}/resync', [SinkronisasiController::class, 'resync'])

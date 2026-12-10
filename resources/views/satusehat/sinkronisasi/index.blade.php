@@ -71,7 +71,12 @@
     </div>
 
     <div class="card mt-4">
-        <div class="card-header">Sinkronisasi Gagal</div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Sinkronisasi Gagal</span>
+            <a href="{{ route('satusehat.ekspor', array_filter($filter)) }}" class="btn btn-sm btn-outline-secondary">
+                Ekspor CSV
+            </a>
+        </div>
         <div class="card-body border-bottom">
             <div class="d-flex flex-wrap gap-2 align-items-end">
                 <form method="GET" action="{{ route('satusehat.index') }}" class="row g-2 align-items-end flex-grow-1">
@@ -141,10 +146,13 @@
                                 <td class="text-end">{{ $baris->jumlah_percobaan }}</td>
                                 <td class="small text-danger">{{ \Illuminate\Support\Str::limit($baris->pesan_galat, 140) }}</td>
                                 <td class="text-end pe-3">
-                                    <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Re-sync</button>
-                                    </form>
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        <a href="{{ route('satusehat.detail', $baris) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+                                        <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Re-sync</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -186,10 +194,13 @@
                                 <td>{{ $baris->referensi_tabel }}#{{ $baris->referensi_id }}</td>
                                 <td class="small text-muted">{{ $baris->ihs_id }}</td>
                                 <td class="text-end pe-3">
-                                    <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-primary">Perbarui (PUT)</button>
-                                    </form>
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        <a href="{{ route('satusehat.detail', $baris) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+                                        <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Perbarui (PUT)</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
