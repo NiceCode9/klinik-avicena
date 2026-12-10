@@ -119,7 +119,7 @@ Catatan Specimen: `lab_spesimen` milik `lab_permintaan`, dan satu spesimen bisa 
 
 ## 9. Monitor
 
-Menu `satusehat.sinkronisasi`: ringkasan per jenis resource (menunggu/berhasil/gagal), tabel gagal + pesan, filter, Re-sync, rasio Composition:Encounter. Menu `satusehat.pemetaan`: master belum terpetakan (pemeriksaan/parameter lab→LOINC & spesimen, nakes→IHS). Pemetaan obat→KFA tidak lagi menjadi prasyarat selama D33.
+Menu `satusehat.sinkronisasi`: ringkasan per jenis resource (menunggu/berhasil/gagal), tabel gagal + pesan, filter tanggal/jenis, Re-sync satuan & massal, dan rasio Composition:Encounter hari ini. Re-sync baris yang sudah `berhasil` mempertahankan `ihs_id`; job mengirim **PUT** ke resource tersebut, bukan POST ulang, sehingga tidak ada duplikasi. Payload/respons tidak ditampilkan di halaman. Menu `satusehat.pemetaan`: master belum terpetakan (pemeriksaan/parameter lab→LOINC & spesimen, nakes→IHS). Pemetaan obat→KFA tidak lagi menjadi prasyarat selama D33.
 
 ## 10. Pengujian
 

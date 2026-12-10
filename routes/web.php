@@ -3,7 +3,10 @@
 use App\Http\Controllers\Auth\KataSandiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\SatuSehat\PemetaanController;
+use App\Http\Controllers\SatuSehat\SinkronisasiController;
 use App\Http\Controllers\SatuSehat\TerminologiController;
+use App\Models\SatuSehat\Sinkronisasi;
+use App\Services\IzinService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -19,8 +22,18 @@ Route::post('logout', [LoginController::class, 'logout'])->middleware('auth')->n
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function () {
-        return view('dashboard');
+        $gagalSatusehat = IzinService::boleh(auth()->user(), 'satusehat.sinkronisasi')
+            ? Sinkronisasi::where('status', 'gagal')->count()
+            : 0;
+
+        return view('dashboard', compact('gagalSatusehat'));
     })->name('dashboard')->middleware('izin:dasbor,lihat');
+
+    Route::get('satusehat/sinkronisasi', [SinkronisasiController::class, 'index'])->name('satusehat.index');
+    Route::post('satusehat/sinkronisasi/resync-massal', [SinkronisasiController::class, 'resyncMassal'])
+        ->name('satusehat.resync-massal');
+    Route::post('satusehat/sinkronisasi/{sinkronisasi}/resync', [SinkronisasiController::class, 'resync'])
+        ->name('satusehat.resync');
 
     Route::get('satusehat/pemetaan', [PemetaanController::class, 'index'])->name('satusehat-pemetaan.index');
     Route::post('satusehat/pemetaan/{kategori}/{id}/ihs', [PemetaanController::class, 'cariIhs'])

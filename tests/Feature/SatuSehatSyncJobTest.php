@@ -102,6 +102,24 @@ test('PUT memakai ihs_id pada path', function () {
         ->and($baris->refresh()->status)->toBe('berhasil');
 });
 
+test('baris Re-sync yang sudah punya ihs_id dikirim PUT tanpa duplikasi', function () {
+    $baris = buatBarisSync('Observation', 'POST', [
+        'sub_kunci' => '1',
+        'status' => 'menunggu',
+        'ihs_id' => 'obs-1',
+    ]);
+    $fake = new FakeSatuSehatClient;
+    $fake->atur('put', 'Observation/obs-1', new HasilKirim(true, 'obs-1', 200, ['resourceType' => 'Observation']));
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Observation' => new PembuatPayloadUji(['resourceType' => 'Observation'])]));
+
+    expect($fake->panggilan)->toHaveCount(1)
+        ->and($fake->panggilan[0]['method'])->toBe('PUT')
+        ->and($fake->panggilan[0]['path'])->toBe('Observation/obs-1')
+        ->and($baris->refresh()->status)->toBe('berhasil');
+});
+
 test('PUT tanpa ihs_id gagal permanen tanpa HTTP', function () {
     $baris = buatBarisSync('Encounter', 'PUT', ['sub_kunci' => 'finished']);
     $fake = new FakeSatuSehatClient;

@@ -92,6 +92,9 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        // Baris yang pernah berhasil lalu di-Re-sync punya ihs_id: kirim PUT, jangan POST ulang.
+        $perluUpdate = $baris->aksi === 'PUT' || filled($baris->ihs_id);
+
         try {
             $pembangun = $pembuat->untuk($baris->jenis_resource);
             $baris->increment('jumlah_percobaan');
@@ -106,11 +109,11 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
         $baris->payload = $payload;
         $baris->save();
 
-        $path = $baris->aksi === 'PUT'
+        $path = $perluUpdate
             ? $baris->jenis_resource.'/'.$baris->ihs_id
             : $baris->jenis_resource;
 
-        $hasil = $baris->aksi === 'PUT'
+        $hasil = $perluUpdate
             ? $client->put($path, $payload)
             : $client->post($path, $payload);
 

@@ -4,6 +4,16 @@
 @section('page-title', 'Dashboard')
 
 @section('content')
+    @if ($gagalSatusehat > 0)
+        <div class="alert alert-danger d-flex justify-content-between align-items-center">
+            <span>
+                <i class="bi bi-exclamation-triangle"></i>
+                {{ $gagalSatusehat }} sinkronisasi SATUSEHAT gagal.
+            </span>
+            <a href="{{ route('satusehat.index') }}" class="btn btn-sm btn-danger">Lihat Monitor</a>
+        </div>
+    @endif
+
     {{-- Statistic boxes: replace the placeholder values with real data. --}}
     <div class="row">
         <div class="col-lg-3 col-6">
