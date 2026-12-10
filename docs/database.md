@@ -302,7 +302,7 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 | Kolom | Perlakuan |
 |---|---|
 | `mtr_pasien.nik`, `mtr_dokter.nik`, `sts_token.token` | cast `encrypted` |
-| `mtr_pasien.nik_hash` | HMAC-SHA256 dengan `NIK_HMAC_KEY` (jangan ganti kunci setelah ada data) |
+| `mtr_pasien.nik_hash`, `mtr_dokter.nik_hash`, `mtr_nakes.nik_hash` | HMAC-SHA256 dengan `NIK_HMAC_KEY` (jangan ganti kunci setelah ada data; jalankan command hash ulang bila berubah) |
 | `sys_pengguna.password` | cast `hashed` (nama bawaan Laravel) |
 | `sts_sinkronisasi.payload/respons` | data pribadi — jangan di-log |
 
@@ -349,4 +349,10 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - **Tabel baru**: `mtr_terminologi` (`sistem`, `kode`, `display`, `metadata`, `aktif`; unik `(sistem, kode)`; index `(sistem, aktif)` dan `(sistem, display)`).
 - **Command**: `satusehat:impor-terminologi` (CSV lokal, idempoten, filter kolom opsional).
 - Aturan app-level baru: kode LOINC/SNOMED di master lab nullable; jika diisi harus ada di `mtr_terminologi` aktif. Kode SNOMED spesimen hanya di panel/`lab_spesimen`.
+
+## Migration `2026_12_09_000001_hash_dokter_dan_unique_ihs`
+- **Kolom baru**: `mtr_dokter.nik_hash` (HMAC-SHA256, nullable) + unik `nik_hash`.
+- **Unik baru**: `mtr_dokter.ihs_practitioner_id`, `mtr_pasien.ihs_number`, `mtr_nakes.ihs_practitioner_id`.
+- Preflight menghentikan migrasi jika ada duplikat IHS/NIK hash.
+- **Command**: `dokter:hash-ulang-nik` dan `nakes:hash-ulang-nik` untuk mengisi ulang hash setelah kunci HMAC berubah atau untuk data lama.
 

@@ -178,6 +178,7 @@ Sudah ditutup 3 Des 2026: pembayaran tanpa shift (0 baris), `belum_dibayar` mema
 | **7E Monitor & uji sandbox** | monitor, Re-sync, rasio Composition:Encounter, checklist sandbox | M |
 
 **Status 21 Okt 2026**: 7.0 🔄 — migration pemetaan, model `Nakes`/`Lokasi`/`Spesimen`/`KunjunganRiwayatStatus`, menu `master.nakes`/`master.lokasi`/`satusehat.*`, dan seeder `APT` sudah ada; CRUD master, form pemetaan, dan laporan "belum terpetakan" belum.
+**Status 10 Des 2026**: Fase 7 selesai di kode — 7A.1–7A.5, 7C.1–7C.3, 7D.1, 7E.1, 7E.2. 7B dan 7C.4 di luar cakupan D33. Suite **1.069 tes / 4.076 assertion** lulus; Pint bersih. Uji sandbox nyata belum dijalankan; checklist di `docs/uji-sandbox-satusehat.md`. Temuan P-AUDIT F1–F13 sudah ditutup.
 **Status 29 Okt 2026**: cakupan dikunci ke Encounter, Observation, Composition, ServiceRequest, Specimen (D33). Medication* tidak dikerjakan. Condition dibuka kembali untuk diagnosis (D51, 3 Des 2026); keluhan utama dilewati (Q26).
 
 **Selesai bila**: simpan data medis tidak menunggu API; gangguan SATUSEHAT tidak mengganggu pelayanan; data gagal bisa disinkron ulang manual.

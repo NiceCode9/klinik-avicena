@@ -60,6 +60,7 @@ Persiapan awal:
 | Practitioner nakes | Master Tenaga Kesehatan | `ihs_practitioner_id` terisi untuk perawat/lab/apoteker yang menjadi collector/performer | | |
 | Pasien | Master Pasien | `ihs_number` terisi | | |
 | Data dummy resmi | `php artisan db:seed --class=SatuSehatDummySeeder` | 10 pasien + 10 baris practitioner (8 dokter, 2 nakes) dummy dimuat; hanya untuk lokal/sandbox | | |
+| Backfill hash dokter/nakes | `php artisan dokter:hash-ulang-nik`, `php artisan nakes:hash-ulang-nik` | Semua dokter/nakes dengan NIK punya `nik_hash`; validasi duplikat NIK bekerja | | |
 | Pencarian IHS | Menu Kesiapan Data | Klik Cari IHS menjadwalkan job; setelah worker `satusehat` memproses, IHS tersimpan dan halaman menampilkan hasil | | |
 | Catatan pencarian sandbox | Menu Kesiapan Data | NIK dummy bersama tidak selalu satu-ke-satu; cocokkan nama/tanggal lahir dan catat IHS yang dipakai | | |
 | LOINC pemeriksaan | Master Pemeriksaan Lab | `kode_loinc` panel terisi bila dikirim | | |

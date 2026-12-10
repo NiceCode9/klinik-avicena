@@ -63,7 +63,7 @@ class SinkronisasiService
         array $induk = [],
     ): Sinkronisasi {
         return DB::transaction(function () use ($jenisResource, $aksi, $referensi, $subKunci, $induk) {
-            $baris = Sinkronisasi::query()->firstOrCreate(
+            $baris = Sinkronisasi::query()->createOrFirst(
                 [
                     'jenis_resource' => $jenisResource,
                     'aksi' => strtoupper($aksi),

@@ -107,7 +107,7 @@ Baca halaman resmi tiap resource dan catat elemen bertanda `*` (wajib). Priorita
 | Q19 | Nakes non-dokter | Tabel `mtr_nakes` (akun login opsional, terpisah dari data nakes) |
 | Q20 | Lokasi apotek | Tabel `mtr_lokasi` (seed kode `APT`) |
 | Q21 | DiagnosticReport | **Terbuka**: tidak tampil di akun; verifikasi halaman resminya, putuskan setelah Tahap C |
-| Q22 | Section wajib Composition & kode terminologinya | **Terbuka**: baca halaman Composition & Bab Resume Medis (Rawat Jalan) saat Tahap D |
+| Q22 | Section wajib Composition & kode terminologinya | **Terjawab**: `Composition.type` LOINC `88645-7`; kode section dan TODO dicatat di `satusehat-payload-composition.md` | 7D.1 |
 
 ## 7. Dampak pada dokumen lain (sudah disiapkan di paket pemetaan: lihat `pembaruan-dokumen.md`)
 `satusehat.md` (siklus Encounter, event, ketergantungan), `database.md` (migration baru), `roadmap.md` (Fase 7 dipecah 7A–7D + Fase 7.0 pemetaan terminologi), `decisions.md` (D14 diperluas; D15–D20; Q15–Q22), `prompts.md` (prompt 3.1 dan 7.x), `business-rules.md` (§5 e-resep: dosis terstruktur; §7 lab: spesimen).

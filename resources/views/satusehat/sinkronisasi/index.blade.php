@@ -107,15 +107,17 @@
                     </div>
                 </form>
 
-                @if ($gagal->total() > 0)
-                    <form method="POST" action="{{ route('satusehat.resync-massal', array_filter($filter)) }}">
-                        @csrf
-                        <button type="submit" class="btn btn-danger"
-                            onclick="return confirm('Jadwalkan ulang {{ $gagal->total() }} sinkronisasi gagal?')">
-                            Re-sync semua gagal ({{ $gagal->total() }})
-                        </button>
-                    </form>
-                @endif
+                @izin('satusehat.sinkronisasi', 'ubah')
+                    @if ($gagal->total() > 0)
+                        <form method="POST" action="{{ route('satusehat.resync-massal', array_filter($filter)) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-danger"
+                                onclick="return confirm('Jadwalkan ulang {{ $gagal->total() }} sinkronisasi gagal?')">
+                                Re-sync semua gagal ({{ $gagal->total() }})
+                            </button>
+                        </form>
+                    @endif
+                @endizin
             </div>
         </div>
 
@@ -153,13 +155,15 @@
                                 <td class="text-end">{{ $baris->jumlah_percobaan }}</td>
                                 <td class="small text-danger">{{ \Illuminate\Support\Str::limit($baris->pesan_galat, 140) }}</td>
                                 <td class="text-end pe-3">
-                                    <div class="d-flex gap-1 justify-content-end">
-                                        <a href="{{ route('satusehat.detail', $baris) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
-                                        <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Re-sync</button>
-                                        </form>
-                                    </div>
+                                    @izin('satusehat.sinkronisasi', 'ubah')
+                                        <div class="d-flex gap-1 justify-content-end">
+                                            <a href="{{ route('satusehat.detail', $baris) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+                                            <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Re-sync</button>
+                                            </form>
+                                        </div>
+                                    @endizin
                                 </td>
                             </tr>
                         @endforeach
@@ -201,13 +205,15 @@
                                 <td>{{ $baris->referensi_tabel }}#{{ $baris->referensi_id }}</td>
                                 <td class="small text-muted">{{ $baris->ihs_id }}</td>
                                 <td class="text-end pe-3">
-                                    <div class="d-flex gap-1 justify-content-end">
-                                        <a href="{{ route('satusehat.detail', $baris) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
-                                        <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-outline-primary">Perbarui (PUT)</button>
-                                        </form>
-                                    </div>
+                                    @izin('satusehat.sinkronisasi', 'ubah')
+                                        <div class="d-flex gap-1 justify-content-end">
+                                            <a href="{{ route('satusehat.detail', $baris) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+                                            <form method="POST" action="{{ route('satusehat.resync', $baris) }}">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">Perbarui (PUT)</button>
+                                            </form>
+                                        </div>
+                                    @endizin
                                 </td>
                             </tr>
                         @endforeach

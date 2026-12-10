@@ -150,6 +150,13 @@ class PemetaanService
         $kurang = [];
 
         foreach ($definisi['wajib'] as $kolom => $label) {
+            if ($kategori === 'parameter_lab'
+                && $kolom === 'satuan_ucum'
+                && $model instanceof ParameterLab
+                && $model->jenis_nilai === 'kualitatif') {
+                continue;
+            }
+
             if (blank($model->{$kolom})) {
                 $kurang[] = $label;
             }
@@ -199,6 +206,17 @@ class PemetaanService
 
         $query->where(function (Builder $q) use ($definisi) {
             foreach (array_keys($definisi['wajib']) as $kolom) {
+                if ($definisi['model'] === ParameterLab::class && $kolom === 'satuan_ucum') {
+                    $q->orWhere(function (Builder $sub) {
+                        $sub->where('jenis_nilai', 'numerik')
+                            ->where(function (Builder $ucum) {
+                                $ucum->whereNull('satuan_ucum')->orWhere('satuan_ucum', '');
+                            });
+                    });
+
+                    continue;
+                }
+
                 $q->orWhere(function (Builder $sub) use ($kolom) {
                     $sub->whereNull($kolom)->orWhere($kolom, '');
                 });

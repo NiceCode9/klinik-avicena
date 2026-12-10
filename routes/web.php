@@ -2,11 +2,10 @@
 
 use App\Http\Controllers\Auth\KataSandiController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SatuSehat\PemetaanController;
 use App\Http\Controllers\SatuSehat\SinkronisasiController;
 use App\Http\Controllers\SatuSehat\TerminologiController;
-use App\Models\SatuSehat\Sinkronisasi;
-use App\Services\IzinService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -21,13 +20,9 @@ Route::middleware('guest')->controller(LoginController::class)->group(function (
 Route::post('logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', function () {
-        $gagalSatusehat = IzinService::boleh(auth()->user(), 'satusehat.sinkronisasi')
-            ? Sinkronisasi::where('status', 'gagal')->count()
-            : 0;
-
-        return view('dashboard', compact('gagalSatusehat'));
-    })->name('dashboard')->middleware('izin:dasbor,lihat');
+    Route::get('/dashboard', DashboardController::class)
+        ->name('dashboard')
+        ->middleware('izin:dasbor,lihat');
 
     Route::get('satusehat/sinkronisasi', [SinkronisasiController::class, 'index'])->name('satusehat.index');
     Route::get('satusehat/sinkronisasi/ekspor', [SinkronisasiController::class, 'ekspor'])->name('satusehat.ekspor');

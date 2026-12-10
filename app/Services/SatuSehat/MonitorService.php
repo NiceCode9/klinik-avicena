@@ -42,6 +42,11 @@ class MonitorService
             ->count();
     }
 
+    public function jumlahGagal(): int
+    {
+        return Sinkronisasi::where('status', 'gagal')->count();
+    }
+
     /**
      * Ekspor CSV baris gagal (tanpa payload/respons).
      *
@@ -49,7 +54,7 @@ class MonitorService
      */
     public function eksporGagal(array $filter): StreamedResponse
     {
-        $query = $this->queryFilter($filter)->where('status', 'gagal')->orderBy('id');
+        $query = $this->queryFilter($filter)->where('status', 'gagal');
 
         return response()->streamDownload(function () use ($query) {
             $keluaran = fopen('php://output', 'w');
@@ -60,7 +65,7 @@ class MonitorService
                 'Percobaan', 'IHS ID', 'Pesan galat',
             ]);
 
-            $query->chunk(500, function (Collection $baris) use ($keluaran) {
+            $query->chunkById(500, function (Collection $baris) use ($keluaran) {
                 foreach ($baris as $item) {
                     $pesan = (string) $item->pesan_galat;
 
@@ -143,13 +148,11 @@ class MonitorService
 
     public function resync(Sinkronisasi $baris, User $oleh, int $jedaDetik = 0): Sinkronisasi
     {
-        if ($baris->status !== 'menunggu') {
-            $baris->forceFill([
-                'status' => 'menunggu',
-                'pesan_galat' => null,
-                'jumlah_percobaan' => 0,
-            ])->save();
-        }
+        $baris->forceFill([
+            'status' => 'menunggu',
+            'pesan_galat' => null,
+            'jumlah_percobaan' => 0,
+        ])->save();
 
         $job = SatuSehatSyncJob::dispatch($baris);
 

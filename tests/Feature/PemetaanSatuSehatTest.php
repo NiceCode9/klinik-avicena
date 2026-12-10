@@ -120,6 +120,36 @@ test('service dapat memeriksa kekurangan satu item', function () {
         ->and($service->kekurangan('tidak-ada', $data['pasien']))->toBe([]);
 });
 
+test('parameter kualitatif tidak diwajibkan UCUM', function () {
+    $lab = PemeriksaanLab::create(['kode' => 'LAB-K', 'nama' => 'Kualitatif', 'tarif' => 0]);
+    $parameter = ParameterLab::create([
+        'nama_parameter' => 'Warna',
+        'kode_loinc' => '5778-6',
+        'jenis_nilai' => 'kualitatif',
+    ]);
+    $lab->parameterLab()->attach($parameter->id, ['urutan' => 1]);
+
+    $service = app(PemetaanService::class);
+
+    expect($service->belumTerpetakan('parameter_lab')['kategori']['parameter_lab']['jumlah'])->toBe(0)
+        ->and($service->kekurangan('parameter_lab', $parameter))->toBe([]);
+});
+
+test('parameter numerik tanpa UCUM tetap muncul', function () {
+    $lab = PemeriksaanLab::create(['kode' => 'LAB-N', 'nama' => 'Numerik', 'tarif' => 0]);
+    $parameter = ParameterLab::create([
+        'nama_parameter' => 'Hemoglobin',
+        'kode_loinc' => '718-7',
+        'jenis_nilai' => 'numerik',
+    ]);
+    $lab->parameterLab()->attach($parameter->id, ['urutan' => 1]);
+
+    $service = app(PemetaanService::class);
+
+    expect($service->belumTerpetakan('parameter_lab')['kategori']['parameter_lab']['jumlah'])->toBe(1)
+        ->and($service->kekurangan('parameter_lab', $parameter))->toBe(['Satuan UCUM']);
+});
+
 test('parameter lab tertaut ke form edit pemeriksaan induk', function () {
     $data = buatMasterBelumLengkap();
 

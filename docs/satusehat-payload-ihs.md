@@ -29,3 +29,4 @@ Pencarian dijalankan lewat job `CariIhsJob` di antrean `satusehat`; controller h
 - Penolakan `4xx` saat pencarian dikembalikan sebagai pesan umum tanpa meneruskan detail respons (detail bisa memuat NIK).
 - `Location` yang tidak ditemukan (404) → pesan "IHS Location poli/lokasi <kode> tidak ditemukan di SATUSEHAT".
 - `mtr_dokter.nik_hash` (HMAC-SHA256, sama seperti pasien/nakes) dipakai untuk validasi NIK duplikat; IHS Practitioner unik di `mtr_dokter` dan `mtr_nakes`, IHS Number unik di `mtr_pasien`.
+- Setelah deploy untuk data lama, jalankan `php artisan dokter:hash-ulang-nik` (dan `nakes:hash-ulang-nik`) agar validasi duplikat NIK bekerja.

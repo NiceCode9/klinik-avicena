@@ -220,3 +220,31 @@ test('rasio Composition dibanding Encounter finished dihitung per hari', functio
     expect(app(MonitorService::class)->rasioHariIni())
         ->toBe(['encounter' => 2, 'composition' => 1, 'persen' => 50.0]);
 });
+
+test('tombol Re-sync dan Detail hanya tampil untuk pengguna berizin ubah', function () {
+    buatBarisMonitor();
+    buatBarisMonitor(['referensi_id' => 3, 'status' => 'berhasil', 'pesan_galat' => null]);
+
+    $this->actingAs(penggunaHanyaLihat('satusehat.sinkronisasi'))
+        ->get(route('satusehat.index'))
+        ->assertOk()
+        ->assertDontSee('Re-sync semua gagal')
+        ->assertDontSee('Detail')
+        ->assertDontSee('Perbarui (PUT)');
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.sinkronisasi']))
+        ->get(route('satusehat.index'))
+        ->assertSee('Re-sync semua gagal')
+        ->assertSee('Detail')
+        ->assertSee('Perbarui (PUT)');
+});
+
+test('Re-sync membersihkan pesan galat lama pada baris menunggu', function () {
+    $baris = buatBarisMonitor(['status' => 'menunggu', 'pesan_galat' => 'galat lama']);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.sinkronisasi']))
+        ->post(route('satusehat.resync', $baris))
+        ->assertRedirect();
+
+    expect($baris->refresh()->pesan_galat)->toBeNull();
+});
