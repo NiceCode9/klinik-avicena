@@ -129,9 +129,7 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        if (in_array($baris->jenis_resource, ['Encounter', 'Condition'], true)
-            && blank($hasil->ihsId)
-            && blank($baris->ihs_id)) {
+        if (blank($hasil->ihsId) && blank($baris->ihs_id)) {
             $this->tandaiGagal($baris, 'Respons SATUSEHAT tidak memuat IHS ID.');
 
             return;

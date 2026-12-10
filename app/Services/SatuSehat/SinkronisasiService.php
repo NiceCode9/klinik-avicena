@@ -2,12 +2,34 @@
 
 namespace App\Services\SatuSehat;
 
+use App\Jobs\SatuSehat\SatuSehatSyncJob;
+use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class SinkronisasiService
 {
+    /**
+     * Pastikan baris Encounter arrived ada dan job-nya terjadwal.
+     */
+    public function pastikanEncounterArrived(Kunjungan $kunjungan): Sinkronisasi
+    {
+        $baris = $this->cari('Encounter', 'POST', $kunjungan, 'arrived');
+
+        if ($baris) {
+            return $baris;
+        }
+
+        $baris = $this->buat('Encounter', 'POST', $kunjungan, 'arrived');
+
+        if ($baris->status === 'menunggu') {
+            SatuSehatSyncJob::dispatch($baris);
+        }
+
+        return $baris;
+    }
+
     /**
      * Cari baris sinkronisasi yang sudah ada.
      */

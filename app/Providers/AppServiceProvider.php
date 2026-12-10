@@ -3,12 +3,16 @@
 namespace App\Providers;
 
 use App\Events\KunjunganDidaftarkan;
+use App\Events\LabDiminta;
 use App\Events\PemeriksaanDimulai;
 use App\Events\PemeriksaanSelesai;
+use App\Events\SpesimenDiambil;
 use App\Listeners\SatuSehat\ConditionDiagnosisListener;
 use App\Listeners\SatuSehat\EncounterArrivedListener;
 use App\Listeners\SatuSehat\EncounterFinishedListener;
 use App\Listeners\SatuSehat\EncounterInProgressListener;
+use App\Listeners\SatuSehat\ServiceRequestLabListener;
+use App\Listeners\SatuSehat\SpecimenLabListener;
 use App\Models\Master\Dokter;
 use App\Models\Master\Icd10;
 use App\Models\Master\KategoriObat;
@@ -76,6 +80,8 @@ class AppServiceProvider extends ServiceProvider
         // Condition harus dibuat sebelum finished agar Encounter menunggu diagnosis.
         Event::listen(PemeriksaanSelesai::class, ConditionDiagnosisListener::class);
         Event::listen(PemeriksaanSelesai::class, EncounterFinishedListener::class);
+        Event::listen(LabDiminta::class, ServiceRequestLabListener::class);
+        Event::listen(SpesimenDiambil::class, SpecimenLabListener::class);
 
         // Tabel transaksional (lab, billing, stok) sengaja tidak dipantau agar log tidak banjir.
         $modelTercatat = [
