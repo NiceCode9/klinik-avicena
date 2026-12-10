@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Events\KunjunganDidaftarkan;
+use App\Events\KunjunganSelesai;
 use App\Events\LabDikunci;
 use App\Events\LabDiminta;
 use App\Events\PemeriksaanDimulai;
 use App\Events\PemeriksaanSelesai;
 use App\Events\SpesimenDiambil;
 use App\Events\TtvDisimpan;
+use App\Listeners\SatuSehat\CompositionListener;
 use App\Listeners\SatuSehat\ConditionDiagnosisListener;
 use App\Listeners\SatuSehat\EncounterArrivedListener;
 use App\Listeners\SatuSehat\EncounterFinishedListener;
@@ -88,6 +90,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(SpesimenDiambil::class, SpecimenLabListener::class);
         Event::listen(LabDikunci::class, ObservationLabListener::class);
         Event::listen(TtvDisimpan::class, ObservationTtvListener::class);
+        Event::listen(KunjunganSelesai::class, CompositionListener::class);
 
         // Tabel transaksional (lab, billing, stok) sengaja tidak dipantau agar log tidak banjir.
         $modelTercatat = [

@@ -9,6 +9,7 @@ use App\Services\SatuSehat\Payload\ServiceRequestPayloadBuilder;
 use App\Services\SatuSehat\Payload\SpecimenPayloadBuilder;
 use App\Services\SatuSehat\PayloadBuilderResolver;
 use App\Services\SatuSehat\PayloadTidakTersediaException;
+use App\Services\SatuSehat\PrasyaratBelumLengkapException;
 
 test('resolver memilih builder bawaan per resource', function () {
     $resolver = PayloadBuilderResolver::bawaan();
@@ -28,9 +29,9 @@ test('resource tanpa builder ditolak permanen', function () {
         ->toThrow(PayloadTidakTersediaException::class, 'Payload Medication belum didukung.');
 });
 
-test('builder kerangka memberi pesan yang jelas', function () {
-    $baris = new Sinkronisasi(['jenis_resource' => 'Composition']);
+test('builder Composition menolak referensi selain kunjungan', function () {
+    $baris = new Sinkronisasi(['jenis_resource' => 'Composition', 'referensi_tabel' => 'lab_hasil', 'referensi_id' => 1]);
 
     expect(fn () => (new CompositionPayloadBuilder)->bangun($baris))
-        ->toThrow(PayloadTidakTersediaException::class, 'Payload Composition belum diimplementasikan.');
+        ->toThrow(PrasyaratBelumLengkapException::class, 'harus kunjungan');
 });
