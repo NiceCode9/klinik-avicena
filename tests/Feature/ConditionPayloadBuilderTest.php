@@ -73,6 +73,7 @@ test('payload Condition diagnosis memuat ICD-10, pasien, dan Encounter', functio
             'code' => 'K35.8',
             'display' => 'Acute appendicitis, other and unspecified',
         ])
+        ->and($payload['code']['text'])->toBe('Acute appendicitis, other and unspecified')
         ->and($payload['subject']['reference'])->toBe('Patient/P123')
         ->and($payload['subject']['display'])->toBe('Budi Santoso')
         ->and($payload['encounter']['reference'])->toBe('Encounter/enc-1');
@@ -93,4 +94,49 @@ test('Condition gagal permanen bila pasien, Encounter, atau ICD-10 belum lengkap
     $data['kunjungan']->update(['ihs_encounter_id' => 'enc-1']);
     $data['icd10']->update(['kode' => '']);
     expect(fn () => $builder->bangun($baris))->toThrow(PrasyaratBelumLengkapException::class, 'ICD-10');
+
+    $data['icd10']->update(['kode' => 'K35.8']);
+    config(['satusehat.organization_id' => '']);
+    expect(fn () => $builder->bangun($baris))->toThrow(PrasyaratBelumLengkapException::class, 'Organization');
+
+    expect(fn () => $builder->bangun(new Sinkronisasi([
+        'jenis_resource' => 'Condition',
+        'aksi' => 'POST',
+        'referensi_tabel' => 'erm_diagnosis',
+        'referensi_id' => 999999,
+        'sub_kunci' => 'diag-999999',
+    ])))->toThrow(PrasyaratBelumLengkapException::class, 'tidak ditemukan');
+});
+
+test('Condition memakai fallback Encounter arrived yang berhasil', function () {
+    $data = siapkanCondition();
+    $data['kunjungan']->update(['ihs_encounter_id' => null]);
+
+    Sinkronisasi::create([
+        'jenis_resource' => 'Encounter',
+        'aksi' => 'POST',
+        'referensi_tabel' => 'reg_kunjungan',
+        'referensi_id' => $data['kunjungan']->id,
+        'sub_kunci' => 'arrived',
+        'status' => 'berhasil',
+        'ihs_id' => 'enc-fallback',
+    ]);
+
+    $payload = app(ConditionPayloadBuilder::class)->bangun(barisCondition($data['diagnosis']));
+
+    expect($payload['encounter']['reference'])->toBe('Encounter/enc-fallback');
+});
+
+test('kode dan nama ICD-10 di-trim di payload', function () {
+    $data = siapkanCondition();
+    $data['icd10']->update([
+        'kode' => ' K35.8 ',
+        'nama_diagnosis' => ' Acute appendicitis ',
+    ]);
+
+    $payload = app(ConditionPayloadBuilder::class)->bangun(barisCondition($data['diagnosis']));
+
+    expect($payload['code']['coding'][0]['code'])->toBe('K35.8')
+        ->and($payload['code']['coding'][0]['display'])->toBe('Acute appendicitis')
+        ->and($payload['code']['text'])->toBe('Acute appendicitis');
 });

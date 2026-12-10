@@ -73,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(KunjunganDidaftarkan::class, EncounterArrivedListener::class);
         Event::listen(PemeriksaanDimulai::class, EncounterInProgressListener::class);
+        // Condition harus dibuat sebelum finished agar Encounter menunggu diagnosis.
         Event::listen(PemeriksaanSelesai::class, ConditionDiagnosisListener::class);
         Event::listen(PemeriksaanSelesai::class, EncounterFinishedListener::class);
 

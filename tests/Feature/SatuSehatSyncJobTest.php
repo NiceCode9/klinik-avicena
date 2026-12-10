@@ -491,6 +491,23 @@ test('job Condition berhasil yang di-retry tetap menyimpan ihs_condition_id', fu
     expect($diagnosis->refresh()->ihs_condition_id)->toBe('cond-1');
 });
 
+test('sukses tanpa ihs_id pada Encounter ditandai gagal', function () {
+    $baris = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
+    $fake = new FakeSatuSehatClient;
+    $fake->atur('post', 'Encounter', new HasilKirim(
+        true,
+        null,
+        201,
+        ['resourceType' => 'Encounter'],
+    ));
+    $job = new SatuSehatSyncJob($baris);
+
+    $job->handle($fake, new PayloadBuilderResolver(['Encounter' => new PembuatPayloadUji]));
+
+    expect($baris->refresh()->status)->toBe('gagal')
+        ->and($baris->pesan_galat)->toBe('Respons SATUSEHAT tidak memuat IHS ID.');
+});
+
 test('job memakai queue, retry, backoff, dan unique per baris', function () {
     $baris = buatBarisSync('Encounter', 'POST', ['sub_kunci' => 'arrived']);
     $job = new SatuSehatSyncJob($baris);

@@ -48,7 +48,14 @@ class ConditionPayloadBuilder implements PayloadBuilder
 
         $icd10 = $diagnosis->icd10;
 
-        if (! $icd10 || blank($icd10->kode) || blank($icd10->nama_diagnosis)) {
+        if (! $icd10) {
+            throw new PrasyaratBelumLengkapException('Kode/nama ICD-10 diagnosis belum diisi.');
+        }
+
+        $kodeIcd10 = trim((string) $icd10->kode);
+        $namaIcd10 = trim((string) $icd10->nama_diagnosis);
+
+        if ($kodeIcd10 === '' || $namaIcd10 === '') {
             throw new PrasyaratBelumLengkapException('Kode/nama ICD-10 diagnosis belum diisi.');
         }
 
@@ -75,9 +82,10 @@ class ConditionPayloadBuilder implements PayloadBuilder
             'code' => [
                 'coding' => [[
                     'system' => 'http://hl7.org/fhir/sid/icd-10',
-                    'code' => $icd10->kode,
-                    'display' => $icd10->nama_diagnosis,
+                    'code' => $kodeIcd10,
+                    'display' => $namaIcd10,
                 ]],
+                'text' => $namaIcd10,
             ],
             'subject' => [
                 'reference' => 'Patient/'.$pasien->ihs_number,

@@ -4,6 +4,7 @@ use App\Events\KunjunganDidaftarkan;
 use App\Events\PemeriksaanDimulai;
 use App\Events\PemeriksaanSelesai;
 use App\Jobs\SatuSehat\SatuSehatSyncJob;
+use App\Listeners\SatuSehat\EncounterFinishedListener;
 use App\Models\Erm\Diagnosis;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Master\Dokter;
@@ -170,7 +171,7 @@ test('event selesai tanpa in-progress tetap menunggu arrived', function () {
         ->toBe(collect([$arrived->id, $condition->id])->sort()->values()->all());
 });
 
-test('event selesai tanpa condition menunda pengiriman finished', function () {
+test('listener finished tanpa condition tidak menjadwalkan pengiriman', function () {
     $data = siapkanKunjunganListener();
     $layanan = app(SinkronisasiService::class);
     $arrived = $layanan->buat('Encounter', 'POST', $data['kunjungan'], 'arrived');
@@ -183,12 +184,14 @@ test('event selesai tanpa condition menunda pengiriman finished', function () {
         'jenis' => 'primer',
     ]);
 
-    PemeriksaanSelesai::dispatch($data['pemeriksaan']);
+    app(EncounterFinishedListener::class)->handle(new PemeriksaanSelesai($data['pemeriksaan']));
 
     $baris = barisEncounterUntuk('finished');
 
     expect($baris)->not->toBeNull()
         ->and($baris->status)->toBe('menunggu');
+
+    Queue::assertNotPushed(SatuSehatSyncJob::class, fn (SatuSehatSyncJob $job) => $job->sinkronisasi->id === $baris->id);
 });
 
 test('event selesai ulang mengembalikan finished berhasil ke menunggu', function () {
