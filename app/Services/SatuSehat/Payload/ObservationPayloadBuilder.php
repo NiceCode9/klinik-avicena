@@ -10,6 +10,12 @@ class ObservationPayloadBuilder implements PayloadBuilder
 {
     public function bangun(Sinkronisasi $baris): array
     {
-        throw new PayloadTidakTersediaException('Payload Observation belum diimplementasikan.');
+        if ($baris->referensi_tabel === 'lab_hasil') {
+            return app(ObservationLabPayloadBuilder::class)->bangun($baris);
+        }
+
+        throw new PayloadTidakTersediaException(
+            "Payload Observation {$baris->referensi_tabel} belum diimplementasikan.",
+        );
     }
 }
