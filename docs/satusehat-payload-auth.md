@@ -55,4 +55,4 @@ Catatan: contoh `curl` resmi memakai `--insecure`; client aplikasi **tidak** men
 
 ## TODO
 
-- `TODO(verifikasi-resmi)`: kode LOINC/UCUM TTV diisi saat 7C.3.
+- Tidak ada TODO implementasi tersisa untuk autentikasi. Kode LOINC/UCUM TTV yang sempat dicatat di sini sudah diisi pada 7C.3 dan didokumentasikan di `satusehat-payload-observation.md`.
