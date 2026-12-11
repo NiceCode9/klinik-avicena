@@ -38,6 +38,26 @@ Persiapan awal:
 | Tes otomatis | `php artisan test --compact` | Semua tes lulus sebelum uji manual | | |
 | Jam & zona waktu | `APP_TIMEZONE=Asia/Jakarta` | Waktu payload UTC+00; selisih WIB -7 jam | | |
 
+### 1.1 Akun uji per peran
+
+Jalankan sekali di database lokal/sandbox:
+
+```bash
+php artisan db:seed --class=PenggunaUjiSeeder
+```
+
+| Username | Peran | Kata sandi |
+|---|---|---|
+| `admin.uji` | admin | `password` |
+| `resepsionis.uji` | resepsionis | `password` |
+| `perawat.uji` | perawat | `password` |
+| `dokter.uji` | dokter | `password` |
+| `petugas_lab.uji` | petugas lab | `password` |
+| `apoteker.uji` | apoteker | `password` |
+| `kasir.uji` | kasir | `password` |
+
+Seeder ini hanya untuk lokal/testing, diblokir di production, dan membuat/menautkan data dokter/nakes pendukung. Peran `kasir` dibuka khusus untuk pengujian pembayaran; default produksi tetap mengikuti D37.
+
 ## 2. Master & IHS
 
 ### 2.1 Registrasi prasyarat (sekali, di luar aplikasi)
