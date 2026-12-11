@@ -1,6 +1,7 @@
 # Checklist Uji Sandbox SATUSEHAT — SIM Klinik Avicena
 
 > Dokumen uji manual. Tidak ada kode produksi di sini.
+> Setup lokal/sandbox: `docs/instalasi-percobaan.md`. Setup server: `docs/instalasi-produksi.md`.
 > **Lingkungan:** sandbox SATUSEHAT saja. Jangan memakai data pasien asli tanpa izin; gunakan data dummy resmi.
 > **Aturan aman:** jangan menempel NIK, payload, respons, atau token di tiket/chat/log. Bukti cukup berupa ID `sts_sinkronisasi` dan hasil halaman detail yang dibuka dengan izin `ubah`.
 
