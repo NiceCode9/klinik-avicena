@@ -24,8 +24,15 @@ return [
 
     // Sumber: Postman resmi Rawat Jalan, contoh Encounter.serviceType memakai SNOMED.
     'service_type_system' => env('SATUSEHAT_SERVICE_TYPE_SYSTEM', 'http://snomed.info/sct'),
-    'service_type_apotek' => env('SATUSEHAT_SERVICE_TYPE_APOTEK'),
-    'nama_service_type_apotek' => env('SATUSEHAT_NAMA_SERVICE_TYPE_APOTEK'),
+
+    // Sumber: Pelayanan Kefarmasian §2 — Encounter.serviceType Apotek:
+    // system http://terminology.hl7.org/CodeSystem/service-type, code 64, display Pharmacy.
+    'service_type_apotek_system' => env(
+        'SATUSEHAT_SERVICE_TYPE_APOTEK_SYSTEM',
+        'http://terminology.hl7.org/CodeSystem/service-type',
+    ) ?: 'http://terminology.hl7.org/CodeSystem/service-type',
+    'service_type_apotek' => env('SATUSEHAT_SERVICE_TYPE_APOTEK', '64') ?: '64',
+    'nama_service_type_apotek' => env('SATUSEHAT_NAMA_SERVICE_TYPE_APOTEK', 'Pharmacy') ?: 'Pharmacy',
 
     // Sumber: Rawat Jalan §27/Tabel 34 dan contoh Postman "Pulang dan Kontrol Kembali".
     'cara_keluar' => [

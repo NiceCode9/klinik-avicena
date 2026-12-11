@@ -30,7 +30,7 @@ Persiapan awal:
 | Environment sandbox | `.env`: `SATUSEHAT_ENV=sandbox` | `php artisan config:show satusehat.fhir_base_url` menunjuk host sandbox `api-satusehat-stg...` | | |
 | Kredensial | `SATUSEHAT_CLIENT_ID`, `SATUSEHAT_CLIENT_SECRET` terisi | Token berhasil diambil saat job pertama berjalan; tidak ada token di log | | |
 | Organization | `SATUSEHAT_ORGANIZATION_ID` terisi | Sama dengan Organization IHS klinik di master SATUSEHAT | | |
-| Service type apotek | `SATUSEHAT_SERVICE_TYPE_APOTEK`, `SATUSEHAT_NAMA_SERVICE_TYPE_APOTEK` | Terisi bila apotek umum diuji; bila kosong, job apotek gagal dengan pesan jelas | | |
+| Service type apotek | `SATUSEHAT_SERVICE_TYPE_APOTEK=64`, `SATUSEHAT_NAMA_SERVICE_TYPE_APOTEK=Pharmacy`, `SATUSEHAT_SERVICE_TYPE_APOTEK_SYSTEM=http://terminology.hl7.org/CodeSystem/service-type` | Terisi bila apotek umum diuji; nilai resmi dari Pelayanan Kefarmasian §2; bila kosong, job apotek gagal dengan pesan jelas | | |
 | Cache config | `php artisan config:clear` | Perubahan `.env` terbaca | | |
 | Migrasi & seed | `php artisan migrate --seed` | Selesai tanpa galat | | |
 | Menu | `php artisan menu:sinkron` | Menu SATUSEHAT muncul dan hak akses admin penuh | | |
@@ -164,7 +164,7 @@ Catatan urutan: Encounter `finished` menunggu Condition; Composition menunggu En
 | Area | TODO | Dokumen sumber | Dampak bila salah |
 |---|---|---|---|
 | Encounter | Extension `EncounterToFacility`, `EncounterToSpecialty`, `EncounterToEpisode`, `HealthcareService`, `serviceClass` belum dikirim | `satusehat-payload-encounter.md` | Data layanan belum lengkap; verifikasi apakah wajib di sandbox |
-| Encounter | Kebijakan kunjungan `batal` dan kode serviceType apotek belum ditetapkan | `satusehat-payload-encounter.md` | Kunjungan batal tidak dikirim; apotek umum bisa gagal |
+| Encounter | Kebijakan kunjungan `batal` belum ditetapkan | `satusehat-payload-encounter.md` | Kunjungan batal tidak dikirim |
 | Encounter | POST idempotency setelah timeout; 409 masih sementara | `satusehat-payload-encounter.md`, `satusehat-fondasi.md` | Potensi duplikat bila server sudah membuat resource |
 | Encounter | Backfill kunjungan aktif saat cutover | `satusehat-payload-encounter.md` | Kunjungan lama bisa tanpa `arrived` |
 | Condition | ICD-10 saja; belum ada SNOMED parity | `satusehat-payload-condition.md` | Condition bisa ditolak bila SNOMED wajib |

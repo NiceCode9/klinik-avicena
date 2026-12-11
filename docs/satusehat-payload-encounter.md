@@ -6,6 +6,7 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 - Rawat Jalan — Pendaftaran Kunjungan: <https://satusehat.kemkes.go.id/platform/docs/id/interoperability/rme-rawat-jalan/#_2_pendaftaran_kunjungan_pasien>
 - Rawat Jalan — Cara Keluar: <https://satusehat.kemkes.go.id/platform/docs/id/interoperability/rme-rawat-jalan/#_27_pengiriman_data_cara_keluar_dari_rumah_sakit>
 - Rawat Jalan — Pembaharuan Kunjungan: <https://satusehat.kemkes.go.id/platform/docs/id/interoperability/rme-rawat-jalan/#_28_pembaharuan_data_kunjungan>
+- Pelayanan Kefarmasian — Pendaftaran Kunjungan Apotek: <https://satusehat.kemkes.go.id/platform/docs/id/interoperability/kefarmasian/#_2_pendaftaran_kunjungan_pasien>
 - Postman resmi: `docs/postman/01. Pelayanan - Rawat Jalan.postman_collection.json` (Encounter Kunjungan Baru, Masuk Ruang, Cara Keluar)
 
 ## Elemen wajib dan sumber lokal
@@ -23,7 +24,8 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 | `participant.individual` | `Practitioner/{ihs_practitioner_id}` dokter/nakes |
 | `period.start` | `waktu_datang` (fallback riwayat `terdaftar`/`created_at`) |
 | `period.end` | `waktu_selesai` hanya saat `finished` |
-| `serviceType` | kode `mtr_poli.kode_tipe_pelayanan`/config apotek wajib; nama dipakai sebagai display, fallback ke kode; system `http://snomed.info/sct` (contoh resmi Rawat Jalan) |
+| `serviceType` (poli/lab) | system `http://snomed.info/sct` dari `SATUSEHAT_SERVICE_TYPE_SYSTEM`; code `mtr_poli.kode_tipe_pelayanan`; display `nama_tipe_pelayanan` fallback kode |
+| `serviceType` (apotek) | system `http://terminology.hl7.org/CodeSystem/service-type`; code `64` (`Pharmacy`), dari config `service_type_apotek`/`nama_service_type_apotek` |
 | `location.location` | `Location/{mtr_poli.ihs_location_id}` atau `mtr_lokasi.ihs_location_id` untuk apotek |
 | `serviceProvider` | `Organization/{SATUSEHAT_ORGANIZATION_ID}` |
 | `diagnosis` | hanya `finished`; referensi `Condition/{ihs_id}` dari `erm_diagnosis`, primary rank 1, sekunder berikutnya, `use` `DD` |
@@ -46,8 +48,8 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 ## Kunjungan non-poli
 
 - `lab_mandiri`: poli `LAB` untuk `serviceType`/`location`; praktisi dari `lab_permintaan.dokter_id`.
-- `apotek_umum`: `config('satusehat.service_type_apotek')` + `nama_service_type_apotek`; location `mtr_lokasi` kode `APT`; praktisi dari `apt_penjualan_umum.petugas_id` → `mtr_nakes.pengguna_id`.
-- Kode apotek kosong → gagal permanen, jangan menebak.
+- `apotek_umum`: `serviceType` system `http://terminology.hl7.org/CodeSystem/service-type`, code `64`, display `Pharmacy` (config `service_type_apotek_system`/`service_type_apotek`/`nama_service_type_apotek`); location `mtr_lokasi` kode `APT`; praktisi dari `apt_penjualan_umum.petugas_id` → `mtr_nakes.pengguna_id`.
+- Jangan memakai `SATUSEHAT_SERVICE_TYPE_SYSTEM` (SNOMED) untuk apotek; nilai apotek berasal dari Pelayanan Kefarmasian §2.
 - **Siklus finished lab mandiri/apotek umum ditunda**: saat ini keduanya baru mengirim `arrived`. Belum ada kebijakan `dischargeDisposition`/diagnosis untuk kunjungan non-poli, jadi jangan mengarang payload `finished`.
 
 ## Cara keluar
@@ -59,7 +61,7 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 ## TODO(verifikasi-resmi)
 
 - Extension `EncounterToFacility`, `EncounterToSpecialty`, `EncounterToEpisode`, `HealthcareService`, dan `serviceClass` belum dikirim karena data lokal belum tersedia.
-- Kebijakan kunjungan `batal` dan kode `serviceType` apotek belum ditetapkan.
+- Kebijakan kunjungan `batal` belum ditetapkan.
 - Idempotensi POST setelah timeout: pencarian Encounter resmi yang tersedia hanya `GET /Encounter?subject=`, belum ada pencarian berdasarkan identifier lokal. Jangan menebak; 409 masih diklasifikasikan sementara.
 - Kunjungan aktif saat cutover: listener in-progress/finished membuat baris `arrived` yang hilang; `waktu_datang` kosong memakai `created_at`. Backfill khusus belum dibuat.
 

@@ -153,7 +153,7 @@ class EncounterPayloadBuilder implements PayloadBuilder
     }
 
     /**
-     * @return array{service_code: string, service_name: string, location_id: string, location_name: string, practitioner_id: ?string, practitioner_name: ?string, practitioner_label: string, service_label: string}
+     * @return array{service_code: string, service_name: string, service_system: string, location_id: string, location_name: string, practitioner_id: ?string, practitioner_name: ?string, practitioner_label: string, service_label: string}
      */
     private function konteks(Kunjungan $kunjungan): array
     {
@@ -207,6 +207,7 @@ class EncounterPayloadBuilder implements PayloadBuilder
         return [
             'service_code' => trim((string) config('satusehat.service_type_apotek')),
             'service_name' => trim((string) config('satusehat.nama_service_type_apotek')),
+            'service_system' => trim((string) config('satusehat.service_type_apotek_system')),
             'location_id' => (string) $lokasi->ihs_location_id,
             'location_name' => $lokasi->nama,
             'practitioner_id' => $nakes?->ihs_practitioner_id,
@@ -221,6 +222,7 @@ class EncounterPayloadBuilder implements PayloadBuilder
         return [
             'service_code' => trim((string) $poli->kode_tipe_pelayanan),
             'service_name' => trim((string) $poli->nama_tipe_pelayanan),
+            'service_system' => trim((string) config('satusehat.service_type_system')),
             'location_id' => (string) $poli->ihs_location_id,
             'location_name' => $poli->nama,
             'practitioner_id' => $dokter?->ihs_practitioner_id,
@@ -231,12 +233,12 @@ class EncounterPayloadBuilder implements PayloadBuilder
     }
 
     /**
-     * @param  array{service_code: string, service_name: string, location_id: string, location_name: string, practitioner_id: ?string, practitioner_name: ?string, practitioner_label: string, service_label: string}  $konteks
+     * @param  array{service_code: string, service_name: string, service_system: string, location_id: string, location_name: string, practitioner_id: ?string, practitioner_name: ?string, practitioner_label: string, service_label: string}  $konteks
      * @return array{coding: array<int, array{system: string, code: string, display: string}>}
      */
     private function serviceType(array $konteks): array
     {
-        $system = trim((string) config('satusehat.service_type_system'));
+        $system = trim((string) $konteks['service_system']);
 
         if ($system === '') {
             throw new PrasyaratBelumLengkapException('System serviceType SATUSEHAT belum diisi.');
@@ -258,7 +260,7 @@ class EncounterPayloadBuilder implements PayloadBuilder
     }
 
     /**
-     * @param  array{service_code: string, service_name: string, location_id: string, location_name: string, practitioner_id: ?string, practitioner_name: ?string, practitioner_label: string, service_label: string}  $konteks
+     * @param  array{service_code: string, service_name: string, service_system: string, location_id: string, location_name: string, practitioner_id: ?string, practitioner_name: ?string, practitioner_label: string, service_label: string}  $konteks
      * @return array<int, array<string, mixed>>
      */
     private function location(array $konteks, CarbonInterface $mulai, ?CarbonInterface $selesai): array

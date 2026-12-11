@@ -63,8 +63,9 @@ SATUSEHAT_ENV=sandbox
 SATUSEHAT_CLIENT_ID=<client-id-sandbox>
 SATUSEHAT_CLIENT_SECRET=<client-secret-sandbox>
 SATUSEHAT_ORGANIZATION_ID=<organization-ihs>
-SATUSEHAT_SERVICE_TYPE_APOTEK=
-SATUSEHAT_NAMA_SERVICE_TYPE_APOTEK=
+SATUSEHAT_SERVICE_TYPE_APOTEK_SYSTEM=http://terminology.hl7.org/CodeSystem/service-type
+SATUSEHAT_SERVICE_TYPE_APOTEK=64
+SATUSEHAT_NAMA_SERVICE_TYPE_APOTEK=Pharmacy
 ```
 
 Buat kunci NIK (wajib untuk menyimpan pasien/dokter/nakes):

@@ -363,8 +363,9 @@ test('kunjungan lab mandiri memakai poli LAB dan dokter lab', function () {
 
 test('kunjungan apotek umum memakai config serviceType dan lokasi APT', function () {
     config([
-        'satusehat.service_type_apotek' => '123',
+        'satusehat.service_type_apotek' => '64',
         'satusehat.nama_service_type_apotek' => 'Pharmacy',
+        'satusehat.service_type_apotek_system' => 'http://terminology.hl7.org/CodeSystem/service-type',
     ]);
 
     $pasien = Pasien::factory()->create(['nik' => '3273010101010003', 'ihs_number' => 'P123']);
@@ -394,8 +395,11 @@ test('kunjungan apotek umum memakai config serviceType dan lokasi APT', function
 
     $payload = app(EncounterPayloadBuilder::class)->bangun(barisEncounter($kunjungan, 'arrived', 'POST'));
 
-    expect($payload['serviceType']['coding'][0]['code'])->toBe('123')
-        ->and($payload['serviceType']['coding'][0]['display'])->toBe('Pharmacy')
+    expect($payload['serviceType']['coding'][0])->toBe([
+        'system' => 'http://terminology.hl7.org/CodeSystem/service-type',
+        'code' => '64',
+        'display' => 'Pharmacy',
+    ])
         ->and($payload['location'][0]['location']['reference'])->toBe('Location/loc-apt')
         ->and($payload['participant'][0]['individual']['reference'])->toBe('Practitioner/N300');
 });
