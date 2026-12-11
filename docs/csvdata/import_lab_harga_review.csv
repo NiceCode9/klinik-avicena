@@ -1,0 +1,18 @@
+﻿no,nama_paket,harga_umum,harga_bpjs,status,panel_kandidat,catatan
+1,"Darah Lengkap",70000,55000,cocok,"DARAH-LENGKAP (Darah Lengkap)",
+2,Urin,45000,25000,"tidak ada panel",,"Tidak ada panel dengan nama cocok di layanan_pemeriksaan_lab.csv"
+3,"Gula darah sewaktu",25000,15000,cocok,"SEWAKTU (Sewaktu)",
+4,"Gula darah puasa",25000,15000,cocok,"GLUCOSA-PUASA (Glucosa Puasa)",
+5,HbA1c,250000,,cocok,"HBA-1C (HbA-1C)",
+6,"Fungsi liver",80000,,paket,"ALBUMIN (Albumin); BILLIRUBIN-TOTAL (Billirubin Total); GAMMA-GT (Gamma GT); GLOBULIN (Globulin); PROTEIN-TOTAL (Protein Total); SGOT (SGOT); SGPT (SGPT)","Buat panel paket atau tetapkan harga manual; beberapa panel kandidat"
+7,"Fungsi ginjal",120000,,paket,"SERUM-CREATININ (Serum Creatinin); UREUM-BUN (Ureum (BUN)); URIC-ACID (Uric Acid)","Buat panel paket atau tetapkan harga manual; beberapa panel kandidat"
+8,"Lemak lengkap",160000,,paket,"CHOLESTEROL-HDL (Cholesterol HDL); CHOLESTEROL-LDL (Cholesterol LDL); CHOLESTEROL-TOTAL (Cholesterol Total); LIPID-TOTAL (Lipid Total); TRIGLISERIDA (Trigliserida)","Buat panel paket atau tetapkan harga manual; beberapa panel kandidat"
+9,Faeces,40000,20000,cocok,"FAECES-LENGKAP (Faeces Lengkap)",
+10,Widal,30000,,cocok,"WIDAL (WIDAL)",
+11,FT4,490000,,cocok,"FT-4-FREE-T-4 (FT-4 (Free T-4 ))",
+12,TSH,245000,,cocok,"TSHS (TSHS)",
+13,ANA,550000,,cocok,"ANA-TEST (ANA TEST)",
+14,AFP,325000,,cocok,"AFP (AFP)",
+15,"CA 125",585000,,cocok,"CA-125 (Ca-125)",
+16,PSA,370000,,cocok,"PSA (PSA)",
+17,CEA,300000,,cocok,"CEA (CEA)",

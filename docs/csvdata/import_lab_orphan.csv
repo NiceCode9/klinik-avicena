@@ -1,0 +1,8 @@
+﻿baris_sumber,bidang,nama_pemeriksaan_sumber,text_hasil,indentasi,model_hitung,normal_laki,normal_perempuan,umur,urutan_sumber,metode,catatan
+31,HEMATOLOGI,null,Neutrofil,8,"Antara Sama Dengan","50 - 70 /jam","50 - 70 /jam","0 - 99999 @Bulan",3,,"Nama Pemeriksaan kosong; tentukan panel manual"
+32,HEMATOLOGI,null,LED,4,"Antara Sama Dengan","0 - 15 /jam","0 - 20 /jam","0 - 99999 @Bulan",6,,"Nama Pemeriksaan kosong; tentukan panel manual"
+33,HEMATOLOGI,null,"HITUNG JENIS",4,Text,,,"0 - 99999 @Bulan",7,,"Nama Pemeriksaan kosong; tentukan panel manual"
+34,HEMATOLOGI,null,Monosit,11,"Antara Sama Dengan","4 - 10 /jam","4 - 10 /jam","0 - 99999 @Bulan",8,,"Nama Pemeriksaan kosong; tentukan panel manual"
+35,HEMATOLOGI,null,Lekosit,4,"Antara Sama Dengan","4700 - 10300 mg/dL","4300 - 11300 mg/dL","0 - 99999 @Bulan",9,,"Nama Pemeriksaan kosong; tentukan panel manual"
+36,HEMATOLOGI,null,Eosinofil,11,"Antara Sama Dengan","43 - 76 mg/dL","43 - 76 mg/dL","0 - 99999 @Bulan",11,,"Nama Pemeriksaan kosong; tentukan panel manual"
+28,HEMATOLOGI,"Hitung Jenis",Basofil,8,"Antara Sama Dengan","0 - 1 %","0 - 1 %","0 - 7000 @Bulan",1,,"Grup tanpa header panel; tentukan panel manual"
