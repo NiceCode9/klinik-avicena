@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.soap')
 
 @section('title', 'Pemeriksaan ERM')
 @section('page-title', 'Pemeriksaan ERM')
