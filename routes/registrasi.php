@@ -39,6 +39,7 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::get('pemeriksaan', [PemeriksaanController::class, 'index'])->name('pemeriksaan.index');
     Route::get('pemeriksaan/icd10', [PemeriksaanController::class, 'icd10'])->name('pemeriksaan.icd10');
     Route::post('kunjungan/{kunjungan}/pemeriksaan/mulai', [PemeriksaanController::class, 'mulai'])->name('pemeriksaan.mulai');
+    Route::get('kunjungan/{kunjungan}/detail', [PemeriksaanController::class, 'detail'])->name('pemeriksaan.detail');
     Route::get('pemeriksaan/{pemeriksaan}/edit', [PemeriksaanController::class, 'edit'])->name('pemeriksaan.edit');
     Route::put('pemeriksaan/{pemeriksaan}', [PemeriksaanController::class, 'update'])->name('pemeriksaan.update');
     Route::post('pemeriksaan/{pemeriksaan}/detail-pd', [PemeriksaanController::class, 'simpanDetailPd'])->name('pemeriksaan.detail-pd');

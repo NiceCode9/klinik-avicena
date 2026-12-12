@@ -25,7 +25,7 @@ class PemeriksaanController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('izin:erm.pemeriksaan,lihat', only: ['index', 'edit', 'icd10']),
+            new Middleware('izin:erm.pemeriksaan,lihat', only: ['index', 'edit', 'icd10', 'detail']),
             new Middleware('izin:erm.pemeriksaan,tambah', only: ['mulai']),
             new Middleware('izin:erm.pemeriksaan,ubah', only: ['update']),
         ];
@@ -40,6 +40,49 @@ class PemeriksaanController extends Controller implements HasMiddleware
             ->paginate(20);
 
         return view('master.pemeriksaan.index', ['data' => $data]);
+    }
+
+    public function detail(Kunjungan $kunjungan): View
+    {
+        $kunjungan->load('pasien');
+        $pasien = $kunjungan->pasien;
+
+        $riwayat = $pasien
+            ? $pasien->kunjungan()
+                ->with('pemeriksaan.diagnosis.icd10')
+                ->orderByDesc('tanggal_kunjungan')
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
+        [$saatIni, $lainnya] = $riwayat->partition(fn (Kunjungan $baris) => $baris->is($kunjungan));
+        $riwayat = $saatIni->concat($lainnya)->values();
+
+        $riwayat->each(function (Kunjungan $baris) {
+            $primer = $baris->pemeriksaan
+                ->flatMap(fn ($pemeriksaan) => $pemeriksaan->diagnosis)
+                ->firstWhere('jenis', 'primer');
+            $baris->setAttribute('diagnosa_utama', $primer?->icd10
+                ? $primer->icd10->kode.' - '.$primer->icd10->nama_diagnosis
+                : null);
+        });
+
+        $lahir = $pasien?->tanggal_lahir;
+        if ($lahir === null || $kunjungan->tanggal_kunjungan === null) {
+            $usia = '-';
+        } else {
+            $selisih = $lahir->diff($kunjungan->tanggal_kunjungan);
+            $usia = $selisih->y >= 1
+                ? $selisih->y.' tahun'
+                : ($selisih->y * 12 + $selisih->m).' bulan';
+        }
+
+        return view('master.pemeriksaan.detail', [
+            'kunjungan' => $kunjungan,
+            'pasien' => $pasien,
+            'riwayat' => $riwayat,
+            'usia' => $usia,
+        ]);
     }
 
     public function mulai(Kunjungan $kunjungan, PemeriksaanService $layanan, Request $request): RedirectResponse
