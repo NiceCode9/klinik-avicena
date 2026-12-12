@@ -178,20 +178,11 @@
                             @if ($bolehUbah)
                                 @izin('erm.rujukan_lab', 'tambah')
                                     <div class="d-flex flex-column gap-2">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-rujukan-lab">+</button>
-                                            <span>Laboratorium</span>
-                                        </div>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-rujukan-radiologi">+</button>
-                                            <span>Radiologi</span>
-                                        </div>
+                                        <button type="button" class="btn btn-sm btn-dark align-self-start" data-bs-toggle="modal" data-bs-target="#modal-rujukan-lab">+ Laboratorium</button>
+                                        <button type="button" class="btn btn-sm btn-dark align-self-start" data-bs-toggle="modal" data-bs-target="#modal-rujukan-radiologi">+ Radiologi</button>
                                     </div>
                                 @endizin
-                                <div class="d-flex align-items-center gap-2 mt-2">
-                                    <a href="{{ route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]) }}" class="btn btn-sm btn-dark">+</a>
-                                    <span>No. Resep Elektronik</span>
-                                </div>
+                                <a href="{{ route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]) }}" class="btn btn-sm btn-dark mt-2">+ No. Resep Elektronik</a>
                             @endif
                         </td>
                         <td>

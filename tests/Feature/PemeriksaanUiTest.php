@@ -131,7 +131,9 @@ test('dokter lain tidak bisa mengubah pemeriksaan', function () {
 
     $this->actingAs($user2)
         ->get(route('pemeriksaan.edit', $pemeriksaan))
-        ->assertOk(); // can view
+        ->assertOk()
+        ->assertDontSee('Simpan Final')
+        ->assertDontSee('Simpan Draf'); // can view, cannot save
 
     $this->actingAs($user2)
         ->put(route('pemeriksaan.update', $pemeriksaan), ['subjektif' => 'hack', 'aksi' => 'draf'])
@@ -284,6 +286,14 @@ test('daftar pemeriksaan menampilkan Mulai sebelum dimulai dan Lanjut setelahnya
 test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function () {
     [$kunjungan, , $dokter, $user] = setupKunjunganUntukDokter();
     $pemeriksaan = app(PemeriksaanService::class)->mulai($kunjungan->antrean()->latest('id')->firstOrFail(), $dokter, $user);
+    HakAkses::create([
+        'peran_id' => $user->peran_id,
+        'menu_id' => buatMenu('erm.rujukan_lab', 'rujukan-lab.index', 'Rujukan Lab')->id,
+        'bisa_lihat' => true,
+        'bisa_tambah' => true,
+        'bisa_ubah' => false,
+        'bisa_hapus' => false,
+    ]);
 
     $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))
         ->assertOk()
@@ -292,6 +302,14 @@ test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function (
         ->assertSee('SUBYEKTIF DAN OBYEKTIF')
         ->assertSee('ASESMEN')
         ->assertSee('PLANNING')
+        ->assertSee('>+ Laboratorium</button>', false)
+        ->assertSee('>+ Radiologi</button>', false)
+        ->assertSee('>+ No. Resep Elektronik</a>', false)
+        ->assertSee('name="ttv[nadi]"', false)
+        ->assertSee('name="ttv[tekanan_darah_sistolik]"', false)
+        ->assertSee('name="ttv[tekanan_darah_diastolik]"', false)
+        ->assertSee('name="tarif_konsultasi"', false)
+        ->assertSee('name="kode_cara_keluar"', false)
         ->assertDontSee('Riwayat Kunjungan Pasien');
 });
 
