@@ -26,6 +26,7 @@ function setupDetailPasien(): array
     $pasien = Pasien::factory()->create([
         'nama_lengkap' => 'Budi Santoso',
         'tanggal_lahir' => '2000-01-15',
+        'jenis_kelamin' => 'L',
         'no_rekam_medis' => 'RM-0001',
     ]);
 
@@ -71,13 +72,18 @@ test('halaman detail menampilkan identitas pasien dan usia saat kunjungan', func
     [$pasien, $saatIni] = setupDetailPasien();
     $user = penggunaHanyaLihat('erm.pemeriksaan');
 
-    $this->actingAs($user)->get(route('pemeriksaan.detail', $saatIni))
+    $response = $this->actingAs($user)->get(route('pemeriksaan.detail', $saatIni))
         ->assertOk()
+        ->assertSee('IDENTITAS PASIEN')
         ->assertSee('Budi Santoso')
         ->assertSee('15-01-2000')
         ->assertSee('26 tahun')
         ->assertSee('RM-0001')
-        ->assertSee('REG-SAAT-INI');
+        ->assertSee('REG-SAAT-INI')
+        ->assertSee('data-icon="laki-laki"');
+
+    // No. registrasi hanya tampil di tabel riwayat, bukan di card identitas.
+    expect(substr_count($response->getContent(), 'REG-SAAT-INI'))->toBe(1);
 });
 
 test('riwayat menampilkan kunjungan saat ini paling atas dan hanya diagnosa primer', function () {
