@@ -14,152 +14,211 @@
         </div>
     @endif
 
+    @if (session('sukses'))
+        <div class="alert alert-success">{{ session('sukses') }}</div>
+    @endif
+
+    @php
+        $umurKunjungan = '-';
+        if ($pasien?->tanggal_lahir && $kunjungan?->tanggal_kunjungan) {
+            $selisih = $pasien->tanggal_lahir->diff($kunjungan->tanggal_kunjungan);
+            $umurKunjungan = $selisih->y >= 1
+                ? $selisih->y.' tahun'
+                : ($selisih->y * 12 + $selisih->m).' bulan';
+        }
+    @endphp
+
     <div class="card mb-3">
-        <div class="card-body d-flex flex-wrap justify-content-between gap-3">
-            <div>
-                <p class="mb-1">
-                    Pasien: <strong>{{ $pasien?->nama_lengkap ?? '-' }}</strong>
-                    ({{ $pasien?->no_rekam_medis ?? '-' }})
-                </p>
-                <p class="mb-1">
-                    TTL: {{ $pasien?->tanggal_lahir?->format('d-m-Y') ?? '-' }}
-                    @if ($pasien?->tanggal_lahir)
-                        ({{ $pasien->tanggal_lahir->age }} tahun)
-                    @endif
-                    &middot; No. Kunjungan: {{ $kunjungan?->no_kunjungan ?? '-' }}
-                </p>
-                <p class="mb-0 text-muted">
-                    {{ $pemeriksaan->poli?->nama ?? '-' }} &middot; {{ $pemeriksaan->dokter?->nama ?? '-' }}
-                    &middot; {{ $kunjungan?->waktu_mulai?->format('d-m-Y H:i') ?? '-' }}
-                </p>
-            </div>
-            <div class="d-flex gap-2 align-items-start">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-riwayat-lab">Riwayat Lab</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-riwayat-radiologi">Riwayat Radiologi</button>
-            </div>
+        <div class="card-body p-0">
+            <table class="table table-bordered mb-0">
+                <tr>
+                    <td class="align-middle" style="width: 55%">
+                        <div class="d-flex align-items-center gap-3">
+                            <div data-logo-placeholder class="border d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 96px; height: 96px">
+                                <span class="text-muted small">Logo</span>
+                            </div>
+                            <span class="fs-4 fw-bold">{{ config('app.name') }}</span>
+                        </div>
+                    </td>
+                    <td class="align-middle">
+                        <div>No Rekam Medis&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: {{ $pasien?->no_rekam_medis ?? '-' }}</div>
+                        <div>Nama&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: {{ $pasien?->nama_lengkap ?? '-' }}</div>
+                        <div>Tgl Lahir / Umur&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: {{ $pasien?->tanggal_lahir?->format('d-m-Y') ?? '-' }} / {{ $umurKunjungan }}</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="text-center fs-5 fw-bold">{{ strtoupper($pemeriksaan->poli?->nama ?? '-') }}</td>
+                </tr>
+            </table>
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-body">
-                    <form method="post" action="{{ route('pemeriksaan.update', $pemeriksaan) }}">
-                        @csrf
-                        @method('put')
-                        <input type="hidden" name="aksi" id="aksi" value="draf">
+    <div class="d-flex gap-2 mb-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-riwayat-lab">Riwayat Lab</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-riwayat-radiologi">Riwayat Radiologi</button>
+    </div>
 
-                        <div class="mb-3">
-                            <label class="form-label">Subjektif</label>
-                            <textarea name="subjektif" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('subjektif', $pemeriksaan->subjektif) }}</textarea>
-                        </div>
+    <form method="post" action="{{ route('pemeriksaan.update', $pemeriksaan) }}">
+        @csrf
+        @method('put')
+        <input type="hidden" name="aksi" id="aksi" value="draf">
 
-                        @php
-                            $ttv = $kunjungan?->ttv;
-                            $ttvFields = [
-                                'tekanan_darah_sistolik' => ['TD Sistolik', '1'],
-                                'tekanan_darah_diastolik' => ['TD Diastolik', '1'],
-                                'nadi' => ['Nadi', '1'],
-                                'frekuensi_napas' => ['Frekuensi Napas', '1'],
-                                'suhu' => ['Suhu', '0.1'],
-                                'berat_badan' => ['Berat Badan (kg)', '0.1'],
-                                'tinggi_badan' => ['Tinggi Badan (cm)', '0.1'],
-                                'saturasi_oksigen' => ['Saturasi Oksigen (%)', '1'],
-                                'gula_darah' => ['Gula Darah (mg/dL)', '0.1'],
-                                'skala_nyeri' => ['Skala Nyeri (0-10)', '1'],
-                            ];
-                        @endphp
-                        <div class="row">
-                            @foreach ($ttvFields as $nama => [$label, $langkah])
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label">{{ $label }}</label>
-                                    <input type="number" step="{{ $langkah }}" name="ttv[{{ $nama }}]" class="form-control"
-                                        value="{{ old("ttv.$nama", $ttv?->{$nama}) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+        <div class="table-responsive">
+            <table class="table table-bordered align-top mb-3">
+                <colgroup>
+                    <col style="width: 12%">
+                    <col style="width: 27%">
+                    <col style="width: 20%">
+                    <col style="width: 29%">
+                    <col style="width: 12%">
+                </colgroup>
+                <thead class="table-light text-center">
+                    <tr>
+                        <th>TGL / JAM</th>
+                        <th>SUBYEKTIF DAN OBYEKTIF</th>
+                        <th>ASESMEN</th>
+                        <th>PLANNING</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ $kunjungan?->waktu_mulai?->format('d-m-Y H:i') ?? $pemeriksaan->created_at?->format('d-m-Y H:i') }}</td>
+                        <td>
+                            <div class="mb-3">
+                                <label class="form-label">Subjektif</label>
+                                <textarea name="subjektif" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('subjektif', $pemeriksaan->subjektif) }}</textarea>
+                            </div>
+
+                            @php
+                                $ttv = $kunjungan?->ttv;
+                                $ttvBaris = [
+                                    'frekuensi_napas' => ['RR', '1', 'x/menit'],
+                                    'nadi' => ['Nadi', '1', 'x/menit'],
+                                    'suhu' => ['Suhu', '0.1', '°C'],
+                                    'gula_darah' => ['Gula Darah', '0.1', 'mg/dL'],
+                                    'saturasi_oksigen' => ['SpO2', '1', '%'],
+                                ];
+                            @endphp
+                            <div class="row align-items-center mb-2">
+                                <label class="col-4 col-form-label">BB</label>
+                                <div class="col-8">
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" step="0.1" name="ttv[berat_badan]" class="form-control"
+                                            value="{{ old('ttv.berat_badan', $ttv?->berat_badan) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+                                        <span class="input-group-text">kg</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row align-items-center mb-2">
+                                <label class="col-4 col-form-label">TB</label>
+                                <div class="col-8">
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" step="0.1" name="ttv[tinggi_badan]" class="form-control"
+                                            value="{{ old('ttv.tinggi_badan', $ttv?->tinggi_badan) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+                                        <span class="input-group-text">cm</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row align-items-center mb-2">
+                                <label class="col-4 col-form-label">TD</label>
+                                <div class="col-8">
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" step="1" name="ttv[tekanan_darah_sistolik]" class="form-control"
+                                            value="{{ old('ttv.tekanan_darah_sistolik', $ttv?->tekanan_darah_sistolik) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+                                        <span class="input-group-text">/</span>
+                                        <input type="number" step="1" name="ttv[tekanan_darah_diastolik]" class="form-control"
+                                            value="{{ old('ttv.tekanan_darah_diastolik', $ttv?->tekanan_darah_diastolik) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+                                        <span class="input-group-text">mmHg</span>
+                                    </div>
+                                </div>
+                            </div>
+                            @foreach ($ttvBaris as $nama => [$label, $langkah, $satuan])
+                                <div class="row align-items-center mb-2">
+                                    <label class="col-4 col-form-label">{{ $label }}</label>
+                                    <div class="col-8">
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" step="{{ $langkah }}" name="ttv[{{ $nama }}]" class="form-control"
+                                                value="{{ old("ttv.$nama", $ttv?->{$nama}) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+                                            <span class="input-group-text">{{ $satuan }}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             @endforeach
-                        </div>
+                            <div class="row align-items-center mb-3">
+                                <label class="col-4 col-form-label">Skala Nyeri</label>
+                                <div class="col-8">
+                                    <input type="number" step="1" min="0" max="10" name="ttv[skala_nyeri]" class="form-control form-control-sm"
+                                        value="{{ old('ttv.skala_nyeri', $ttv?->skala_nyeri) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+                                </div>
+                            </div>
 
-                        <div class="mb-3">
-                            <label class="form-label">Riwayat Kesehatan</label>
-                            <textarea name="riwayat_kesehatan" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('riwayat_kesehatan', $pemeriksaan->riwayat_kesehatan) }}</textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Objektif (Pemeriksaan Fisik)</label>
-                            <textarea name="objektif" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('objektif', $pemeriksaan->objektif) }}</textarea>
-                        </div>
+                            <div class="mb-3">
+                                <label class="form-label">Riwayat Kesehatan</label>
+                                <textarea name="riwayat_kesehatan" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('riwayat_kesehatan', $pemeriksaan->riwayat_kesehatan) }}</textarea>
+                            </div>
 
-                        <div class="mb-3">
-                            <label class="form-label">Diagnosis ICD-10</label>
+                            <div class="mb-0">
+                                <label class="form-label">Pemeriksaan Fisik</label>
+                                <textarea name="objektif" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('objektif', $pemeriksaan->objektif) }}</textarea>
+                            </div>
+                        </td>
+                        <td>
+                            <label class="form-label">Diagnosa Utama</label>
                             <input type="text" id="icd10-search" class="form-control" placeholder="Cari kode/nama ICD-10" {{ $bolehUbah ? '' : 'readonly' }}>
                             <div id="icd10-hasil" class="list-group mt-1"></div>
                             <div id="diagnosis-list" class="mt-2 d-flex flex-column gap-2"></div>
                             <div class="form-text">Pilih satu diagnosis primer lewat tombol radio; diagnosis sekunder tidak dibatasi.</div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Rencana / Planning</label>
-                            <textarea name="rencana" class="form-control" rows="3" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('rencana', $pemeriksaan->rencana) }}</textarea>
+                        </td>
+                        <td>
+                            <div class="mb-3">
+                                <label class="form-label">Rencana / Planning</label>
+                                <textarea name="rencana" class="form-control" rows="4" {{ $bolehUbah ? '' : 'readonly' }}>{{ old('rencana', $pemeriksaan->rencana) }}</textarea>
+                            </div>
                             @if ($bolehUbah)
-                                <div class="d-flex flex-wrap gap-2 mt-2">
-                                    @izin('erm.rujukan_lab', 'tambah')
-                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-rujukan-lab">Rujuk Lab</button>
-                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-rujukan-radiologi">Rujuk Radiologi</button>
-                                    @endizin
-                                    <a href="{{ route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]) }}" class="btn btn-sm btn-outline-primary">E-Resep</a>
+                                @izin('erm.rujukan_lab', 'tambah')
+                                    <div class="d-flex flex-column gap-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-rujukan-lab">+</button>
+                                            <span>Laboratorium</span>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-rujukan-radiologi">+</button>
+                                            <span>Radiologi</span>
+                                        </div>
+                                    </div>
+                                @endizin
+                                <div class="d-flex align-items-center gap-2 mt-2">
+                                    <a href="{{ route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]) }}" class="btn btn-sm btn-dark">+</a>
+                                    <span>No. Resep Elektronik</span>
                                 </div>
                             @endif
-                        </div>
+                        </td>
+                        <td>
+                            @if ($bolehUbah)
+                                <button type="submit" class="btn btn-success w-100 mb-2" onclick="document.getElementById('aksi').value='final'">Simpan Final</button>
+                                <button type="submit" class="btn btn-primary w-100 mb-3" onclick="document.getElementById('aksi').value='draf'">Simpan Draf</button>
+                            @else
+                                <div class="alert alert-warning">Pemeriksaan ini tidak dapat diubah (terkunci atau bukan pembuat).</div>
+                            @endif
 
-                        <div class="row">
-                            <div class="col-md-4 mb-3">
-                                <label class="form-label">Cara Pulang</label>
-                                <select name="kode_cara_keluar" class="form-select" {{ $bolehUbah ? '' : 'disabled' }}>
-                                    <option value="">- Pilih -</option>
-                                    @foreach (['pulang' => 'Pulang', 'dirujuk' => 'Dirujuk', 'kontrol_lagi' => 'Kontrol Lagi'] as $kode => $nama)
-                                        <option value="{{ $kode }}" @selected(old('kode_cara_keluar', $kunjungan?->kode_cara_keluar) === $kode)>{{ $nama }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <label class="form-label">Tarif Konsultasi</label>
-                                <input type="number" step="0.01" min="0" name="tarif_konsultasi" class="form-control"
-                                    value="{{ old('tarif_konsultasi', $pemeriksaan->tarif_konsultasi ?: $pemeriksaan->dokter?->tarif_konsultasi) }}" {{ $bolehUbah ? '' : 'readonly' }}>
-                            </div>
-                        </div>
-
-                        @if ($bolehUbah)
-                            <div class="d-flex gap-2">
-                                <button type="submit" class="btn btn-primary" onclick="document.getElementById('aksi').value='draf'">Simpan Draf</button>
-                                <button type="submit" class="btn btn-success" onclick="document.getElementById('aksi').value='final'">Simpan Final</button>
-                            </div>
-                        @else
-                            <div class="alert alert-warning mb-0">Pemeriksaan ini tidak dapat diubah (terkunci atau bukan pembuat).</div>
-                        @endif
-                    </form>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">Riwayat Kunjungan Pasien</div>
-                <div class="card-body">
-                    @forelse ($riwayat as $k)
-                        <div class="mb-2">
-                            <strong>{{ $k->tanggal_kunjungan?->format('d-m-Y') }}</strong>
-                            ({{ $k->status }})
-                            @foreach ($k->pemeriksaan as $pm)
-                                @foreach ($pm->diagnosis as $dg)
-                                    <span class="badge text-bg-light">{{ $dg->icd10?->kode }}</span>
+                            <label class="form-label">Cara Pulang</label>
+                            <select name="kode_cara_keluar" class="form-select" {{ $bolehUbah ? '' : 'disabled' }}>
+                                <option value="">- Pilih -</option>
+                                @foreach (['pulang' => 'Dipulangkan', 'dirujuk' => 'Dirujuk', 'kontrol_lagi' => 'Kontrol Lagi'] as $kode => $nama)
+                                    <option value="{{ $kode }}" @selected(old('kode_cara_keluar', $kunjungan?->kode_cara_keluar) === $kode)>{{ $nama }}</option>
                                 @endforeach
-                            @endforeach
-                        </div>
-                    @empty
-                        <p class="text-muted mb-0">Belum ada riwayat.</p>
-                    @endforelse
-                </div>
-            </div>
+                            </select>
+
+                            <label class="form-label mt-3">Tarif Konsultasi</label>
+                            <input type="number" step="0.01" min="0" name="tarif_konsultasi" class="form-control"
+                                value="{{ old('tarif_konsultasi', $pemeriksaan->tarif_konsultasi ?: $pemeriksaan->dokter?->tarif_konsultasi) }}" {{ $bolehUbah ? '' : 'readonly' }}>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-    </div>
+    </form>
 
     @foreach ([
         'lab' => ['modal-riwayat-lab', 'Riwayat Lab', $riwayatLab],

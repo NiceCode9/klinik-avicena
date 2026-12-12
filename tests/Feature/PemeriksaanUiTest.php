@@ -174,7 +174,7 @@ test('form ERM memuat TTV, planning, cara pulang, dan tarif tanpa form khusus', 
     $this->actingAs($user)
         ->get(route('pemeriksaan.edit', $pemeriksaan))
         ->assertOk()
-        ->assertSee('Frekuensi Napas')
+        ->assertSee('RR')
         ->assertSee('Gula Darah')
         ->assertSee('Skala Nyeri')
         ->assertSee('Riwayat Lab')
@@ -183,7 +183,7 @@ test('form ERM memuat TTV, planning, cara pulang, dan tarif tanpa form khusus', 
         ->assertSee('Cara Pulang')
         ->assertSee('Kontrol Lagi')
         ->assertSee('Tarif Konsultasi')
-        ->assertSee('E-Resep')
+        ->assertSee('No. Resep Elektronik')
         ->assertDontSee('Detail Penyakit Dalam')
         ->assertDontSee('Odontogram')
         ->assertDontSee('Tindakan Medis');
@@ -279,4 +279,18 @@ test('daftar pemeriksaan menampilkan Mulai sebelum dimulai dan Lanjut setelahnya
         ->get(route('pemeriksaan.index'))
         ->assertOk()
         ->assertSee('Lanjut');
+});
+
+test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function () {
+    [$kunjungan, , $dokter, $user] = setupKunjunganUntukDokter();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($kunjungan->antrean()->latest('id')->firstOrFail(), $dokter, $user);
+
+    $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('POLI PENYAKIT DALAM')
+        ->assertSee('data-logo-placeholder', false)
+        ->assertSee('SUBYEKTIF DAN OBYEKTIF')
+        ->assertSee('ASESMEN')
+        ->assertSee('PLANNING')
+        ->assertDontSee('Riwayat Kunjungan Pasien');
 });
