@@ -67,7 +67,7 @@ Tidak ada peran selain admin yang diberi hak `hapus` (H) secara default — data
 
 > **Rencana 30 Okt 2026 (belum dikerjakan):** pembayaran pindah ke `apotek.kasir` dan `lab.kasir`; setoran dokter di `apotek.setoran_dokter`; shift di `apotek.shift` dan `lab.shift`. Kode menu dan izinnya sudah disiapkan, tetapi route-nya belum ada; sidebar menyembunyikan menu yang route-nya belum terdaftar sampai route dibuat pada Fase 6. Peran `kasir` tetap ada di database tetapi tidak diberi menu (D37/D38).
 
-> **Status 10 Des 2026:** route/controller `satusehat.sinkronisasi` dan `satusehat.pemetaan` sudah ada. Monitor: `lihat` untuk halaman dan ekspor CSV; `ubah` untuk detail payload, Re-sync satuan, dan Re-sync massal. Kesiapan Data: `lihat` untuk halaman; `ubah` untuk cari/verifikasi IHS, yang kini dijalankan lewat job antrean. Default hanya `admin`; buka ke peran lain lewat UI Hak Akses.
+> **Status 10 Des 2026:** route/controller `satusehat.sinkronisasi` dan `satusehat.pemetaan` sudah ada. Monitor: `lihat` untuk halaman dan ekspor CSV; `ubah` untuk detail payload, Re-sync satuan, dan Re-sync massal. Kesiapan Data: `lihat` untuk halaman; `ubah` untuk cari/verifikasi IHS dan Sync Organization/Location. Default hanya `admin`; buka ke peran lain lewat UI Hak Akses.
 
 ## Policy (izin data) yang perlu dibuat
 | Policy | Aturan |

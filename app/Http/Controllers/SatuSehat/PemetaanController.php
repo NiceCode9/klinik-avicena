@@ -4,7 +4,9 @@ namespace App\Http\Controllers\SatuSehat;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\SatuSehat\CariIhsJob;
+use App\Services\SatuSehat\OrganizationLocationService;
 use App\Services\SatuSehat\PemetaanService;
+use App\Services\SatuSehat\PrasyaratBelumLengkapException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -18,7 +20,7 @@ class PemetaanController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:satusehat.pemetaan,lihat', only: ['index']),
-            new Middleware('izin:satusehat.pemetaan,ubah', only: ['cariIhs']),
+            new Middleware('izin:satusehat.pemetaan,ubah', only: ['cariIhs', 'syncOrganization', 'syncLocation']),
         ];
     }
 
@@ -29,6 +31,8 @@ class PemetaanController extends Controller implements HasMiddleware
 
         $data = $pemetaan->belumTerpetakan($kategori);
         $data['lokasiTerisi'] = $pemetaan->lokasiTerisi();
+        $data['organization'] = $pemetaan->organization();
+        $data['ringkasanLokasi'] = $pemetaan->ringkasanLokasi();
 
         $penggunaId = (int) $request->user()->id;
         $data['hasilIhs'] = Cache::pull('ihs_hasil:'.$penggunaId);
@@ -52,5 +56,27 @@ class PemetaanController extends Controller implements HasMiddleware
         return redirect()
             ->route('satusehat-pemetaan.index', ['kategori' => $kategori])
             ->with('sukses', 'Pencarian IHS dijadwalkan. Hasil akan tampil setelah proses selesai.');
+    }
+
+    public function syncOrganization(OrganizationLocationService $sync): RedirectResponse
+    {
+        try {
+            $hasil = $sync->syncOrganization();
+        } catch (PrasyaratBelumLengkapException $e) {
+            return back()->with('galat', $e->getMessage());
+        }
+
+        return back()->with($hasil['berhasil'] ? 'sukses' : 'galat', $hasil['pesan']);
+    }
+
+    public function syncLocation(OrganizationLocationService $sync): RedirectResponse
+    {
+        try {
+            $hasil = $sync->syncLocation();
+        } catch (PrasyaratBelumLengkapException $e) {
+            return back()->with('galat', $e->getMessage());
+        }
+
+        return back()->with($hasil['berhasil'] ? 'sukses' : 'galat', $hasil['pesan']);
     }
 }

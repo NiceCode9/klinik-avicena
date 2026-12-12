@@ -5,6 +5,7 @@ namespace App\Services\SatuSehat;
 use App\Models\Master\Dokter;
 use App\Models\Master\Lokasi;
 use App\Models\Master\Nakes;
+use App\Models\Master\Organization;
 use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
@@ -193,6 +194,25 @@ class PemetaanService
                 ->where('ihs_location_id', '!=', '')
                 ->orderBy('nama')
                 ->get(),
+        ];
+    }
+
+    public function organization(): ?Organization
+    {
+        return Organization::query()->first();
+    }
+
+    /**
+     * @return array{total: int, terpetakan: int}
+     */
+    public function ringkasanLokasi(): array
+    {
+        return [
+            'total' => Lokasi::query()->count(),
+            'terpetakan' => Lokasi::query()
+                ->whereNotNull('ihs_location_id')
+                ->where('ihs_location_id', '!=', '')
+                ->count(),
         ];
     }
 

@@ -31,6 +31,72 @@
         </div>
     @endif
 
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Organization</span>
+                    @izin('satusehat.pemetaan', 'ubah')
+                        <form method="POST" action="{{ route('satusehat-pemetaan.organization.sync') }}">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-primary">
+                                <i class="bi bi-arrow-repeat"></i> Sync
+                            </button>
+                        </form>
+                    @endizin
+                </div>
+                <div class="card-body">
+                    @if ($organization)
+                        <div class="fs-5 fw-semibold">{{ $organization->nama }}</div>
+                        <div class="small text-muted">IHS: {{ $organization->ihs_id ?: '-' }}</div>
+                        @if ($organization->alamat)
+                            <div class="small mt-1">{{ $organization->alamat }}</div>
+                        @endif
+                        @if ($organization->telepon || $organization->email)
+                            <div class="small text-muted mt-1">
+                                {{ $organization->telepon }}
+                                @if ($organization->telepon && $organization->email) · @endif
+                                {{ $organization->email }}
+                            </div>
+                        @endif
+                    @else
+                        <p class="text-muted mb-0">
+                            Belum ada data Organization. Klik Sync untuk mengambil dari SATUSEHAT.
+                        </p>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Location</span>
+                    @izin('satusehat.pemetaan', 'ubah')
+                        <form method="POST" action="{{ route('satusehat-pemetaan.location.sync') }}">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-primary">
+                                <i class="bi bi-arrow-repeat"></i> Sync
+                            </button>
+                        </form>
+                    @endizin
+                </div>
+                <div class="card-body">
+                    <div class="fs-3 fw-semibold">{{ $ringkasanLokasi['total'] }}</div>
+                    <div class="small text-muted">
+                        {{ $ringkasanLokasi['terpetakan'] }} sudah punya IHS Location.
+                    </div>
+                    <div class="small text-muted mt-2">
+                        Sync menambah/menautkan baris di Master Lokasi; tidak menghapus data lokal.
+                    </div>
+                    <a href="{{ route('satusehat-pemetaan.index', ['kategori' => 'lokasi']) }}" class="small">
+                        Lihat daftar lokasi
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-3">
         @foreach ($kategori as $kunci => $item)
             <div class="col-6 col-md-4 col-xl-3">

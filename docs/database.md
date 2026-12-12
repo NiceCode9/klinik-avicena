@@ -45,7 +45,7 @@ erDiagram
 | `sys_pengaturan` | — | (kunci) |
 
 ### mtr_ — Master
-Data master: pasien, poli, dokter, ICD-10, tindakan, obat (+kategori, satuan, margin), supplier, pemeriksaan & parameter lab, template racikan, metode bayar. `mtr_pasien.nik` terenkripsi, `nik_hash` untuk pencarian.
+Data master: organization SATUSEHAT, pasien, poli, dokter, ICD-10, tindakan, obat (+kategori, satuan, margin), supplier, pemeriksaan & parameter lab, template racikan, metode bayar. `mtr_pasien.nik` terenkripsi, `nik_hash` untuk pencarian.
 
 ```mermaid
 erDiagram
@@ -63,6 +63,7 @@ erDiagram
 
 | Tabel | Induk (FK) | Unik |
 |---|---|---|
+| `mtr_organization` | — | (ihs_id) |
 | `mtr_poli` | — | (kode) |
 | `mtr_dokter` | `poli_id`→`mtr_poli` | — |
 | `mtr_pasien` | — | (no_rekam_medis); (nik_hash) |
@@ -355,4 +356,8 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - **Unik baru**: `mtr_dokter.ihs_practitioner_id`, `mtr_pasien.ihs_number`, `mtr_nakes.ihs_practitioner_id`.
 - Preflight menghentikan migrasi jika ada duplikat IHS/NIK hash.
 - **Command**: `dokter:hash-ulang-nik` dan `nakes:hash-ulang-nik` untuk mengisi ulang hash setelah kunci HMAC berubah atau untuk data lama.
+
+## Migration `2026_12_12_000001_buat_mtr_organization`
+- **Tabel baru**: `mtr_organization` (`ihs_id` unik, `nama`, `alamat`, `telepon`, `email`, `aktif`) untuk menyimpan Organization SATUSEHAT secara lokal.
+- Sync Organization/Location memakai pengecualian D55 dan menautkan Location ke `mtr_lokasi`; tidak mengubah skema lokasi.
 

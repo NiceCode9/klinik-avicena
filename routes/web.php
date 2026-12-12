@@ -33,6 +33,10 @@ Route::middleware('auth')->group(function () {
         ->name('satusehat.resync');
 
     Route::get('satusehat/pemetaan', [PemetaanController::class, 'index'])->name('satusehat-pemetaan.index');
+    Route::post('satusehat/pemetaan/organization/sync', [PemetaanController::class, 'syncOrganization'])
+        ->name('satusehat-pemetaan.organization.sync');
+    Route::post('satusehat/pemetaan/location/sync', [PemetaanController::class, 'syncLocation'])
+        ->name('satusehat-pemetaan.location.sync');
     Route::post('satusehat/pemetaan/{kategori}/{id}/ihs', [PemetaanController::class, 'cariIhs'])
         ->whereIn('kategori', ['pasien', 'dokter', 'nakes', 'poli', 'lokasi'])
         ->name('satusehat-pemetaan.ihs');

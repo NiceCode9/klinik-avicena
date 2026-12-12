@@ -9,7 +9,7 @@ Klinik dengan ERM, e-resep, dan laboratorium. Akun SATUSEHAT klinik menampilkan 
 
 | Tahap                        | Resource                                                                      | Prasyarat/Catatan                                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| **0 (prasyarat)**            | Organization, Location, Practitioner, Patient                                 | IHS di `mtr_poli`, `mtr_lokasi`, `mtr_dokter`, `mtr_nakes`, `mtr_pasien`                             |
+| **0 (prasyarat)**            | Organization, Location, Practitioner, Patient                                 | IHS di `mtr_organization`, `mtr_poli`, `mtr_lokasi`, `mtr_dokter`, `mtr_nakes`, `mtr_pasien`; Organization/Location bisa ditarik lewat Sync di Kesiapan Data (D55) |
 | **A**                        | Encounter (siklus)                                                            | inti; Condition untuk diagnosis dikirim (D51)                                                              |
 | **B**                        | — (di luar cakupan)                                                           | Medication, MedicationRequest, MedicationDispense tidak dikirim (D33)                                |
 | **C**                        | ServiceRequest, Specimen, Observation (hasil lab), Observation (TTV)          | butuh LOINC, SNOMED spesimen, UCUM                                                                   |
@@ -25,6 +25,7 @@ Klinik dengan ERM, e-resep, dan laboratorium. Akun SATUSEHAT klinik menampilkan 
 3. **Event, bukan panggilan langsung.** Service domain memancarkan event `afterCommit`; listener SATUSEHAT membuat baris `sts_sinkronisasi` + job. ERM/Lab/Apotek bisa selesai dan dites tanpa SATUSEHAT.
 4. **Urutan ditentukan ketergantungan** (`sts_sinkronisasi_dependen`: satu baris boleh menunggu beberapa induk).
 5. **Waktu dikirim UTC+00** (WIB dikurangi 7 jam); tanggal tidak boleh sebelum 3 Juni 2014 (aturan dokumentasi resmi).
+6. **Pengecualian Sync master**: tombol Sync Organization/Location di Kesiapan Data boleh memanggil API SATUSEHAT langsung di request web (D55). Ini bukan pengiriman data klinis dan tidak memakai antrean.
 
 ## 3. Siklus Encounter
 

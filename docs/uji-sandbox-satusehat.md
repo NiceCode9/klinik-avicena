@@ -66,7 +66,7 @@ Seeder ini hanya untuk lokal/testing, diblokir di production, dan membuat/menaut
 | # | Langkah | Kriteria lulus | Hasil | Catatan |
 |---|---|---|---|---|
 | P1 | Registrasi fasyankes / **Organization** di portal SATUSEHAT atau lewat Dinkes | Organization IHS diterima dan sama dengan `SATUSEHAT_ORGANIZATION_ID` | | |
-| P2 | Registrasi **Location** untuk setiap poli dan apotek | IHS Location tersimpan di `mtr_poli.ihs_location_id` / `mtr_lokasi.ihs_location_id` | | |
+| P2 | Registrasi **Location** untuk setiap poli dan apotek | IHS Location tersimpan di `mtr_poli.ihs_location_id` / `mtr_lokasi.ihs_location_id`; bisa ditarik lewat Sync Location | | |
 | P3 | Pastikan **Practitioner** dokter/nakes sudah terdaftar | Pencarian NIK mengembalikan IHS Practitioner yang benar | | |
 | P4 | Pastikan pasien uji punya **IHS Patient** dari MPI | `mtr_pasien.ihs_number` terisi | | |
 
@@ -75,6 +75,8 @@ Seeder ini hanya untuk lokal/testing, diblokir di production, dan membuat/menaut
 | Kebutuhan | Tempat | Kriteria lulus | Hasil | Catatan |
 |---|---|---|---|---|
 | Organization terdaftar | Portal SATUSEHAT | Organization IHS klinik aktif | | |
+| Sync Organization | Kesiapan Data → tombol Sync pada kartu Organization | `mtr_organization` berisi IHS, nama, alamat/kontak; flash sukses | | |
+| Sync Location | Kesiapan Data → tombol Sync pada kartu Location | `mtr_lokasi` bertambah/tertaut; flash menyebut jumlah dibaca/baru/diperbarui; data lokal tidak dihapus | | |
 | Location poli | Master Poli | `kode_tipe_pelayanan` dan `ihs_location_id` terisi; serviceType tampil benar di payload Encounter | | |
 | Location apotek | Master Lokasi kode `APT` | `ihs_location_id` terisi (bila apotek umum diuji) | | |
 | Practitioner dokter | Master Dokter | `ihs_practitioner_id` terisi untuk dokter yang menerima kunjungan | | |
