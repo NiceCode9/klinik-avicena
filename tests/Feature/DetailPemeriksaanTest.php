@@ -80,7 +80,7 @@ test('halaman detail menampilkan identitas pasien dan usia saat kunjungan', func
         ->assertSee('26 tahun')
         ->assertSee('RM-0001')
         ->assertSee('REG-SAAT-INI')
-        ->assertSee('data-icon="laki-laki"');
+        ->assertSee('data-icon="laki-laki"', false);
 
     // No. registrasi hanya tampil di tabel riwayat, bukan di card identitas.
     expect(substr_count($response->getContent(), 'REG-SAAT-INI'))->toBe(1);
