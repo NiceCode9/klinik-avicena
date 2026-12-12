@@ -220,6 +220,30 @@
         </div>
     </form>
 
+    <div class="text-center mt-2 mb-3">
+        <p class="mb-1">Dokter Penanggung Jawab Pelayanan,</p>
+        @if (! empty($kunjungan?->kode_cara_keluar))
+            @php
+                $kodeBarcode = 'PRM-'.$pemeriksaan->id;
+                $batang = [];
+                $x = 0;
+                foreach (str_split(md5($kodeBarcode)) as $digit) {
+                    $lebar = (hexdec($digit) % 3) + 1;
+                    $batang[] = [$x, $lebar];
+                    $x += $lebar + 1;
+                }
+            @endphp
+            <svg data-barcode width="180" height="40" viewBox="0 0 {{ $x }} 36" role="img" aria-label="Barcode {{ $kodeBarcode }}" class="mb-1">
+                @foreach ($batang as [$bx, $bw])<rect x="{{ $bx }}" y="0" width="{{ $bw }}" height="36" fill="#000" />@endforeach
+            </svg>
+            <div class="small">{{ $kodeBarcode }}</div>
+            <div class="fw-bold">({{ $pemeriksaan->dokter?->nama ?? '-' }})</div>
+        @else
+            <p class="mb-1">(........................)</p>
+        @endif
+        <p class="small mb-0">Tanda tangan &amp; nama terang</p>
+    </div>
+
     @foreach ([
         'lab' => ['modal-riwayat-lab', 'Riwayat Lab', $riwayatLab],
         'radiologi' => ['modal-riwayat-radiologi', 'Riwayat Radiologi', $riwayatRadiologi],

@@ -64,7 +64,7 @@
                             <td>{{ $baris->tanggal_kunjungan?->format('d-m-Y') ?? '-' }}</td>
                             <td>
                                 @if ($baris->pemeriksaan->isNotEmpty())
-                                    <a href="{{ route('pemeriksaan.edit', $baris->pemeriksaan->first()) }}">{{ $baris->no_kunjungan }}</a>
+                                    <a href="{{ route('pemeriksaan.edit', $baris->pemeriksaan->first()) }}" target="_blank" rel="noopener">{{ $baris->no_kunjungan }}</a>
                                 @else
                                     {{ $baris->no_kunjungan }}
                                 @endif

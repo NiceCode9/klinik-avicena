@@ -240,7 +240,7 @@ test('simpan final dari form ERM menyimpan cara pulang, TTV, tarif, dan diagnosi
             'tarif_konsultasi' => '125000',
             'ttv' => dataTtvPeriksa(['nadi' => 95]),
         ])
-        ->assertRedirect(route('pemeriksaan.index'));
+        ->assertRedirect(route('pemeriksaan.edit', $pemeriksaan));
 
     $kunjungan->refresh();
 
@@ -293,4 +293,31 @@ test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function (
         ->assertSee('ASESMEN')
         ->assertSee('PLANNING')
         ->assertDontSee('Riwayat Kunjungan Pasien');
+});
+
+test('blok tanda tangan dokter menampilkan barcode setelah simpan final', function () {
+    [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+    $icd10 = Icd10::create(['kode' => 'A00', 'nama_diagnosis' => 'Kolera']);
+
+    $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('Dokter Penanggung Jawab Pelayanan,')
+        ->assertDontSee('data-barcode', false);
+
+    $this->actingAs($user)->followingRedirects()
+        ->put(route('pemeriksaan.update', $pemeriksaan), [
+            'aksi' => 'final',
+            'kode_cara_keluar' => 'pulang',
+            'diagnosis_icd10' => [$icd10->id],
+            'diagnosis_primer' => '0',
+        ])
+        ->assertOk()
+        ->assertSee('Pemeriksaan berhasil disimpan final.');
+
+    $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('data-barcode', false)
+        ->assertSee('PRM-'.$pemeriksaan->id)
+        ->assertSee($dokter->nama);
 });

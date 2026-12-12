@@ -103,7 +103,8 @@ test('baris dengan pemeriksaan menautkan ke form SOAP, baris tanpa pemeriksaan t
 
     $response = $this->actingAs($user)->get(route('pemeriksaan.detail', $saatIni))
         ->assertOk()
-        ->assertSee(route('pemeriksaan.edit', $pemeriksaanLama));
+        ->assertSee(route('pemeriksaan.edit', $pemeriksaanLama))
+        ->assertSee('target="_blank" rel="noopener"', false);
 
     // assertDontSee meng-escape HTML, jadi periksa konten mentah untuk pola tautan.
     expect($response->getContent())->not->toContain('>REG-KOSONG</a>');

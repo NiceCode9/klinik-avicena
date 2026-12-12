@@ -146,8 +146,10 @@ class PemeriksaanController extends Controller implements HasMiddleware
         $data['diagnosis'] = $this->susunDiagnosis($request);
         $data['ttv'] = $request->input('ttv');
 
+        $final = $request->input('aksi') === 'final';
+
         try {
-            if ($request->input('aksi') === 'final') {
+            if ($final) {
                 $layanan->simpanFinal($pemeriksaan, $data, $request->user());
             } else {
                 $layanan->simpanDraf($pemeriksaan, $data, $request->user());
@@ -156,6 +158,11 @@ class PemeriksaanController extends Controller implements HasMiddleware
             return back()->with('galat', $e->getMessage());
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['pemeriksaan' => $e->getMessage()])->withInput();
+        }
+
+        if ($final) {
+            return redirect()->route('pemeriksaan.edit', $pemeriksaan)
+                ->with('sukses', 'Pemeriksaan berhasil disimpan final.');
         }
 
         return redirect()->route('pemeriksaan.index')->with('sukses', 'Pemeriksaan disimpan.');
