@@ -7,6 +7,8 @@ use App\Models\Master\Icd10;
 use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Registrasi\Kunjungan;
+use App\Services\Erm\PemeriksaanService;
+use App\Services\Registrasi\KunjunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -133,6 +135,46 @@ test('kunjungan dengan diagnosa sekunder saja tidak menampilkan diagnosa utama',
         ->assertOk()
         ->assertSee('REG-SEKUNDER')
         ->assertDontSee('Demam tifoid');
+});
+
+function setupKunjunganUntukDetail(): array
+{
+    $poli = Poli::factory()->create(['kode' => 'INT', 'nama' => 'Poli Penyakit Dalam', 'aktif' => true]);
+    $pasien = Pasien::factory()->create();
+    $dokter = Dokter::factory()->create(['poli_id' => $poli->id]);
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan'], ['dokter_id' => $dokter->id]);
+    $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
+    app(KunjunganService::class)->simpanTtv($kunjungan, [
+        'tekanan_darah_sistolik' => 120,
+        'tekanan_darah_diastolik' => 80,
+        'nadi' => 80,
+        'frekuensi_napas' => 18,
+        'suhu' => 36.5,
+        'berat_badan' => 60.5,
+        'tinggi_badan' => 170,
+        'saturasi_oksigen' => 98,
+        'gula_darah' => 110,
+        'skala_nyeri' => 3,
+    ], $user);
+
+    return [$kunjungan, $dokter, $user];
+}
+
+test('mulai mengalihkan ke halaman detail kunjungan bukan form SOAP', function () {
+    [$kunjungan, $dokter, $user] = setupKunjunganUntukDetail();
+
+    $this->actingAs($user)->post(route('pemeriksaan.mulai', $kunjungan))
+        ->assertRedirect(route('pemeriksaan.detail', $kunjungan));
+});
+
+test('daftar antrean menautkan Lanjut ke halaman detail setelah dimulai', function () {
+    [$kunjungan, $dokter, $user] = setupKunjunganUntukDetail();
+    $antrean = $kunjungan->antrean()->latest('id')->firstOrFail();
+    app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+
+    $this->actingAs($user)->get(route('pemeriksaan.index'))
+        ->assertOk()
+        ->assertSee(route('pemeriksaan.detail', $kunjungan));
 });
 
 test('bayi menampilkan usia dalam bulan', function () {

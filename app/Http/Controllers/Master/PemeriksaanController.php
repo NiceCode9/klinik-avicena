@@ -98,7 +98,7 @@ class PemeriksaanController extends Controller implements HasMiddleware
             abort(403, $e->getMessage());
         }
 
-        return redirect()->route('pemeriksaan.edit', $pemeriksaan)
+        return redirect()->route('pemeriksaan.detail', $kunjungan)
             ->with('sukses', 'Pemeriksaan dimulai.');
     }
 

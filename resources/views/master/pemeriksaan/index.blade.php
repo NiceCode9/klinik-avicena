@@ -40,7 +40,7 @@
                                         </form>
                                     @endizin
                                 @elseif ($kunjungan->pemeriksaan->isNotEmpty())
-                                    <a href="{{ route('pemeriksaan.edit', $kunjungan->pemeriksaan->first()) }}" class="btn btn-sm btn-warning">Lanjut</a>
+                                    <a href="{{ route('pemeriksaan.detail', $kunjungan) }}" class="btn btn-sm btn-warning">Lanjut</a>
                                 @endif
                             </td>
                         </tr>
