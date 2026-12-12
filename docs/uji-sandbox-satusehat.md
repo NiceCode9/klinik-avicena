@@ -88,7 +88,7 @@ Seeder ini hanya untuk lokal/testing, diblokir di production, dan membuat/menaut
 | LOINC parameter | Master Pemeriksaan Lab → parameter | `kode_loinc`, `satuan_ucum`, `jenis_nilai` terisi | | |
 | SNOMED spesimen | Master Terminologi + Master Pemeriksaan Lab | `kode_spesimen` ada di `mtr_terminologi` sistem SNOMED dan aktif | | |
 | Impor terminologi | `php artisan satusehat:impor-terminologi loinc ...` atau `snomed ...` | Kode LOINC/SNOMED yang dipakai ada di master terminologi | | |
-| Mapping input lab | `docs/csvdata/import_lab_panel.csv` + `import_lab_parameter.csv`; untuk Navicat: `docs/csvdata/navicat_lab_import.sql` | Panel/parameter/harga sudah dipetakan; LOINC/SNOMED/UCUM dilengkapi manual; SQL hanya untuk database uji kosong; cek `import_lab_orphan.csv` dan `import_lab_harga_review.csv` | | |
+| Mapping input lab | `docs/csvdata/import_lab_panel.csv` + `import_lab_parameter.csv`; untuk Navicat: `docs/csvdata/navicat_lab_import.sql` (panel+parameter+pivot) atau `navicat_lab_pivot.sql` (pivot saja) | Panel/parameter/harga sudah dipetakan; LOINC/SNOMED/UCUM dilengkapi manual; SQL hanya untuk database uji kosong; cek `import_lab_orphan.csv` dan `import_lab_harga_review.csv` | | |
 | Kode TTV | `config/satusehat.php` | Sembilan ukuran tersedia; tidak ada nilai kosong yang dikirim | | |
 | Cara keluar | `config/satusehat.php` | `pulang`, `dirujuk`, `kontrol_lagi` terpetakan | | |
 | Hak akses | Menu Hak Akses | Peran uji punya izin `satusehat.sinkronisasi` lihat/ubah sesuai kebutuhan | | |
