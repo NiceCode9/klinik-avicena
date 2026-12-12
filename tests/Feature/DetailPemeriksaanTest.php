@@ -86,7 +86,7 @@ test('riwayat menampilkan kunjungan saat ini paling atas dan hanya diagnosa prim
 
     $this->actingAs($user)->get(route('pemeriksaan.detail', $saatIni))
         ->assertOk()
-        ->assertSeeInOrder(['REG-SAAT-INI', 'REG-BARU', 'REG-LAMA', 'REG-KOSONG'])
+        ->assertSeeInOrder(['Saat ini', 'REG-BARU', 'REG-LAMA', 'REG-KOSONG'])
         ->assertSee('J00 - Nasofaringitis akut')
         ->assertDontSee('Hipertensi esensial');
 });
