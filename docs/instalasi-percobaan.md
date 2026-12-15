@@ -136,36 +136,40 @@ Seeder ini hanya untuk lokal/testing dan diblokir di production.
 Jalankan setelah migrasi:
 
 ```bash
-# LOINC
-php artisan satusehat:impor-terminologi loinc docs/csvdata/smis_ss_laboratory.csv \
-  --kolom-kode=code \
-  --kolom-display=nama_pemeriksaan \
-  --kolom-filter=code_of_system \
-  --nilai-filter=http://loinc.org \
-  --sumber=SIMRS
+# LOINC lab -> mtr_loinc_lab, union dari file XLSX resmi (jalankan berurutan;
+# duplikat per kode dilewati, sheet Answer ikut masuk ke mtr_loinc_answer)
+php artisan satusehat:impor-terminologi loinc-lab "docs/csvdata/Terminologi LOINC Laboratorium v1.1.xlsx"
+php artisan satusehat:impor-terminologi loinc-lab "docs/csvdata/Terminologi Patologi Klinik Bagian 2.xlsx"
 
-# SNOMED — file ~50 MB
-php -d memory_limit=1G artisan satusehat:impor-terminologi snomed docs/csvdata/smis_ss_snomed.csv \
-  --kolom-kode=concept_id \
-  --kolom-display=term \
-  --sumber=SIMRS
+# SNOMED -> mtr_snomed, semua sinonim per concept_id — file ~50 MB
+php -d memory_limit=1G artisan satusehat:impor-terminologi snomed docs/csvdata/smis_ss_snomed.csv
+
+# Master radiologi (tabel saja) dari sheet Radiologi file harga
+php artisan radiologi:impor "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx"
 ```
+
+File resmi lain dari portal SATUSEHAT (mis. mikrobiologi) dapat ditambahkan dengan menjalankan command yang sama per file; hasilnya digabung (upsert per kode).
 
 Verifikasi:
 
 ```bash
-php artisan tinker --execute 'dump(App\Models\Master\Terminologi::where("sistem","loinc")->count());'
-php artisan tinker --execute 'dump(App\Models\Master\Terminologi::where("sistem","snomed")->count());'
+php artisan tinker --execute 'dump(App\Models\Master\LoincLab::count());'
+php artisan tinker --execute 'dump(App\Models\Master\Snomed::count());'
 ```
 
-Mapping master lab dari CSV client ada di:
+Mapping master lab bersumber dari file asli klinik di `docs/csvdata/`:
 
-- `docs/csvdata/import_lab_panel.csv`
-- `docs/csvdata/import_lab_parameter.csv`
-- `docs/csvdata/import_lab_orphan.csv`
-- `docs/csvdata/import_lab_harga_review.csv`
+- `PEMERIKSAAN LAB_RO MITRA.xlsx` (definisi layanan per sheet bidang)
+- `Daftar_Harga_Laboratorium_Radiologi.xlsx` (harga lab + radiologi)
 
-File tersebut adalah lembar input, bukan import otomatis. Isi LOINC, SNOMED spesimen, dan UCUM lewat UI/picker sebelum menyimpan.
+CSV turunan lama (`layanan_pemeriksaan_lab.csv`, `import_lab_*.csv`) sudah dihapus karena mengandung kesalahan (mis. harga BPJS Faeces/Widal tertukar) dan tidak lengkap (sheet Radiologi hilang). SQL impor untuk database uji: `docs/csvdata/navicat_lab_import.sql`. Isi LOINC, SNOMED spesimen, dan UCUM lewat UI/picker sebelum menyimpan. Parameter dapat ditambah/diedit manual lewat menu **Master → Parameter Lab**, lalu ditempelkan ke panel dari form Pemeriksaan Lab.
+
+Impor master lab dari XLSX klinik (panel + parameter + bidang + tarif; dry-run untuk laporan dulu):
+
+```bash
+php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx" --dry-run
+php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx"
+```
 
 ## 6. Jalankan aplikasi
 

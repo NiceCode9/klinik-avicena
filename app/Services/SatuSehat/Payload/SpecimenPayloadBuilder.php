@@ -3,7 +3,7 @@
 namespace App\Services\SatuSehat\Payload;
 
 use App\Models\Lab\Spesimen;
-use App\Models\Master\Terminologi;
+use App\Models\Master\Snomed;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\PayloadBuilder;
@@ -64,13 +64,10 @@ class SpecimenPayloadBuilder implements PayloadBuilder
             throw new PrasyaratBelumLengkapException('Kode spesimen SNOMED belum diisi (UNSPECIFIED).');
         }
 
-        $snomed = Terminologi::where('sistem', 'snomed')
-            ->where('kode', $kode)
-            ->where('aktif', true)
-            ->exists();
+        $snomed = Snomed::where('concept_id', $kode)->exists();
 
         if (! $snomed) {
-            throw new PrasyaratBelumLengkapException("Kode spesimen {$kode} bukan SNOMED aktif.");
+            throw new PrasyaratBelumLengkapException("Kode spesimen {$kode} tidak ditemukan di referensi SNOMED.");
         }
 
         $waktu = $spesimen->waktu_pengambilan;

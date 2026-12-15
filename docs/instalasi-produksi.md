@@ -185,13 +185,18 @@ sudo -u klinik php artisan migrate --force
 sudo -u klinik php artisan db:seed --class=DataAwalSeeder --force
 sudo -u klinik php artisan menu:sinkron
 
-# terminologi — jalankan sekali, aman diulang
-sudo -u klinik php artisan satusehat:impor-terminologi loinc docs/csvdata/smis_ss_laboratory.csv \
-  --kolom-kode=code --kolom-display=nama_pemeriksaan \
-  --kolom-filter=code_of_system --nilai-filter=http://loinc.org --sumber=SIMRS
+# terminologi — jalankan sekali, aman diulang (union file XLSX resmi; sheet Answer ikut terimpor)
+sudo -u klinik php artisan satusehat:impor-terminologi loinc-lab "docs/csvdata/Terminologi LOINC Laboratorium v1.1.xlsx"
+sudo -u klinik php artisan satusehat:impor-terminologi loinc-lab "docs/csvdata/Terminologi Patologi Klinik Bagian 2.xlsx"
 
-sudo -u klinik php -d memory_limit=1G artisan satusehat:impor-terminologi snomed docs/csvdata/smis_ss_snomed.csv \
-  --kolom-kode=concept_id --kolom-display=term --sumber=SIMRS
+sudo -u klinik php -d memory_limit=1G artisan satusehat:impor-terminologi snomed docs/csvdata/smis_ss_snomed.csv
+
+# master radiologi dari sheet Radiologi file harga
+sudo -u klinik php artisan radiologi:impor "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx"
+
+# master lab (panel + parameter + tarif) dari XLSX klinik; dry-run dulu untuk laporan
+sudo -u klinik php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx" --dry-run
+sudo -u klinik php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx"
 
 # cache konfigurasi dan view
 sudo -u klinik php artisan config:cache
@@ -358,7 +363,7 @@ Data master yang perlu dilengkapi sebelum go-live:
 
 - IHS pasien, dokter, nakes, poli, dan lokasi apotek.
 - LOINC panel/parameter, SNOMED spesimen, UCUM.
-- Mapping lab dari `docs/csvdata/import_lab_panel.csv` dan `import_lab_parameter.csv`; file itu lembar input, bukan importer otomatis. Cek juga `import_lab_orphan.csv` dan `import_lab_harga_review.csv`.
+- Mapping lab dari file asli klinik `docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx` dan `docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx`; CSV turunan lama sudah dihapus. SQL impor database uji: `docs/csvdata/navicat_lab_import.sql`. Parameter dapat dikelola manual lewat menu **Master → Parameter Lab**.
 - Kode service type tiap poli dan cara keluar kunjungan.
 - Data obat, stok awal, dan harga.
 

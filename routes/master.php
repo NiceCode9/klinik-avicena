@@ -7,6 +7,7 @@ use App\Http\Controllers\Master\LokasiController;
 use App\Http\Controllers\Master\MetodeBayarController;
 use App\Http\Controllers\Master\NakesController;
 use App\Http\Controllers\Master\ObatController;
+use App\Http\Controllers\Master\ParameterLabController;
 use App\Http\Controllers\Master\PemeriksaanLabController;
 use App\Http\Controllers\Master\PoliController;
 use App\Http\Controllers\Master\RacikanController;
@@ -39,4 +40,6 @@ Route::middleware('auth')->prefix('master')->group(function () {
     Route::resource('icd10', Icd10Controller::class)->except('show');
     Route::resource('pemeriksaan-lab', PemeriksaanLabController::class)->except('show')
         ->parameters(['pemeriksaan-lab' => 'pemeriksaanLab']);
+    Route::resource('parameter-lab', ParameterLabController::class)->except('show')
+        ->parameters(['parameter-lab' => 'parameterLab']);
 });

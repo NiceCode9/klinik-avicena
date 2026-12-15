@@ -74,6 +74,27 @@ test('tentukanPenanda kasus', function () {
         ->and(LabService::tentukanPenanda('abc', 12, 16))->toBeNull();
 });
 
+test('penanda perempuan memakai rentang perempuan dan snapshot rujukannya', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $detail = $permintaan->permintaanDetail()->first();
+    $param = $lab->parameterLab()->first();
+    $param->update([
+        'nilai_rujukan_min' => 13.4,
+        'nilai_rujukan_max' => 17.7,
+        'nilai_rujukan_min_perempuan' => 11.4,
+        'nilai_rujukan_max_perempuan' => 15.1,
+    ]);
+    Pasien::whereKey($permintaan->kunjungan->pasien_id)->update(['jenis_kelamin' => 'P']);
+
+    $hasil = app(LabService::class)->simpanHasil($detail, [
+        'parameter_lab_id' => $param->id,
+        'nilai' => '12.0',
+    ], $user);
+
+    expect($hasil->penanda)->toBe('normal')
+        ->and($hasil->nilai_rujukan)->toContain('11.400');
+});
+
 test('mulaiProses set status diproses', function () {
     [$permintaan, $user] = setupPermintaanLabSmoke();
     $p = app(LabService::class)->mulaiProses($permintaan, $user);

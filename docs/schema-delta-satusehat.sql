@@ -12,10 +12,14 @@ ALTER TABLE mtr_pemeriksaan_lab
   ADD COLUMN nama_spesimen VARCHAR(100) NULL AFTER kode_spesimen;
 
 ALTER TABLE mtr_parameter_lab
-  ADD COLUMN kode_loinc VARCHAR(20) NULL AFTER nama_parameter,
+  ADD COLUMN bidang VARCHAR(50) NULL AFTER nama_parameter,
+  ADD COLUMN kode_loinc VARCHAR(20) NULL AFTER bidang,
   ADD COLUMN nama_loinc VARCHAR(255) NULL AFTER kode_loinc,
   ADD COLUMN satuan_ucum VARCHAR(30) NULL AFTER satuan,
   ADD COLUMN jenis_nilai ENUM('numerik','kualitatif') NOT NULL DEFAULT 'numerik' AFTER satuan_ucum;
+
+ALTER TABLE mtr_parameter_lab
+  ADD INDEX idx_mtr_parameter_lab_bidang (bidang);
 
 ALTER TABLE mtr_poli
   ADD COLUMN kode_tipe_pelayanan VARCHAR(30) NULL COMMENT 'Encounter.serviceType (lampiran terminologi)' AFTER nama,

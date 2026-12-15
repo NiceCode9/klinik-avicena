@@ -1,5 +1,6 @@
 /* AdminLTE 4 (Bootstrap 5 based) styles for the admin panel. */
 @import 'admin-lte/dist/css/adminlte.min.css';
+@import 'datatables.net-bs5/css/dataTables.bootstrap5.min.css';
 @import 'bootstrap-icons/font/bootstrap-icons.css';
 @import 'overlayscrollbars/styles/overlayscrollbars.css';
 

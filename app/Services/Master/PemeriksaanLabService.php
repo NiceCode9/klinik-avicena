@@ -60,6 +60,7 @@ class PemeriksaanLabService
     {
         $atribut = Arr::only($baris, [
             'nama_parameter',
+            'bidang',
             'kode_loinc',
             'nama_loinc',
             'satuan',
@@ -67,6 +68,8 @@ class PemeriksaanLabService
             'jenis_nilai',
             'nilai_rujukan_min',
             'nilai_rujukan_max',
+            'nilai_rujukan_min_perempuan',
+            'nilai_rujukan_max_perempuan',
             'keterangan_rujukan',
         ]);
 
@@ -100,6 +103,7 @@ class PemeriksaanLabService
         foreach ($this->barisBernama($baris) as $item) {
             $id = $item['id'] ?? null;
             $atribut = $this->atributParameter($item);
+            $atribut['bidang'] = ($atribut['bidang'] ?? null) ?: $pemeriksaan->bidang;
 
             if ($id) {
                 $parameter = ParameterLab::find($id);

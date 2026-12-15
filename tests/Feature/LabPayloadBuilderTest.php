@@ -8,7 +8,7 @@ use App\Models\Lab\Spesimen;
 use App\Models\Master\Dokter;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
-use App\Models\Master\Terminologi;
+use App\Models\Master\Snomed;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Services\SatuSehat\Payload\ServiceRequestPayloadBuilder;
@@ -156,11 +156,9 @@ test('ServiceRequest memakai dokter perujuk untuk permintaan rujukan', function 
 
 test('payload Specimen memuat SNOMED, request ServiceRequest, dan waktu pengambilan', function () {
     $data = siapkanPermintaanLab();
-    Terminologi::create([
-        'sistem' => 'snomed',
-        'kode' => '119297000',
-        'display' => 'Blood specimen',
-        'aktif' => true,
+    Snomed::create([
+        'concept_id' => '119297000',
+        'term' => 'Blood specimen',
     ]);
     $spesimen = Spesimen::create([
         'permintaan_id' => $data['permintaan']->id,
@@ -213,8 +211,8 @@ test('Specimen gagal untuk kode UNSPECIFIED, non-SNOMED, belum diambil, atau req
     expect(fn () => $builder->bangun($baris))->toThrow(PrasyaratBelumLengkapException::class, 'UNSPECIFIED');
 
     $spesimen->update(['kode_spesimen' => '119297000']);
-    expect(fn () => $builder->bangun($baris))->toThrow(PrasyaratBelumLengkapException::class, 'bukan SNOMED');
+    expect(fn () => $builder->bangun($baris))->toThrow(PrasyaratBelumLengkapException::class, 'tidak ditemukan di referensi SNOMED');
 
-    Terminologi::create(['sistem' => 'snomed', 'kode' => '119297000', 'display' => 'Blood specimen', 'aktif' => true]);
+    Snomed::create(['concept_id' => '119297000', 'term' => 'Blood specimen']);
     expect(fn () => $builder->bangun($baris))->toThrow(PrasyaratBelumLengkapException::class, 'ServiceRequest');
 });

@@ -105,10 +105,12 @@ class LabService
                 $satuan = array_key_exists('satuan', $row) && $row['satuan'] !== null
                     ? (string) $row['satuan']
                     : $parameter->satuan;
+                $jenisKelamin = $permintaan->kunjungan?->pasien?->jenis_kelamin;
+                [$minRujukan, $maxRujukan] = self::rentangUntuk($parameter, $jenisKelamin);
                 $nilaiRujukan = array_key_exists('nilai_rujukan', $row) && $row['nilai_rujukan'] !== null
                     ? (string) $row['nilai_rujukan']
-                    : $this->formatNilaiRujukan($parameter);
-                $penanda = self::tentukanPenanda($nilai, $parameter->nilai_rujukan_min, $parameter->nilai_rujukan_max);
+                    : $this->formatNilaiRujukan($parameter, $jenisKelamin);
+                $penanda = self::tentukanPenanda($nilai, $minRujukan, $maxRujukan);
 
                 $hasil = Hasil::updateOrCreate(
                     [
@@ -229,6 +231,24 @@ class LabService
         return 'normal';
     }
 
+    /**
+     * Rentang rujukan sesuai jenis kelamin pasien ('P' memakai kolom perempuan,
+     * sisi yang kosong kembali ke rentang laki-laki).
+     *
+     * @return array{0: mixed, 1: mixed}
+     */
+    public static function rentangUntuk(ParameterLab $parameter, ?string $jenisKelamin): array
+    {
+        if ($jenisKelamin === 'P') {
+            return [
+                $parameter->nilai_rujukan_min_perempuan ?? $parameter->nilai_rujukan_min,
+                $parameter->nilai_rujukan_max_perempuan ?? $parameter->nilai_rujukan_max,
+            ];
+        }
+
+        return [$parameter->nilai_rujukan_min, $parameter->nilai_rujukan_max];
+    }
+
     private function resolveDetail($sumber, array $data): PermintaanDetail
     {
         if ($sumber instanceof PermintaanDetail) {
@@ -320,10 +340,9 @@ class LabService
         throw new \InvalidArgumentException('Data hasil lab tidak valid.');
     }
 
-    private function formatNilaiRujukan(ParameterLab $parameter): ?string
+    private function formatNilaiRujukan(ParameterLab $parameter, ?string $jenisKelamin = null): ?string
     {
-        $min = $parameter->nilai_rujukan_min;
-        $max = $parameter->nilai_rujukan_max;
+        [$min, $max] = self::rentangUntuk($parameter, $jenisKelamin);
         if ($min === null && $max === null) {
             return $parameter->keterangan_rujukan;
         }

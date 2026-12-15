@@ -6,4 +6,10 @@
         title="Cari {{ strtoupper($sistem) }}">
         Cari
     </button>
+    <button type="button" class="btn btn-outline-danger btn-sm hapus-terminologi"
+        data-kode-name="{{ $kodeName }}"
+        data-display-name="{{ $displayName }}"
+        title="Kosongkan {{ strtoupper($sistem) }}">
+        &times;
+    </button>
 @endizin

@@ -76,7 +76,8 @@ erDiagram
 | `mtr_pemeriksaan_lab` | — | (kode) |
 | `mtr_parameter_lab` | — | — |
 | `mtr_pemeriksaan_lab_parameter` | `pemeriksaan_lab_id`→`mtr_pemeriksaan_lab`, `parameter_lab_id`→`mtr_parameter_lab` | (pemeriksaan_lab_id, parameter_lab_id) |
-| `mtr_terminologi` | — | (sistem, kode) |
+| `mtr_loinc_lab` | — | (code) |
+| `mtr_snomed` | — | (concept_id, term) |
 | `mtr_racikan` | — | — |
 | `mtr_racikan_bahan` | `racikan_id`→`mtr_racikan`, `obat_id`→`mtr_obat`, `satuan_id`→`mtr_satuan` | (racikan_id, obat_id) |
 | `mtr_metode_bayar` | — | (nama) |
@@ -350,6 +351,24 @@ Satu-satunya constraint `CHECK` di DB: `apt_stok_batch.jumlah_sisa >= 0`.
 - **Tabel baru**: `mtr_terminologi` (`sistem`, `kode`, `display`, `metadata`, `aktif`; unik `(sistem, kode)`; index `(sistem, aktif)` dan `(sistem, display)`).
 - **Command**: `satusehat:impor-terminologi` (CSV lokal, idempoten, filter kolom opsional).
 - Aturan app-level baru: kode LOINC/SNOMED di master lab nullable; jika diisi harus ada di `mtr_terminologi` aktif. Kode SNOMED spesimen hanya di panel/`lab_spesimen`.
+
+## Migration `2026_12_13_211428_pisah_mtr_loinc_lab_dan_mtr_snomed`
+- **Tabel baru**: `mtr_loinc_lab` (kolom `smis_ss_laboratory.csv`; unik `code`) dan `mtr_snomed` (kolom `smis_ss_snomed.csv`; unik `(concept_id, term)`).
+- **Tabel dihapus**: `mtr_terminologi`. Rollback membuat tabel lama kosong (data tidak dipulihkan).
+- **Command**: `satusehat:impor-terminologi {loinc-lab|snomed} {berkas}` — kolom tetap per CSV, idempoten. Jalankan setelah migrasi.
+- Aturan app-level: kode LOINC valid hanya bila `code_of_system = http://loinc.org`; kode SNOMED valid bila `concept_id` ada di `mtr_snomed`.
+
+## Migration `2026_12_14_150401_tambah_bidang_ke_mtr_parameter_lab`
+- **Kolom baru**: `mtr_parameter_lab.bidang varchar(50) nullable` + index `idx_mtr_parameter_lab_bidang`, sejajar dengan `mtr_pemeriksaan_lab.bidang`. Di sumber XLSX klinik nama sheet adalah bidang dan setiap baris (panel maupun parameter) membawa Bidang yang sama; di terminologi LOINC padanannya kolom Kategori/Kelompok.
+- **Backfill**: diisi dari `mtr_pemeriksaan_lab.bidang` lewat pivot. Parameter baru yang disimpan dari form panel mewarisi bidang panel bila tidak dikirim.
+
+## Migration `2026_12_14_153809_buat_mtr_loinc_answer_dan_mtr_radiologi`
+- **Tabel baru**: `mtr_loinc_answer` (referensi jawaban LOINC dari sheet Answer file terminologi resmi; unik `(kode_loinc, kode_jawaban)`; tanpa menu/UI saat ini) dan `mtr_radiologi` (master radiologi: `kode` unik, `nama`, `bidang`, `harga_umum`, `harga_bpjs`, `aktif`).
+- **Command**: `satusehat:impor-terminologi` kini menerima XLSX selain CSV (sheet Example + Answer, union antar-file per kode); `radiologi:impor` mengisi `mtr_radiologi` dari sheet Radiologi file harga; `lab:impor-master` mengimpor panel+parameter+bidang+tarif dari XLSX klinik (dengan `--dry-run`), baris yatim/kosong dan grup tanpa header panel dilewati dan dilaporkan.
+
+## Migration `2026_12_14_171456_tambah_rentang_rujukan_perempuan_ke_mtr_parameter_lab`
+- **Kolom baru**: `nilai_rujukan_min_perempuan` dan `nilai_rujukan_max_perempuan` (decimal 12,3 nullable). Kolom `nilai_rujukan_min/max` yang ada diperlakukan sebagai rentang laki-laki.
+- **Pemakaian**: `LabService` memilih rentang berdasarkan `jenis_kelamin` pasien untuk penanda otomatis dan snapshot `lab_hasil.nilai_rujukan`; sisi perempuan yang kosong kembali ke rentang laki-laki. Importer lab mengisinya dari kolom Normal Perempuan XLSX klinik.
 
 ## Migration `2026_12_09_000001_hash_dokter_dan_unique_ihs`
 - **Kolom baru**: `mtr_dokter.nik_hash` (HMAC-SHA256, nullable) + unik `nik_hash`.

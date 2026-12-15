@@ -19,6 +19,8 @@ class ParameterLab extends ModelDasar
         return [
             'nilai_rujukan_min' => 'decimal:3',
             'nilai_rujukan_max' => 'decimal:3',
+            'nilai_rujukan_min_perempuan' => 'decimal:3',
+            'nilai_rujukan_max_perempuan' => 'decimal:3',
         ];
     }
 

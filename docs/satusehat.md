@@ -80,24 +80,27 @@ Catatan Specimen: `lab_spesimen` milik `lab_permintaan`, dan satu spesimen bisa 
 
 ### 6.1 Referensi terminologi, impor, dan picker
 
-- Tabel `mtr_terminologi` menyimpan `sistem` (`kfa|loinc|snomed|ucum`), `kode`, `display`, `metadata`, `aktif`; unik `(sistem, kode)`.
-- Impor dari CSV lokal (tidak di-commit):
+- Tabel dipisah per sumber CSV (13 Des 2026, migrasi `2026_12_13_211428`):
+  `mtr_loinc_lab` mengikuti kolom `smis_ss_laboratory.csv` (unik `code`; LOINC dibedakan
+  lewat `code_of_system`) dan `mtr_snomed` mengikuti `smis_ss_snomed.csv`
+  (`concept_id`, `term`, `prop`; unik `(concept_id, term)`). `mtr_terminologi` dihapus.
+- Impor dari file lokal di `docs/csvdata/`:
   ```bash
-  # LOINC: nama Indonesia dipakai sebagai display, hanya baris code_of_system = LOINC
-  php artisan satusehat:impor-terminologi loinc docs/csvdata/smis_ss_laboratory.csv \
-    --kolom-kode=code --kolom-display=nama_pemeriksaan \
-    --kolom-filter=code_of_system --nilai-filter=http://loinc.org --sumber=SIMRS
+  # LOINC lab: union file XLSX resmi (deduplikasi per kode; sheet Answer masuk mtr_loinc_answer)
+  php artisan satusehat:impor-terminologi loinc-lab "docs/csvdata/Terminologi LOINC Laboratorium v1.1.xlsx"
+  php artisan satusehat:impor-terminologi loinc-lab "docs/csvdata/Terminologi Patologi Klinik Bagian 2.xlsx"
 
-  # SNOMED: satu baris per concept_id (sinonim digabung)
-  php artisan satusehat:impor-terminologi snomed docs/csvdata/smis_ss_snomed.csv \
-    --kolom-kode=concept_id --kolom-display=term --sumber=SIMRS
+  # SNOMED: semua sinonim per concept_id (541.157 baris)
+  php -d memory_limit=1G artisan satusehat:impor-terminologi snomed docs/csvdata/smis_ss_snomed.csv
   ```
+  Command juga tetap menerima CSV lama (`smis_ss_laboratory.csv`). Master radiologi diimpor terpisah: `php artisan radiologi:impor docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx`.
+- Menu **Master → Parameter Lab** mengelola katalog parameter bersama (termasuk bidang dan mapping LOINC/UCUM) secara manual; panel menempelkannya lewat pivot di form Pemeriksaan Lab.
 - Picker di Master Pemeriksaan Lab:
   - Panel: **LOINC panel** (`kode_loinc`, boleh kosong) + **SNOMED spesimen** (`kode_spesimen`).
   - Baris parameter: **LOINC parameter** (`parameter.*.kode_loinc`).
   - Tidak ada SNOMED di parameter; spesimen adalah properti order/sampel.
-- Validasi: kode nullable; jika diisi harus ada di `mtr_terminologi` aktif. Impor referensi harus dijalankan sebelum menyimpan kode.
-- `smis_lab_hasil.kode_snomed` adalah kode tes/prosedur, **bukan** `Specimen.type`. Jangan dipakai untuk `kode_spesimen`.
+- Validasi: kode nullable; jika diisi harus ada di `mtr_loinc_lab` (LOINC: `code_of_system` = loinc.org) atau `mtr_snomed` (`concept_id`). Impor referensi harus dijalankan sebelum menyimpan kode.
+- Kode SNOMED pada data hasil SIMRS lama adalah kode tes/prosedur, **bukan** `Specimen.type`. Jangan dipakai untuk `kode_spesimen`.
 
 ## 7. Composition (resume medis)
 

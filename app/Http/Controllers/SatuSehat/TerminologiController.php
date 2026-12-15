@@ -3,13 +3,12 @@
 namespace App\Http\Controllers\SatuSehat;
 
 use App\Http\Controllers\Controller;
-use App\Models\Master\Terminologi;
 use App\Services\SatuSehat\TerminologiService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
+use Yajra\DataTables\Facades\DataTables;
 
 class TerminologiController extends Controller implements HasMiddleware
 {
@@ -20,13 +19,12 @@ class TerminologiController extends Controller implements HasMiddleware
         ];
     }
 
-    public function cari(Request $request, TerminologiService $service): JsonResponse
+    public function cari(Request $request, TerminologiService $service)
     {
         $data = $request->validate([
-            'sistem' => ['required', Rule::in(array_keys(Terminologi::SISTEM))],
-            'q' => ['required', 'string', 'min:2', 'max:100'],
+            'sistem' => ['required', Rule::in(TerminologiService::SISTEM)],
         ]);
 
-        return response()->json($service->cari($data['sistem'], $data['q']));
+        return DataTables::of($service->query($data['sistem']))->make(true);
     }
 }
