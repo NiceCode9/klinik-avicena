@@ -39,7 +39,9 @@ class KodeTerminologi implements ValidationRule
                 'specimen' => 'SNOMED specimen',
                 default => $this->sistem,
             };
-            $fail("Kode {$value} tidak ditemukan di referensi {$label}. Jalankan impor terminologi dulu.");
+            $fail($this->sistem === 'specimen'
+                ? "Kode {$value} bukan konsep specimen SNOMED. Pilih lewat tombol Cari pada field spesimen atau kosongkan."
+                : "Kode {$value} tidak ditemukan di referensi {$label}. Jalankan impor terminologi dulu.");
         }
     }
 }

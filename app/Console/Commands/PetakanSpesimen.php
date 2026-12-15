@@ -19,6 +19,10 @@ class PetakanSpesimen extends Command
         $mode = $dryRun ? ' (dry-run, tidak ada data ditulis)' : '';
         $this->info('Pemetaan specimen lab'.$mode.': diperbarui '.$laporan['diperbarui'].', sudah sama '.$laporan['sama']);
 
+        foreach ($laporan['rincian'] as $rincian) {
+            $this->line('- '.$rincian['kode'].': '.($rincian['lama'] ?: '-').' -> '.$rincian['baru']);
+        }
+
         if ($laporan['tanpa_peta'] !== []) {
             $this->warn('Panel tanpa peta (tidak diubah): '.implode(', ', $laporan['tanpa_peta']));
         }

@@ -29,7 +29,9 @@ test('petakan specimen dry-run tidak mengubah data', function () {
     seedKonsepSpecimenUji();
     buatPanelSpecimenUji('DARAH-LENGKAP', 'Darah Lengkap', 'HEMATOLOGI');
 
-    $this->artisan('lab:petakan-spesimen', ['--dry-run' => true])->assertSuccessful();
+    $this->artisan('lab:petakan-spesimen', ['--dry-run' => true])
+        ->assertSuccessful()
+        ->expectsOutputToContain('DARAH-LENGKAP: - -> 119297000');
 
     expect(PemeriksaanLab::where('kode', 'DARAH-LENGKAP')->value('kode_spesimen'))->toBeNull();
 });
@@ -44,7 +46,9 @@ test('petakan specimen menerapkan peta bidang dan override panel secara idempote
     buatPanelSpecimenUji('PANEL-X', 'Panel X', 'TANPA_PETA');
     buatPanelSpecimenUji('CHOLESTEROL-TOTAL', 'Cholesterol Total', 'LEMAK');
 
-    $this->artisan('lab:petakan-spesimen')->assertSuccessful();
+    $this->artisan('lab:petakan-spesimen')
+        ->assertSuccessful()
+        ->expectsOutputToContain('PANEL-X');
 
     expect(PemeriksaanLab::where('kode', 'DARAH-LENGKAP')->value('kode_spesimen'))->toBe('119297000')
         ->and(PemeriksaanLab::where('kode', 'HAPUSAN-DARAH')->value('kode_spesimen'))->toBe('122551003')

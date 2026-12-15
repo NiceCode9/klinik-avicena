@@ -330,6 +330,36 @@ test('kode spesimen non-specimen ditolak meski konsepnya ada', function () {
         ->assertSessionHasErrors('kode_spesimen');
 });
 
+test('panel lama dengan kode spesimen non-specimen boleh disimpan ulang tanpa mengubah kodenya', function () {
+    Snomed::create(['concept_id' => '162550003', 'term' => 'Regularly eats 3 meals/day (finding)']);
+    Snomed::create(['concept_id' => '999002', 'term' => 'Contoh konsep lain']);
+    $panel = PemeriksaanLab::create([
+        'kode' => 'LAB-001',
+        'nama' => 'Darah Lengkap',
+        'kode_spesimen' => '162550003',
+        'nama_spesimen' => 'Regularly eats 3 meals/day (finding)',
+        'tarif' => 75000,
+    ]);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->put(route('pemeriksaan-lab.update', $panel), dataPemeriksaan([
+            'tarif' => '80000',
+            'kode_spesimen' => '162550003',
+            'nama_spesimen' => 'Regularly eats 3 meals/day (finding)',
+        ]))
+        ->assertRedirect(route('pemeriksaan-lab.index'));
+
+    expect($panel->fresh()->tarif)->toBe('80000.00')
+        ->and($panel->fresh()->kode_spesimen)->toBe('162550003');
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->put(route('pemeriksaan-lab.update', $panel), dataPemeriksaan([
+            'kode_spesimen' => '999002',
+            'nama_spesimen' => 'Contoh konsep lain',
+        ]))
+        ->assertSessionHasErrors('kode_spesimen');
+});
+
 test('urutan pivot mengikuti urutan kirim baris meski indeks tidak berurutan', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
         ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([

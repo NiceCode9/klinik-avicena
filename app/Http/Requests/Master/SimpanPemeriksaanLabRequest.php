@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Master;
 
 use App\Models\Master\ParameterLab;
+use App\Models\Master\PemeriksaanLab;
 use App\Rules\KodeTerminologi;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,6 +21,15 @@ class SimpanPemeriksaanLabRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Nilai specimen lama yang tidak berubah dilewati aturan specimen,
+        // agar panel lama tetap bisa disimpan untuk perubahan lain.
+        $panelRoute = $this->route('pemeriksaanLab');
+        $spesimenLama = $panelRoute instanceof PemeriksaanLab ? (string) $panelRoute->kode_spesimen : '';
+        $ruleSpesimen = ['nullable', 'string', 'max:30'];
+        if ((string) $this->input('kode_spesimen', '') !== $spesimenLama) {
+            $ruleSpesimen[] = new KodeTerminologi('specimen');
+        }
+
         return [
             // Unik mengikuti constraint DB: kode milik baris soft-deleted tetap terpakai.
             'kode' => [
@@ -32,7 +42,7 @@ class SimpanPemeriksaanLabRequest extends FormRequest
             'bidang' => ['nullable', 'string', 'max:50'],
             'kode_loinc' => ['nullable', 'string', 'max:20', new KodeTerminologi('loinc')],
             'nama_loinc' => ['nullable', 'string', 'max:255'],
-            'kode_spesimen' => ['nullable', 'string', 'max:30', new KodeTerminologi('specimen')],
+            'kode_spesimen' => $ruleSpesimen,
             'nama_spesimen' => ['nullable', 'string', 'max:100'],
             'tarif' => ['required', 'numeric', 'min:0'],
             'aktif' => ['boolean'],
