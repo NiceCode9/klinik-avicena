@@ -57,10 +57,13 @@ Lalu verifikasi di UI: Master → Pemeriksaan Lab, cek beberapa panel
   Pemeriksaan Lab / menu Parameter Lab. Panel pilih baris berlabel
   Permintaan atau Permintaan & Hasil; parameter pilih Hasil atau
   Permintaan & Hasil.
-- **UCUM parameter numerik (48)**: isi di menu Parameter Lab; normalisasi
-  dari satuan tampil (mis. `ng/dl` → `ng/dL`), jangan salin mentah.
-- **Satuan salah di XLSX klinik**: sampaikan ke klien (Lekosit `mg/dL`,
-  Globulin `mg/dL` → `g/dL`, Protein Total `U/L` → `g/dL`, LED `/JAMII`).
+- **UCUM parameter numerik**: selesai dipetakan massal 15 Desember 2026 via
+  `php artisan lab:petakan-ucum` (44/48 terisi; Lekosit dan 3 parameter
+  mikroskopis faeces dilewati — lihat `docs/satusehat-usulan-ucum.md`).
+  Parameter baru dari menu Parameter Lab tetap perlu diisi UCUM-nya manual.
+- **Satuan salah di XLSX klinik**: sampaikan ke klien (terutama Lekosit
+  `mg/dL`). Sebagian sudah dikoreksi di database saat pemetaan UCUM
+  (Globulin/Protein Total → `g/dL`, LED → `mm/jam`, Eosinofil → `/mm3`).
   Setelah XLSX diperbaiki, jalankan ulang
   `php artisan lab:impor-master ...` (mode `--dry-run` tersedia) untuk
   memperbarui master, lalu ulangi langkah 2–3 bila specimen berubah.

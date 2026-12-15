@@ -1,7 +1,7 @@
 # Usulan Mapping UCUM Parameter Lab
 
 Tanggal: 15 Desember 2026
-Status: **menunggu persetujuan/koreksi analis lab** — belum diterapkan ke database.
+Status: **disetujui dan diterapkan 15 Desember 2026** via `php artisan lab:petakan-ucum` (44 dari 48 parameter numerik terisi; Lekosit dan 3 parameter mikroskopis faeces dilewati sesuai catatan di bawah).
 
 Kolom `satuan` di aplikasi adalah satuan tampil apa adanya dari XLSX klinik.
 Kolom `satuan_ucum` adalah kode UCUM (case-sensitive) yang dikirim ke SATUSEHAT
@@ -91,8 +91,12 @@ untuk 48 parameter numerik berdasarkan satuan tampilnya.
 - ANA TEST (`UNITS`): nilai UCUM bergantung kit/metode assay; jangan ditebak.
 - LED (`/JAMII`) dan Eosinofil absolut (`/cmm`): typo di sumber; usulan mengikuti koreksi satuannya.
 
-## Setelah disetujui
+## Penerapan
 
-Terapkan massal ke `satuan_ucum` (script/command sekali jalan atau update dari tabel ini),
-verifikasi di menu Parameter Lab, lalu bangun ulang `docs/csvdata/navicat_lab_import.sql`.
-Parameter kualitatif (30) tidak butuh UCUM dan tidak ada di tabel ini.
+Diterapkan massal ke `satuan_ucum` lewat `php artisan lab:petakan-ucum`
+(mode `--dry-run` untuk laporan) — 44 parameter diperbarui, termasuk koreksi
+satuan tampil LED (`mm/jam`), Globulin dan Protein Total (`g/dL`), dan
+Eosinofil absolut (`/mm3`). Dilewati: Lekosit (satuan salah di sumber) dan
+3 parameter mikroskopis faeces (`/lpk`, `/lpb`). `docs/csvdata/navicat_lab_import.sql`
+sudah dibangun ulang dari hasil ini. Parameter kualitatif (30) tidak butuh UCUM
+dan tidak ada di tabel ini.
