@@ -3,6 +3,7 @@
         ? $pemeriksaanLab->parameterLab->map(fn ($p) => [
             'id' => $p->id,
             'nama_parameter' => $p->nama_parameter,
+            'bidang' => $p->bidang,
             'kode_loinc' => $p->kode_loinc,
             'nama_loinc' => $p->nama_loinc,
             'satuan' => $p->satuan,
@@ -10,6 +11,8 @@
             'jenis_nilai' => $p->jenis_nilai,
             'nilai_rujukan_min' => $p->nilai_rujukan_min,
             'nilai_rujukan_max' => $p->nilai_rujukan_max,
+            'nilai_rujukan_min_perempuan' => $p->nilai_rujukan_min_perempuan,
+            'nilai_rujukan_max_perempuan' => $p->nilai_rujukan_max_perempuan,
             'keterangan_rujukan' => $p->keterangan_rujukan,
         ])->all()
         : []);
@@ -64,8 +67,10 @@
     <div class="col-md-4 mb-3">
         <label for="kode_loinc" class="form-label">Kode LOINC (opsional)</label>
         <div class="input-group">
-            <input type="text" id="kode_loinc" name="kode_loinc" maxlength="20"
+            <input type="text" id="kode_loinc" name="kode_loinc" maxlength="20" disabled
                 class="form-control @error('kode_loinc') is-invalid @enderror"
+                value="{{ old('kode_loinc', $pemeriksaanLab->kode_loinc ?? '') }}">
+            <input type="hidden" name="kode_loinc"
                 value="{{ old('kode_loinc', $pemeriksaanLab->kode_loinc ?? '') }}">
             @include('satusehat.terminologi._tombol', [
                 'sistem' => 'loinc',
@@ -80,8 +85,10 @@
 
     <div class="col-md-8 mb-3">
         <label for="nama_loinc" class="form-label">Nama LOINC (opsional)</label>
-        <input type="text" id="nama_loinc" name="nama_loinc" maxlength="255"
+        <input type="text" id="nama_loinc" name="nama_loinc" maxlength="255" disabled
             class="form-control @error('nama_loinc') is-invalid @enderror"
+            value="{{ old('nama_loinc', $pemeriksaanLab->nama_loinc ?? '') }}">
+        <input type="hidden" name="nama_loinc"
             value="{{ old('nama_loinc', $pemeriksaanLab->nama_loinc ?? '') }}">
         @error('nama_loinc')
             <div class="invalid-feedback">{{ $message }}</div>
@@ -93,11 +100,13 @@
     <div class="col-md-4 mb-3">
         <label for="kode_spesimen" class="form-label">Kode Spesimen SNOMED (opsional)</label>
         <div class="input-group">
-            <input type="text" id="kode_spesimen" name="kode_spesimen" maxlength="30"
+            <input type="text" id="kode_spesimen" name="kode_spesimen" maxlength="30" disabled
                 class="form-control @error('kode_spesimen') is-invalid @enderror"
                 value="{{ old('kode_spesimen', $pemeriksaanLab->kode_spesimen ?? '') }}">
+            <input type="hidden" name="kode_spesimen"
+                value="{{ old('kode_spesimen', $pemeriksaanLab->kode_spesimen ?? '') }}">
             @include('satusehat.terminologi._tombol', [
-                'sistem' => 'snomed',
+                'sistem' => 'specimen',
                 'kodeName' => 'kode_spesimen',
                 'displayName' => 'nama_spesimen',
             ])
@@ -109,8 +118,10 @@
 
     <div class="col-md-8 mb-3">
         <label for="nama_spesimen" class="form-label">Nama Spesimen (opsional)</label>
-        <input type="text" id="nama_spesimen" name="nama_spesimen" maxlength="100"
+        <input type="text" id="nama_spesimen" name="nama_spesimen" maxlength="100" disabled
             class="form-control @error('nama_spesimen') is-invalid @enderror"
+            value="{{ old('nama_spesimen', $pemeriksaanLab->nama_spesimen ?? '') }}">
+        <input type="hidden" name="nama_spesimen"
             value="{{ old('nama_spesimen', $pemeriksaanLab->nama_spesimen ?? '') }}">
         @error('nama_spesimen')
             <div class="invalid-feedback">{{ $message }}</div>
@@ -170,7 +181,7 @@
                 <th style="width:110px">Rujukan Min</th>
                 <th style="width:110px">Rujukan Max</th>
                 <th style="width:200px">Keterangan</th>
-                <th style="width:70px"></th>
+                <th style="width:160px"></th>
             </tr>
         </thead>
         <tbody>
@@ -205,9 +216,23 @@
             var template = document.getElementById('template-parameter');
             var berikutnya = {{ count($baris) }};
 
+            function aturTombolGeser() {
+                var barisSemua = tabel.querySelectorAll('tr.baris-parameter');
+                barisSemua.forEach(function (baris, indeks) {
+                    var naik = baris.querySelector('.geser-naik');
+                    var turun = baris.querySelector('.geser-turun');
+                    if (naik) {
+                        naik.disabled = indeks === 0;
+                    }
+                    if (turun) {
+                        turun.disabled = indeks === barisSemua.length - 1;
+                    }
+                });
+            }
+
             document.getElementById('tambah-parameter').addEventListener('click', function () {
                 var baris = template.content.cloneNode(true);
-                baris.querySelectorAll('input, select, .pilih-terminologi').forEach(function (el) {
+                baris.querySelectorAll('input, select, .pilih-terminologi, .hapus-terminologi').forEach(function (el) {
                     if (el.name) {
                         el.name = el.name.replace('__INDEX__', berikutnya);
                     }
@@ -220,14 +245,40 @@
                 });
                 tabel.appendChild(baris);
                 berikutnya++;
+                aturTombolGeser();
             });
 
             tabel.addEventListener('click', function (event) {
-                var tombol = event.target.closest('.hapus-parameter');
-                if (tombol) {
-                    tombol.closest('tr').remove();
+                var tombolHapus = event.target.closest('.hapus-parameter');
+                if (tombolHapus) {
+                    tombolHapus.closest('tr').remove();
+                    aturTombolGeser();
+                    return;
+                }
+
+                var tombolNaik = event.target.closest('.geser-naik');
+                if (tombolNaik) {
+                    var barisNaik = tombolNaik.closest('tr');
+                    var sebelumnya = barisNaik.previousElementSibling;
+                    if (sebelumnya) {
+                        tabel.insertBefore(barisNaik, sebelumnya);
+                        aturTombolGeser();
+                    }
+                    return;
+                }
+
+                var tombolTurun = event.target.closest('.geser-turun');
+                if (tombolTurun) {
+                    var barisTurun = tombolTurun.closest('tr');
+                    var berikutnyaBaris = barisTurun.nextElementSibling;
+                    if (berikutnyaBaris) {
+                        tabel.insertBefore(berikutnyaBaris, barisTurun);
+                        aturTombolGeser();
+                    }
                 }
             });
+
+            aturTombolGeser();
         })();
     </script>
 @endpush

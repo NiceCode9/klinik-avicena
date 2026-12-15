@@ -1,8 +1,9 @@
 <?php
 
+use App\Models\Master\LoincLab;
 use App\Models\Master\ParameterLab;
 use App\Models\Master\PemeriksaanLab;
-use App\Models\Master\Terminologi;
+use App\Models\Master\Snomed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -250,10 +251,21 @@ test('pengguna dengan hak dapat menghapus pemeriksaan (soft delete) tanpa mengha
 });
 
 test('kolom LOINC, spesimen, UCUM, dan jenis nilai tersimpan', function () {
-    Terminologi::create(['sistem' => 'loinc', 'kode' => '58410-2', 'display' => 'CBC panel']);
-    Terminologi::create(['sistem' => 'loinc', 'kode' => '718-7', 'display' => 'Hemoglobin']);
-    Terminologi::create(['sistem' => 'loinc', 'kode' => '6690-2', 'display' => 'Leukocytes']);
-    Terminologi::create(['sistem' => 'snomed', 'kode' => '119297000', 'display' => 'Blood specimen']);
+    $loincLab = fn (string $code, string $display, string $nama) => LoincLab::create([
+        'kategori' => 'Hematologi',
+        'nama_pemeriksaan' => $nama,
+        'permintaan_hasil' => 'Permintaan & Hasil',
+        'code' => $code,
+        'display' => $display,
+        'timing' => 'Pt',
+        'code_of_system' => 'http://loinc.org',
+        'version_first_released' => '1.0',
+        'version_last_released' => '1.0',
+    ]);
+    $loincLab('58410-2', 'CBC panel', 'Panel CBC');
+    $loincLab('718-7', 'Hemoglobin', 'Hemoglobin');
+    $loincLab('6690-2', 'Leukocytes', 'Leukosit');
+    Snomed::create(['concept_id' => '119297000', 'term' => 'Blood specimen']);
 
     $data = dataPemeriksaan([
         'kode_loinc' => '58410-2',
@@ -307,6 +319,50 @@ test('kolom LOINC, spesimen, UCUM, dan jenis nilai tersimpan', function () {
     ]);
 });
 
+test('kode spesimen non-specimen ditolak meski konsepnya ada', function () {
+    Snomed::create(['concept_id' => '162550003', 'term' => 'Regularly eats 3 meals/day (finding)']);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([
+            'kode_spesimen' => '162550003',
+            'nama_spesimen' => 'Regularly eats 3 meals/day (finding)',
+        ]))
+        ->assertSessionHasErrors('kode_spesimen');
+});
+
+test('urutan pivot mengikuti urutan kirim baris meski indeks tidak berurutan', function () {
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([
+            'parameter' => [
+                5 => ['nama_parameter' => 'Pertama Dikirim', 'satuan' => 'g/dL', 'nilai_rujukan_min' => '1', 'nilai_rujukan_max' => '2'],
+                2 => ['nama_parameter' => 'Kedua Dikirim', 'satuan' => 'g/dL', 'nilai_rujukan_min' => '1', 'nilai_rujukan_max' => '2'],
+            ],
+        ]))
+        ->assertRedirect(route('pemeriksaan-lab.index'));
+
+    $panel = PemeriksaanLab::where('kode', 'LAB-001')->firstOrFail();
+    $urutan = $panel->parameterLab()->pluck('urutan', 'nama_parameter');
+
+    expect((int) $urutan['Pertama Dikirim'])->toBe(1)
+        ->and((int) $urutan['Kedua Dikirim'])->toBe(2);
+});
+
+test('parameter baru mewarisi bidang panel bila tidak dikirim', function () {
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
+        ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([
+            'bidang' => 'HEMATOLOGI',
+            'parameter' => [
+                ['nama_parameter' => 'Hemoglobin', 'satuan' => 'g/dL', 'nilai_rujukan_min' => '12', 'nilai_rujukan_max' => '16'],
+            ],
+        ]))
+        ->assertRedirect(route('pemeriksaan-lab.index'));
+
+    $this->assertDatabaseHas('mtr_parameter_lab', [
+        'nama_parameter' => 'Hemoglobin',
+        'bidang' => 'HEMATOLOGI',
+    ]);
+});
+
 test('kode LOINC dan SNOMED yang tidak ada di referensi ditolak', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab']))
         ->post(route('pemeriksaan-lab.store'), dataPemeriksaan([
@@ -317,4 +373,30 @@ test('kode LOINC dan SNOMED yang tidak ada di referensi ditolak', function () {
             ],
         ]))
         ->assertSessionHasErrors(['kode_loinc', 'kode_spesimen', 'parameter.0.kode_loinc']);
+});
+
+test('field kode dan nama LOINC SNOMED nonaktif dengan pembawa hidden di halaman edit', function () {
+    buatMenu('satusehat.pemetaan', 'satusehat-pemetaan.index', 'Pemetaan Terminologi');
+
+    $pemeriksaan = buatPemeriksaan();
+    lampirkanParameter($pemeriksaan, ['nama_parameter' => 'Hemoglobin']);
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'master.pemeriksaan_lab', 'satusehat.pemetaan']))
+        ->get(route('pemeriksaan-lab.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('id="kode_loinc" name="kode_loinc" maxlength="20" disabled', false)
+        ->assertSee('id="nama_loinc" name="nama_loinc" maxlength="255" disabled', false)
+        ->assertSee('id="kode_spesimen" name="kode_spesimen" maxlength="30" disabled', false)
+        ->assertSee('id="nama_spesimen" name="nama_spesimen" maxlength="100" disabled', false)
+        ->assertSee('<input type="hidden" name="kode_loinc"', false)
+        ->assertSee('<input type="hidden" name="nama_loinc"', false)
+        ->assertSee('<input type="hidden" name="kode_spesimen"', false)
+        ->assertSee('<input type="hidden" name="nama_spesimen"', false)
+        ->assertSee('name="parameter[0][kode_loinc]" maxlength="20" disabled', false)
+        ->assertSee('<input type="hidden" name="parameter[0][kode_loinc]"', false)
+        ->assertSee('id="terminologi-tabel"', false)
+        ->assertSee('hapus-terminologi', false)
+        ->assertSee('geser-naik', false)
+        ->assertSee('geser-turun', false)
+        ->assertSee('data-sistem="specimen"', false);
 });

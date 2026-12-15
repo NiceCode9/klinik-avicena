@@ -2,37 +2,29 @@
 
 namespace App\Services\SatuSehat;
 
-use App\Models\Master\Terminologi;
-use Illuminate\Support\Collection;
+use App\Models\Master\LoincLab;
+use App\Models\Master\Snomed;
+use Illuminate\Database\Eloquent\Builder;
 
 class TerminologiService
 {
-    /**
-     * @return Collection<int, Terminologi>
-     */
-    public function cari(string $sistem, string $q, int $limit = 20): Collection
-    {
-        $q = trim($q);
+    public const SISTEM = ['loinc', 'snomed', 'specimen'];
 
-        if (mb_strlen($q) < 2) {
-            return collect();
+    /**
+     * Query dasar tabel modal terminologi untuk Yajra DataTables server-side.
+     * LOINC hanya baris code_of_system LOINC; specimen hanya konsep SNOMED
+     * berterm "specimen"; urutan awal kode/konsep menaik.
+     */
+    public function query(string $sistem): Builder
+    {
+        if ($sistem === 'loinc') {
+            return LoincLab::query()->loinc()->orderBy('code');
         }
 
-        $escaped = addcslashes($q, '%_\\');
+        $query = Snomed::query()->orderBy('concept_id')->orderBy('term');
 
-        return Terminologi::query()
-            ->where('sistem', $sistem)
-            ->where('aktif', true)
-            ->where(function ($query) use ($escaped) {
-                $query->where('kode', 'like', "%{$escaped}%")
-                    ->orWhere('display', 'like', "%{$escaped}%");
-            })
-            ->orderByRaw(
-                'CASE WHEN kode = ? THEN 0 WHEN kode LIKE ? THEN 1 ELSE 2 END',
-                [$q, "{$escaped}%"],
-            )
-            ->orderBy('display')
-            ->limit($limit)
-            ->get(['kode', 'display', 'metadata']);
+        return $sistem === 'specimen'
+            ? $query->where('term', 'like', '%specimen%')
+            : $query;
     }
 }

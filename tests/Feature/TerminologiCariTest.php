@@ -1,7 +1,9 @@
 <?php
 
-use App\Models\Master\Terminologi;
+use App\Models\Master\LoincLab;
+use App\Models\Master\Snomed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 
 uses(RefreshDatabase::class);
 
@@ -11,62 +13,103 @@ beforeEach(function () {
     buatMenu('satusehat.pemetaan', 'satusehat-pemetaan.index', 'Pemetaan Terminologi');
 });
 
-test('cari mengembalikan kode sesuai sistem dan kata kunci', function () {
-    Terminologi::create(['sistem' => 'loinc', 'kode' => '718-7', 'display' => 'Hemoglobin']);
-    Terminologi::create(['sistem' => 'loinc', 'kode' => '718-8', 'display' => 'Hemoglobin A']);
-    Terminologi::create(['sistem' => 'snomed', 'kode' => '119297000', 'display' => 'Blood specimen']);
+function buatLoincLabTerminologi(array $data): LoincLab
+{
+    return LoincLab::create(array_merge([
+        'kategori' => 'Kimia klinik',
+        'nama_pemeriksaan' => 'Hemoglobin',
+        'permintaan_hasil' => 'Permintaan & Hasil',
+        'code' => '718-7',
+        'display' => 'Hemoglobin [Mass/volume] in Blood',
+        'timing' => 'Pt',
+        'code_of_system' => 'http://loinc.org',
+        'version_first_released' => '1.0',
+        'version_last_released' => '1.0',
+    ], $data));
+}
+
+function muatTabelTerminologi($test, string $sistem, string $search = ''): TestResponse
+{
+    $kolom = $sistem === 'loinc'
+        ? ['id', 'kategori', 'nama_pemeriksaan', 'permintaan_hasil', 'spesimen', 'tipe_hasil', 'satuan', 'metode_analisis', 'code', 'display', 'component', 'property', 'timing', 'system', 'scale', 'method', 'unit_of_measure', 'code_of_system', 'version_first_released', 'version_last_released']
+        : ['id', 'concept_id', 'term', 'prop'];
+
+    $params = [
+        'sistem' => $sistem,
+        'draw' => 1,
+        'start' => 0,
+        'length' => 10,
+        'search' => ['value' => $search, 'regex' => 'false'],
+        'columns' => array_merge(
+            [['data' => 'id', 'name' => 'id', 'searchable' => 'false', 'orderable' => 'false']],
+            array_map(fn ($nama) => ['data' => $nama, 'name' => $nama, 'searchable' => 'true', 'orderable' => 'true'], $kolom),
+        ),
+    ];
+
+    return $test->getJson(route('satusehat-terminologi.cari').'?'.http_build_query($params));
+}
+
+test('tabel loinc server-side hanya berisi baris LOINC dan terfilter pencarian', function () {
+    buatLoincLabTerminologi([]);
+    buatLoincLabTerminologi(['code' => '718-8', 'display' => 'Hemoglobin A', 'nama_pemeriksaan' => 'Hemoglobin A']);
+    buatLoincLabTerminologi([
+        'code' => 'X099080',
+        'display' => 'Titer [Titer] in Serum',
+        'nama_pemeriksaan' => 'Hemoglobin examination',
+        'code_of_system' => 'http://terminology.kemkes.go.id/CodeSystem/examination',
+    ]);
 
     $user = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
 
-    $this->actingAs($user)
-        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'loinc', 'q' => 'hemo']))
+    muatTabelTerminologi($this->actingAs($user), 'loinc')
         ->assertOk()
-        ->assertJsonCount(2)
-        ->assertJsonFragment(['kode' => '718-7']);
+        ->assertJsonPath('recordsTotal', 2)
+        ->assertJsonPath('recordsFiltered', 2)
+        ->assertJsonFragment(['code' => '718-7', 'nama_pemeriksaan' => 'Hemoglobin'])
+        ->assertJsonMissing(['code' => 'X099080']);
 
-    $this->actingAs($user)
-        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'snomed', 'q' => 'blood']))
+    muatTabelTerminologi($this->actingAs($user), 'loinc', '718-8')
         ->assertOk()
-        ->assertJsonCount(1)
-        ->assertJsonFragment(['kode' => '119297000']);
+        ->assertJsonPath('recordsFiltered', 1)
+        ->assertJsonFragment(['code' => '718-8']);
 });
 
-test('kode nonaktif tidak muncul', function () {
-    Terminologi::create(['sistem' => 'loinc', 'kode' => '718-7', 'display' => 'Hemoglobin']);
-    Terminologi::create(['sistem' => 'loinc', 'kode' => '999-9', 'display' => 'Hemoglobin nonaktif', 'aktif' => false]);
+test('tabel snomed server-side mencari semua sinonim per konsep', function () {
+    Snomed::create(['concept_id' => '119297000', 'term' => 'Blood specimen']);
+    Snomed::create(['concept_id' => '119297000', 'term' => 'Blood specimen NOS']);
+    Snomed::create(['concept_id' => '122575003', 'term' => 'Urine specimen']);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
-        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'loinc', 'q' => 'hemo']))
-        ->assertOk()
-        ->assertJsonCount(1)
-        ->assertJsonMissing(['kode' => '999-9']);
-});
-
-test('kata kunci minimal dua huruf dan sistem harus dikenal', function () {
     $user = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
 
-    $this->actingAs($user)
-        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'loinc', 'q' => 'h']))
-        ->assertUnprocessable();
-
-    $this->actingAs($user)
-        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'xxx', 'q' => 'hemo']))
-        ->assertUnprocessable();
+    muatTabelTerminologi($this->actingAs($user), 'snomed', 'blood')
+        ->assertOk()
+        ->assertJsonPath('recordsTotal', 3)
+        ->assertJsonPath('recordsFiltered', 2)
+        ->assertJsonFragment(['concept_id' => '119297000', 'term' => 'Blood specimen NOS']);
 });
 
-test('hasil dibatasi dua puluh', function () {
-    foreach (range(1, 25) as $i) {
-        Terminologi::create(['sistem' => 'loinc', 'kode' => "T-{$i}", 'display' => "Tes {$i}"]);
-    }
+test('sistem specimen hanya mengembalikan konsep specimen', function () {
+    Snomed::create(['concept_id' => '119297000', 'term' => 'Blood specimen']);
+    Snomed::create(['concept_id' => '162550003', 'term' => 'Regularly eats 3 meals/day (finding)']);
 
-    $this->actingAs(penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']))
-        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'loinc', 'q' => 'tes']))
+    $user = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    muatTabelTerminologi($this->actingAs($user), 'specimen')
         ->assertOk()
-        ->assertJsonCount(20);
+        ->assertJsonPath('recordsTotal', 1)
+        ->assertJsonFragment(['concept_id' => '119297000', 'term' => 'Blood specimen'])
+        ->assertJsonMissing(['concept_id' => '162550003']);
+});
+
+test('sistem harus dikenal', function () {
+    $user = penggunaDenganIzin(['dasbor', 'satusehat.pemetaan']);
+
+    muatTabelTerminologi($this->actingAs($user), 'xxx')
+        ->assertUnprocessable();
 });
 
 test('pengguna tanpa izin pemetaan ditolak', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor']))
-        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'loinc', 'q' => 'hemo']))
+        ->getJson(route('satusehat-terminologi.cari', ['sistem' => 'loinc', 'draw' => 1, 'start' => 0, 'length' => 10]))
         ->assertForbidden();
 });

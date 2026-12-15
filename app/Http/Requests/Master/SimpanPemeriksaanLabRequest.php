@@ -32,7 +32,7 @@ class SimpanPemeriksaanLabRequest extends FormRequest
             'bidang' => ['nullable', 'string', 'max:50'],
             'kode_loinc' => ['nullable', 'string', 'max:20', new KodeTerminologi('loinc')],
             'nama_loinc' => ['nullable', 'string', 'max:255'],
-            'kode_spesimen' => ['nullable', 'string', 'max:30', new KodeTerminologi('snomed')],
+            'kode_spesimen' => ['nullable', 'string', 'max:30', new KodeTerminologi('specimen')],
             'nama_spesimen' => ['nullable', 'string', 'max:100'],
             'tarif' => ['required', 'numeric', 'min:0'],
             'aktif' => ['boolean'],
@@ -43,6 +43,7 @@ class SimpanPemeriksaanLabRequest extends FormRequest
                 Rule::exists('mtr_parameter_lab', 'id')->whereNull('deleted_at'),
             ],
             'parameter.*.nama_parameter' => ['nullable', 'string', 'max:150'],
+            'parameter.*.bidang' => ['nullable', 'string', 'max:50'],
             'parameter.*.kode_loinc' => ['nullable', 'string', 'max:20', new KodeTerminologi('loinc')],
             'parameter.*.nama_loinc' => ['nullable', 'string', 'max:255'],
             'parameter.*.satuan' => ['nullable', 'string', 'max:50'],
@@ -50,6 +51,8 @@ class SimpanPemeriksaanLabRequest extends FormRequest
             'parameter.*.jenis_nilai' => ['nullable', Rule::in(['numerik', 'kualitatif'])],
             'parameter.*.nilai_rujukan_min' => ['nullable', 'numeric'],
             'parameter.*.nilai_rujukan_max' => ['nullable', 'numeric'],
+            'parameter.*.nilai_rujukan_min_perempuan' => ['nullable', 'numeric'],
+            'parameter.*.nilai_rujukan_max_perempuan' => ['nullable', 'numeric'],
             'parameter.*.keterangan_rujukan' => ['nullable', 'string', 'max:255'],
             'parameter_ids' => ['nullable', 'array'],
             'parameter_ids.*' => [
@@ -77,6 +80,16 @@ class SimpanPemeriksaanLabRequest extends FormRequest
                     $validator->errors()->add(
                         "parameter.{$posisi}.nilai_rujukan_max",
                         'Nilai rujukan maksimum tidak boleh lebih kecil dari minimum.',
+                    );
+                }
+
+                $minP = $baris['nilai_rujukan_min_perempuan'] ?? null;
+                $maxP = $baris['nilai_rujukan_max_perempuan'] ?? null;
+
+                if ($minP !== null && $minP !== '' && $maxP !== null && $maxP !== '' && (float) $maxP < (float) $minP) {
+                    $validator->errors()->add(
+                        "parameter.{$posisi}.nilai_rujukan_max_perempuan",
+                        'Nilai rujukan perempuan maksimum tidak boleh lebih kecil dari minimum.',
                     );
                 }
             }

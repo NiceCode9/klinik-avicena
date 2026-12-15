@@ -2,7 +2,8 @@
 
 namespace App\Rules;
 
-use App\Models\Master\Terminologi;
+use App\Models\Master\LoincLab;
+use App\Models\Master\Snomed;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -16,14 +17,28 @@ class KodeTerminologi implements ValidationRule
             return;
         }
 
-        $ada = Terminologi::query()
-            ->where('sistem', $this->sistem)
-            ->where('kode', (string) $value)
-            ->where('aktif', true)
-            ->exists();
+        $ada = match ($this->sistem) {
+            'loinc' => LoincLab::query()
+                ->loinc()
+                ->where('code', (string) $value)
+                ->exists(),
+            'snomed' => Snomed::query()
+                ->where('concept_id', (string) $value)
+                ->exists(),
+            'specimen' => Snomed::query()
+                ->where('concept_id', (string) $value)
+                ->where('term', 'like', '%specimen%')
+                ->exists(),
+            default => false,
+        };
 
         if (! $ada) {
-            $label = Terminologi::SISTEM[$this->sistem] ?? $this->sistem;
+            $label = match ($this->sistem) {
+                'loinc' => 'LOINC',
+                'snomed' => 'SNOMED CT',
+                'specimen' => 'SNOMED specimen',
+                default => $this->sistem,
+            };
             $fail("Kode {$value} tidak ditemukan di referensi {$label}. Jalankan impor terminologi dulu.");
         }
     }
