@@ -39,7 +39,8 @@ Dependensi:
 
 - ServiceRequest menunggu Encounter `arrived`.
 - Specimen menunggu Encounter `arrived` dan semua ServiceRequest yang tertaut.
-- `kode_spesimen` kosong/`UNSPECIFIED`/tidak ada di `mtr_terminologi` aktif → `PrasyaratBelumLengkapException`, tanpa HTTP.
+- `kode_spesimen` kosong/`UNSPECIFIED`/tidak ada sebagai `concept_id` di `mtr_snomed` → `PrasyaratBelumLengkapException`, tanpa HTTP.
+- `kode_spesimen` panel dipetakan dari bidang panel lewat `php artisan lab:petakan-spesimen` (mode `--dry-run` untuk laporan); dictionary-nya mengikuti tabel usulan di `docs/superpowers/specs/2026-12-15-snomed-mapping-lab-design.md`. Picker pada field spesimen dibatasi ke konsep SNOMED berterm "specimen", dan validasi simpan panel menolak konsep di luar itu.
 - Spesimen `menunggu_diambil`/`ditolak` tidak dikirim.
 
 ## TODO(verifikasi-resmi)
