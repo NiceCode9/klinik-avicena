@@ -53,10 +53,14 @@ Lalu verifikasi di UI: Master → Pemeriksaan Lab, cek beberapa panel
 
 ### 4. Mapping berikutnya (belum dikerjakan)
 
-- **LOINC panel (47) dan parameter (78)**: isi lewat picker di form
-  Pemeriksaan Lab / menu Parameter Lab. Panel pilih baris berlabel
-  Permintaan atau Permintaan & Hasil; parameter pilih Hasil atau
-  Permintaan & Hasil.
+- **LOINC panel dan parameter**: selesai dipetakan otomatis 15 Desember 2026
+  via `php artisan lab:petakan-loinc` — 43/47 panel dan 64/78 parameter
+  terisi (hanya kandidat yakin yang diterapkan). Manual lewat picker di form
+  Pemeriksaan Lab / menu Parameter Lab untuk sisanya: panel Faeces Lengkap,
+  Gol. Darah ABO, Waktu Pendarahan (BT), Widal; dan 14 parameter ambigu
+  (mikroskopis/sisa makanan faeces, Widal Typi/Paratypi, Eritrosit faeces,
+  Lipid Total, Waktu Pendarahan). Panel pilih baris berlabel Permintaan atau
+  Permintaan & Hasil; parameter pilih Hasil atau Permintaan & Hasil.
 - **UCUM parameter numerik**: selesai dipetakan massal 15 Desember 2026 via
   `php artisan lab:petakan-ucum` (44/48 terisi; Lekosit dan 3 parameter
   mikroskopis faeces dilewati — lihat `docs/satusehat-usulan-ucum.md`).
