@@ -1,99 +1,98 @@
-# Usulan Pemetaan UCUM Parameter Lab
+# Usulan Mapping UCUM Parameter Lab
 
 Tanggal: 15 Desember 2026
-Status: **menunggu persetujuan** — belum ada nilai yang ditulis ke database.
+Status: **menunggu persetujuan/koreksi analis lab** — belum diterapkan ke database.
 
-Sumber: 48 parameter numerik di `mtr_parameter_lab` (turunan XLSX klinik).
-UCUM adalah kode satuan standar yang dikirim ke SATUSEHAT pada
-`Observation.valueQuantity.code` (system `http://unitsofmeasure.org`).
-Kolom `satuan` di aplikasi tetap satuan tampil apa adanya; usulan ini hanya mengisi `satuan_ucum`.
+Kolom `satuan` di aplikasi adalah satuan tampil apa adanya dari XLSX klinik.
+Kolom `satuan_ucum` adalah kode UCUM (case-sensitive) yang dikirim ke SATUSEHAT
+pada `Observation.valueQuantity.code`. Tabel di bawah mengusulkan isi `satuan_ucum`
+untuk 48 parameter numerik berdasarkan satuan tampilnya.
 
-## Pemetaan per satuan sumber
+## Ringkasan keputusan per satuan
 
-| Satuan sumber | Usulan UCUM | Status |
+| Satuan di DB | Usulan UCUM | Status |
 |---|---|---|
-| `%` | `%` | Langsung |
-| `/JAMII` | `mm/h` | Koreksi typo/format |
-| `/cmm` | `/mm3` | Koreksi singkatan |
-| `/lpb` | `/{hpf}` | Perlu konfirmasi analis |
-| `/lpk` | `/{lpf}` | Perlu konfirmasi analis |
-| `/mm3` | `/mm3` | Langsung |
-| `U/L` | `U/L` | Langsung |
-| `U/ml` | `U/mL` | Koreksi huruf |
-| `UNITS` | `IU/mL (usulan)` | Perlu konfirmasi analis |
-| `g/dL` | `g/dL` | Langsung |
-| `mEq/L` | `meq/L` | Koreksi huruf |
-| `mIU/L` | `mIU/L` | Langsung |
-| `mMol/L` | `mmol/L` | Koreksi huruf |
-| `mg/dL` | `mg/dL` | Langsung |
-| `mg/dl` | `mg/dL` | Koreksi huruf |
-| `mikrogram/dl` | `ug/dL` | Koreksi kata/simbol |
-| `ng/dl` | `ng/dL` | Koreksi huruf |
-| `ng/ml` | `ng/mL` | Koreksi huruf |
-| `mg/dL` pada Lekosit | TBD `/uL` | Salah makna di sumber — nilai 4700–10300 itu hitung sel per µL, bukan mg/dL |
-| `mg/dL` pada Globulin | TBD `g/dL` | Salah makna di sumber — nilai 0.3–3.6 itu g/dL |
-| `U/L` pada Protein Total | TBD `g/dL` | Salah makna di sumber — nilai 6.6–8.7 itu g/dL |
+| `%` | `%` | Valid langsung |
+| `/JAMII` | `mm/h` | Perlu koreksi satuan dulu (typo /JAMII) |
+| `/cmm` | `/mm3` | Perlu koreksi satuan dulu (typo /cmm) |
+| `/lpb` | `—` | Perlu keputusan (tidak ada UCUM setara) |
+| `/lpk` | `—` | Perlu keputusan (tidak ada UCUM setara) |
+| `/mm3` | `/mm3` | Valid langsung |
+| `U/L` | `U/L` | Valid langsung |
+| `U/ml` | `U/mL` | Normalisasi kapitalisasi |
+| `UNITS` | `IU/mL?` | Perlu konfirmasi analis (tergantung kit/metode) |
+| `g/dL` | `g/dL` | Valid langsung |
+| `mEq/L` | `mEq/L` | Valid langsung |
+| `mIU/L` | `mIU/L` | Valid langsung |
+| `mMol/L` | `mmol/L` | Normalisasi kapitalisasi |
+| `mg/dL` | `mg/dL` | Valid langsung |
+| `mg/dl` | `mg/dL` | Normalisasi kapitalisasi |
+| `mikrogram/dl` | `ug/dL` | Normalisasi kata ke simbol |
+| `ng/dl` | `ng/dL` | Normalisasi kapitalisasi |
+| `ng/ml` | `ng/mL` | Normalisasi kapitalisasi |
 
 ## Usulan per parameter numerik
 
-| Panel | Parameter | Satuan sumber | Usulan UCUM | Status |
-|---|---|---|---|---|
-| Calcium | Calcium | `mg/dl` | `mg/dL` | Koreksi huruf |
-| Chlorida | Chlorida | `mMol/L` | `mmol/L` | Koreksi huruf |
-| Kalium | Kalium | `mEq/L` | `meq/L` | Koreksi huruf |
-| Natrium | Natrium | `mMol/L` | `mmol/L` | Koreksi huruf |
-| FT-4 (Free T-4 ) | FT-4 ( Free T - 4 ) | `ng/dl` | `ng/dL` | Koreksi huruf |
-| T3 | T3 | `ng/ml` | `ng/mL` | Koreksi huruf |
-| T4 | T4 | `mikrogram/dl` | `ug/dL` | Koreksi kata/simbol |
-| TSHS | TSHS | `mIU/L` | `mIU/L` | Langsung |
-| Serum Creatinin | Serum Creatinin | `mg/dL` | `mg/dL` | Langsung |
-| Ureum (BUN) | Ureum | `mg/dL` | `mg/dL` | Langsung |
-| Uric Acid | Uric Acid | `mg/dL` | `mg/dL` | Langsung |
-| Faeces Lengkap | Mikroskopis - Epithel | `/lpk` | `/{lpf}` | Perlu konfirmasi analis |
-| Faeces Lengkap | Mikroskopis - Eritrosit | `/lpb` | `/{hpf}` | Perlu konfirmasi analis |
-| Faeces Lengkap | Mikroskopis - Leukosit | `/lpb` | `/{hpf}` | Perlu konfirmasi analis |
-| Glucosa 2 Jam PP | Glucosa 2 Jam PP | `mg/dL` | `mg/dL` | Langsung |
-| Glucosa Puasa | Glucosa Puasa | `mg/dL` | `mg/dL` | Langsung |
-| HbA-1C | HbA-1C | `%` | `%` | Langsung |
-| Sewaktu | Sewaktu | `mg/dL` | `mg/dL` | Langsung |
-| Darah Lengkap | Hemoglobin | `g/dL` | `g/dL` | Langsung |
-| Darah Lengkap | Lekosit | `mg/dL` | `TBD: /uL setelah satuan sumber dikoreksi` | Salah makna di sumber (mg/dL tidak mungkin) |
-| Darah Lengkap | Trombosit | `/mm3` | `/mm3` | Langsung |
-| Darah Lengkap | HCT | `%` | `%` | Langsung |
-| Darah Lengkap | LED | `/JAMII` | `mm/h` | Koreksi typo/format |
-| Darah Lengkap | HITUNG JENIS - Eosinofil | `%` | `%` | Langsung |
-| Darah Lengkap | HITUNG JENIS - Basofil | `%` | `%` | Langsung |
-| Darah Lengkap | HITUNG JENIS - Neutrofil | `%` | `%` | Langsung |
-| Darah Lengkap | HITUNG JENIS - Limfosit | `%` | `%` | Langsung |
-| Darah Lengkap | HITUNG JENIS - Monosit | `%` | `%` | Langsung |
-| Eosinofil | Eosinofiil | `/cmm` | `/mm3` | Koreksi singkatan |
-| HB | Hemoglobin | `g/dL` | `g/dL` | Langsung |
-| ANA TEST | ANA TEST | `UNITS` | `IU/mL (usulan)` | Perlu konfirmasi analis |
-| Cholesterol HDL | HDL Cholesterol | `mg/dL` | `mg/dL` | Langsung |
-| Cholesterol LDL | LDL Cholesterol | `mg/dL` | `mg/dL` | Langsung |
-| Cholesterol Total | Cholesterol Total | `mg/dL` | `mg/dL` | Langsung |
-| Lipid Total | Lipid Total | `mg/dL` | `mg/dL` | Langsung |
-| Trigliserida | Trigliserida | `mg/dL` | `mg/dL` | Langsung |
-| AFP | AFP | `ng/dl` | `ng/dL` | Koreksi huruf |
-| Ca-125 | Ca-125 | `U/ml` | `U/mL` | Koreksi huruf |
-| PSA | PSA | `ng/dl` | `ng/dL` | Koreksi huruf |
-| Albumin | Albumin | `g/dL` | `g/dL` | Langsung |
-| Billirubin Total | Billirubin Total | `mg/dL` | `mg/dL` | Langsung |
-| Billirubin Total | Billirubin Direct | `mg/dL` | `mg/dL` | Langsung |
-| Billirubin Total | Billirubin Indirect | `mg/dL` | `mg/dL` | Langsung |
-| Gamma GT | Gamma GT | `U/L` | `U/L` | Langsung |
-| Globulin | Globulin | `mg/dL` | `TBD: g/dL setelah satuan sumber dikoreksi` | Salah makna di sumber (mg/dL tidak mungkin) |
-| Protein Total | Protein Total | `U/L` | `TBD: g/dL setelah satuan sumber dikoreksi` | Salah makna di sumber (U/L tidak mungkin) |
-| SGOT | SGOT | `U/L` | `U/L` | Langsung |
-| SGPT | SGPT | `U/L` | `U/L` | Langsung |
+| Parameter | Bidang | Panel | Satuan DB | Usulan UCUM | Status |
+|---|---|---|---|---|---|
+| Eosinofiil | HEMATOLOGI | Eosinofil | `/cmm` | `/mm3` | Perlu koreksi satuan dulu (typo /cmm) |
+| LED | HEMATOLOGI | Darah Lengkap | `/JAMII` | `mm/h` | Perlu koreksi satuan dulu (typo /JAMII) |
+| Mikroskopis - Eritrosit | FAECES | Faeces Lengkap | `/lpb` | `—` | Perlu keputusan (tidak ada UCUM setara) |
+| Mikroskopis - Leukosit | FAECES | Faeces Lengkap | `/lpb` | `—` | Perlu keputusan (tidak ada UCUM setara) |
+| Mikroskopis - Epithel | FAECES | Faeces Lengkap | `/lpk` | `—` | Perlu keputusan (tidak ada UCUM setara) |
+| Trombosit | HEMATOLOGI | Darah Lengkap | `/mm3` | `/mm3` | Valid langsung |
+| HbA-1C | GULA DARAH | HbA-1C | `%` | `%` | Valid langsung |
+| HCT | HEMATOLOGI | Darah Lengkap | `%` | `%` | Valid langsung |
+| HITUNG JENIS - Basofil | HEMATOLOGI | Darah Lengkap | `%` | `%` | Valid langsung |
+| HITUNG JENIS - Eosinofil | HEMATOLOGI | Darah Lengkap | `%` | `%` | Valid langsung |
+| HITUNG JENIS - Limfosit | HEMATOLOGI | Darah Lengkap | `%` | `%` | Valid langsung |
+| HITUNG JENIS - Monosit | HEMATOLOGI | Darah Lengkap | `%` | `%` | Valid langsung |
+| HITUNG JENIS - Neutrofil | HEMATOLOGI | Darah Lengkap | `%` | `%` | Valid langsung |
+| Albumin | TEST FUNGSI HATI | Albumin | `g/dL` | `g/dL` | Valid langsung |
+| Hemoglobin | HEMATOLOGI | HB | `g/dL` | `g/dL` | Valid langsung |
+| Hemoglobin | HEMATOLOGI | Darah Lengkap | `g/dL` | `g/dL` | Valid langsung |
+| Kalium | ELEKTROLIT | Kalium | `mEq/L` | `mEq/L` | Valid langsung |
+| Billirubin Direct | TEST FUNGSI HATI | Billirubin Total | `mg/dL` | `mg/dL` | Valid langsung |
+| Billirubin Indirect | TEST FUNGSI HATI | Billirubin Total | `mg/dL` | `mg/dL` | Valid langsung |
+| Billirubin Total | TEST FUNGSI HATI | Billirubin Total | `mg/dL` | `mg/dL` | Valid langsung |
+| Calcium | ELEKTROLIT | Calcium | `mg/dl` | `mg/dL` | Normalisasi kapitalisasi |
+| Cholesterol Total | LEMAK | Cholesterol Total | `mg/dL` | `mg/dL` | Valid langsung |
+| Globulin | TEST FUNGSI HATI | Globulin | `mg/dL` | `g/dL` | Koreksi satuan bersamaan (sekarang tertulis mg/dL, nilai skala g/dL) |
+| Glucosa 2 Jam PP | GULA DARAH | Glucosa 2 Jam PP | `mg/dL` | `mg/dL` | Valid langsung |
+| Glucosa Puasa | GULA DARAH | Glucosa Puasa | `mg/dL` | `mg/dL` | Valid langsung |
+| HDL Cholesterol | LEMAK | Cholesterol HDL | `mg/dL` | `mg/dL` | Valid langsung |
+| LDL Cholesterol | LEMAK | Cholesterol LDL | `mg/dL` | `mg/dL` | Valid langsung |
+| Lekosit | HEMATOLOGI | Darah Lengkap | `mg/dL` | `— (tunda)` | Satuan salah: nilai 4700–10300 berlabel mg/dL; perbaiki ke /uL dulu |
+| Lipid Total | LEMAK | Lipid Total | `mg/dL` | `mg/dL` | Valid langsung |
+| Serum Creatinin | FAAL GINJAL | Serum Creatinin | `mg/dL` | `mg/dL` | Valid langsung |
+| Sewaktu | GULA DARAH | Sewaktu | `mg/dL` | `mg/dL` | Valid langsung |
+| Trigliserida | LEMAK | Trigliserida | `mg/dL` | `mg/dL` | Valid langsung |
+| Ureum | FAAL GINJAL | Ureum (BUN) | `mg/dL` | `mg/dL` | Valid langsung |
+| Uric Acid | FAAL GINJAL | Uric Acid | `mg/dL` | `mg/dL` | Valid langsung |
+| T4 | ENDOKRINOLOGI / HORMON | T4 | `mikrogram/dl` | `ug/dL` | Normalisasi kata ke simbol |
+| TSHS | ENDOKRINOLOGI / HORMON | TSHS | `mIU/L` | `mIU/L` | Valid langsung |
+| Chlorida | ELEKTROLIT | Chlorida | `mMol/L` | `mmol/L` | Normalisasi kapitalisasi |
+| Natrium | ELEKTROLIT | Natrium | `mMol/L` | `mmol/L` | Normalisasi kapitalisasi |
+| AFP | PENANDA TUMOR | AFP | `ng/dl` | `ng/dL` | Normalisasi kapitalisasi |
+| FT-4 ( Free T - 4 ) | ENDOKRINOLOGI / HORMON | FT-4 (Free T-4 ) | `ng/dl` | `ng/dL` | Normalisasi kapitalisasi |
+| PSA | PENANDA TUMOR | PSA | `ng/dl` | `ng/dL` | Normalisasi kapitalisasi |
+| T3 | ENDOKRINOLOGI / HORMON | T3 | `ng/ml` | `ng/mL` | Normalisasi kapitalisasi |
+| Gamma GT | TEST FUNGSI HATI | Gamma GT | `U/L` | `U/L` | Valid langsung |
+| Protein Total | TEST FUNGSI HATI | Protein Total | `U/L` | `g/dL` | Koreksi satuan bersamaan (sekarang tertulis U/L, nilai skala g/dL) |
+| SGOT | TEST FUNGSI HATI | SGOT | `U/L` | `U/L` | Valid langsung |
+| SGPT | TEST FUNGSI HATI | SGPT | `U/L` | `U/L` | Valid langsung |
+| Ca-125 | PENANDA TUMOR | Ca-125 | `U/ml` | `U/mL` | Normalisasi kapitalisasi |
+| ANA TEST | IMUNO SEROLOGI | ANA TEST | `UNITS` | `IU/mL?` | Perlu konfirmasi analis (tergantung kit/metode) |
 
-## Langkah setelah disetujui
+## Catatan khusus
 
-1. Tandai baris berstatus "Perlu konfirmasi analis" dan "Salah makna di sumber" —
-   tiga satuan salah makna harus diperbaiki klien di XLSX sumber terlebih dahulu,
-   `/lpk`//`/lpb` dan `UNITS` menunggu jawaban analis.
-2. Terapkan usulan yang disetujui ke `mtr_parameter_lab.satuan_ucum`
-   (massal via script/command atau satu per satu di menu Parameter Lab).
-3. Bangun ulang `docs/csvdata/navicat_lab_import.sql` agar memuat UCUM terisi.
-4. Builder SATUSEHAT mensyaratkan UCUM untuk semua parameter numerik —
-   alur lab belum bisa dikirim sebelum langkah 2 selesai untuk parameter terkait.
+- Lekosit, Globulin, Protein Total: UCUM mengikuti satuan yang benar secara klinis, bukan yang tertulis — satuan tampilnya perlu diperbaiki di XLSX klinik dulu, lalu master diregenerasi.
+- Faeces Lengkap (Epithel `/lpk`, Eritrosit/Leukosit `/lpb`): tidak ada UCUM setara untuk hitung per lapang pandang. Pilihan: biarkan tanpa UCUM (Observation numeriknya akan gagal prasyarat di builder), ubah parameter menjadi kualitatif, atau gunakan kode anotasi — keputusan analis.
+- ANA TEST (`UNITS`): nilai UCUM bergantung kit/metode assay; jangan ditebak.
+- LED (`/JAMII`) dan Eosinofil absolut (`/cmm`): typo di sumber; usulan mengikuti koreksi satuannya.
+
+## Setelah disetujui
+
+Terapkan massal ke `satuan_ucum` (script/command sekali jalan atau update dari tabel ini),
+verifikasi di menu Parameter Lab, lalu bangun ulang `docs/csvdata/navicat_lab_import.sql`.
+Parameter kualitatif (30) tidak butuh UCUM dan tidak ada di tabel ini.
