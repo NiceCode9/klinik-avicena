@@ -50,6 +50,9 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::get('resep/create', [ResepController::class, 'create'])->name('resep.create');
     Route::post('resep', [ResepController::class, 'store'])->name('resep.store');
     Route::get('resep/riwayat', [ResepController::class, 'riwayat'])->name('resep.riwayat');
+    Route::get('resep/{resep}/edit', [ResepController::class, 'edit'])->name('resep.edit');
+    Route::put('resep/{resep}', [ResepController::class, 'update'])->name('resep.update');
+    Route::post('resep/{resep}/batalkan', [ResepController::class, 'batalkan'])->name('resep.batalkan');
     Route::get('resep/{resep}/cetak', [ResepController::class, 'cetak'])->name('resep.cetak');
     Route::get('resep/{resep}', [ResepController::class, 'show'])->name('resep.show');
 

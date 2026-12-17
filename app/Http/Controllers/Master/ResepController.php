@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Master\BatalkanResepRequest;
 use App\Http\Requests\Master\SimpanResepRequest;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class ResepController extends Controller implements HasMiddleware
 {
@@ -25,6 +27,7 @@ class ResepController extends Controller implements HasMiddleware
         return [
             new Middleware('izin:erm.resep,lihat', only: ['index', 'show', 'cetak']),
             new Middleware('izin:erm.resep,tambah', only: ['create', 'store', 'riwayat']),
+            new Middleware('izin:erm.resep,ubah', only: ['edit', 'update', 'batalkan']),
         ];
     }
 
@@ -46,26 +49,9 @@ class ResepController extends Controller implements HasMiddleware
             }
         }
 
-        $stok = $layanan->stokTersedia();
-        $obatList = Obat::with('satuan')->where('aktif', true)->orderBy('nama')->get();
-        $obatList->each(fn (Obat $obat) => $obat->stok_tersedia = $stok[$obat->id] ?? 0.0);
-        $racikanList = Racikan::with('racikanBahan.obat', 'racikanBahan.satuan')->where('aktif', true)->orderBy('nama_menu')->get();
-
         return view('master.resep.create', [
             'pemeriksaan' => $pemeriksaan,
-            'obatList' => $obatList,
-            'racikanList' => $racikanList,
-            'racikanTemplates' => $racikanList->mapWithKeys(fn (Racikan $racikan) => [
-                $racikan->id => [
-                    'nama' => $racikan->nama_menu,
-                    'bahan' => $racikan->racikanBahan->map(fn ($bahan) => [
-                        'obat_id' => $bahan->obat_id,
-                        'jumlah_bahan' => (float) $bahan->jumlah,
-                        'satuan_id' => $bahan->satuan_id,
-                    ])->values()->all(),
-                ],
-            ])->all(),
-            'satuanList' => Satuan::orderBy('nama')->get(),
+            ...$this->dataReferensi($layanan),
             'riwayat' => $pemeriksaan ? $layanan->riwayatSebelumnya($pemeriksaan) : null,
         ]);
     }
@@ -79,6 +65,56 @@ class ResepController extends Controller implements HasMiddleware
         $resep = $layanan->buatDenganItem($pemeriksaan, $request->validated('items'), $request->user());
 
         return redirect()->route('resep.show', $resep)->with('sukses', 'Resep dibuat.');
+    }
+
+    public function edit(Request $request, Resep $resep, ResepService $layanan): View
+    {
+        if (! $resep->pemeriksaan->bolehDiubahOleh($request->user())) {
+            abort(403);
+        }
+
+        $resep->load([
+            'pemeriksaan.kunjungan.pasien',
+            'pemeriksaan.poli',
+            'pemeriksaan.dokter',
+            'resepItem.resepRacikanBahan',
+        ]);
+
+        return view('master.resep.edit', [
+            'resep' => $resep,
+            ...$this->dataReferensi($layanan),
+            'itemAwal' => $layanan->payloadRiwayat($resep),
+        ]);
+    }
+
+    public function update(SimpanResepRequest $request, Resep $resep, ResepService $layanan): RedirectResponse
+    {
+        if (! $resep->pemeriksaan->bolehDiubahOleh($request->user())) {
+            abort(403);
+        }
+
+        try {
+            $layanan->perbaruiDenganItem($resep, $request->validated('items'), $request->user());
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['resep' => $e->getMessage()])->withInput();
+        }
+
+        return redirect()->route('resep.show', $resep)->with('sukses', 'Resep diperbarui.');
+    }
+
+    public function batalkan(BatalkanResepRequest $request, Resep $resep, ResepService $layanan): RedirectResponse
+    {
+        if (! $resep->pemeriksaan->bolehDiubahOleh($request->user())) {
+            abort(403);
+        }
+
+        try {
+            $layanan->batalkan($resep, $request->user(), (string) $request->validated('alasan'));
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['resep' => $e->getMessage()])->withInput();
+        }
+
+        return redirect()->route('resep.index')->with('sukses', 'Resep dibatalkan.');
     }
 
     public function riwayat(Request $request, ResepService $layanan): JsonResponse
@@ -106,7 +142,11 @@ class ResepController extends Controller implements HasMiddleware
             'resepItem.resepRacikanBahan.satuan',
         );
 
-        return view('master.resep.show', ['resep' => $resep]);
+        return view('master.resep.show', [
+            'resep' => $resep,
+            'bolehUbah' => $resep->status === 'diterbitkan'
+                && $resep->pemeriksaan->bolehDiubahOleh(request()->user()),
+        ]);
     }
 
     public function cetak(Resep $resep): View
@@ -122,5 +162,32 @@ class ResepController extends Controller implements HasMiddleware
         LogAktivitas::catat(request()->user(), 'cetak_resep', 'erm_resep', $resep->id);
 
         return view('master.resep.cetak', ['resep' => $resep]);
+    }
+
+    /**
+     * @return array{obatList: mixed, racikanList: mixed, racikanTemplates: mixed, satuanList: mixed}
+     */
+    private function dataReferensi(ResepService $layanan): array
+    {
+        $stok = $layanan->stokTersedia();
+        $obatList = Obat::with('satuan')->where('aktif', true)->orderBy('nama')->get();
+        $obatList->each(fn (Obat $obat) => $obat->stok_tersedia = $stok[$obat->id] ?? 0.0);
+        $racikanList = Racikan::with('racikanBahan.obat', 'racikanBahan.satuan')->where('aktif', true)->orderBy('nama_menu')->get();
+
+        return [
+            'obatList' => $obatList,
+            'racikanList' => $racikanList,
+            'racikanTemplates' => $racikanList->mapWithKeys(fn (Racikan $racikan) => [
+                $racikan->id => [
+                    'nama' => $racikan->nama_menu,
+                    'bahan' => $racikan->racikanBahan->map(fn ($bahan) => [
+                        'obat_id' => $bahan->obat_id,
+                        'jumlah_bahan' => (float) $bahan->jumlah,
+                        'satuan_id' => $bahan->satuan_id,
+                    ])->values()->all(),
+                ],
+            ])->all(),
+            'satuanList' => Satuan::orderBy('nama')->get(),
+        ];
     }
 }
