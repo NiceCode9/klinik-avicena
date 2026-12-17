@@ -14,6 +14,7 @@ use App\Models\Master\Racikan;
 use App\Models\Master\RacikanBahan;
 use App\Models\Master\Satuan;
 use App\Models\Registrasi\Kunjungan;
+use App\Models\Sys\LogAktivitas;
 use App\Models\User;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\ResepService;
@@ -304,6 +305,20 @@ test('ubah resep mengganti seluruh item selama diterbitkan', function () {
     expect($hasil->fresh()->resepItem)->toHaveCount(1)
         ->and($hasil->fresh()->resepItem->first()->obat_id)->toBe($obatBaru->id)
         ->and(ResepItem::where('resep_id', $resep->id)->count())->toBe(1);
+});
+
+test('ubah resep mencatat snapshot sebelum dan sesudah ke log aktivitas', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $obatBaru = buatObatKeduaUji($obat);
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [payloadItemResepUji($obat)], $user);
+
+    app(ResepService::class)->perbaruiDenganItem($resep, [payloadItemResepUji($obatBaru, 5)], $user);
+
+    $log = LogAktivitas::where('aksi', 'ubah_resep')->where('data_id', $resep->id)->latest('id')->first();
+
+    expect($log?->nilai_baru['sebelum'][0]['obat_id'])->toBe($obat->id)
+        ->and($log->nilai_baru['sesudah'][0]['obat_id'])->toBe($obatBaru->id);
 });
 
 test('ubah resep ditolak setelah divalidasi', function () {
