@@ -5,6 +5,7 @@ use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
 use App\Models\Erm\Pemeriksaan;
+use App\Models\Erm\Resep;
 use App\Models\Lab\Hasil;
 use App\Models\Lab\Permintaan;
 use App\Models\Lab\PermintaanDetail;
@@ -294,4 +295,69 @@ test('bayar menolak jumlah nol, metode tidak aktif, dan tagihan batal', function
     expect(fn () => app(PembayaranService::class)->bayar($tagihan, $tunai, '10000', $kasir))
         ->toThrow(InvalidArgumentException::class)
         ->and(Pembayaran::count())->toBe(0);
+});
+
+test('pembayaran farmasi ditolak selama resep masih aktif', function () {
+    [$kunjungan, $pemeriksaan, $kasir] = buatKunjunganPembayaran();
+    buatShiftPembayaran($kasir);
+    $tagihan = buatTagihanPembayaran($kunjungan);
+    $metode = buatMetodePembayaran();
+    Resep::factory()->create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+        'status' => 'diterbitkan',
+    ]);
+
+    expect(fn () => app(PembayaranService::class)->bayar($tagihan, $metode, '10000', $kasir))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Pembayaran::count())->toBe(0)
+        ->and($tagihan->fresh()->status)->toBe('belum_bayar');
+});
+
+test('pembayaran farmasi diterima setelah semua resep diserahkan atau batal', function () {
+    [$kunjungan, $pemeriksaan, $kasir] = buatKunjunganPembayaran();
+    buatShiftPembayaran($kasir);
+    $tagihan = buatTagihanPembayaran($kunjungan);
+    $metode = buatMetodePembayaran();
+    Resep::factory()->create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+        'status' => 'diserahkan',
+    ]);
+    Resep::factory()->create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+        'status' => 'batal',
+    ]);
+
+    $pembayaran = app(PembayaranService::class)->bayar($tagihan, $metode, $tagihan->total, $kasir);
+
+    expect($pembayaran->fresh()->tagihan->status)->toBe('lunas');
+});
+
+test('pembayaran farmasi diterima bila semua resep batal dan kunjungan tanpa resep tetap bisa dibayar', function () {
+    [$kunjungan, $pemeriksaan, $kasir] = buatKunjunganPembayaran();
+    buatShiftPembayaran($kasir);
+    $tagihan = buatTagihanPembayaran($kunjungan);
+    $metode = buatMetodePembayaran();
+    Resep::factory()->create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+        'status' => 'batal',
+    ]);
+
+    app(PembayaranService::class)->bayar($tagihan, $metode, $tagihan->total, $kasir);
+
+    expect($tagihan->fresh()->status)->toBe('lunas');
+
+    $kunjunganKedua = Kunjungan::factory()->create([
+        'jenis_kunjungan' => 'poli',
+        'status' => 'farmasi',
+        'dibuat_oleh' => $kasir->id,
+    ]);
+    $tagihanKedua = buatTagihanPembayaran($kunjunganKedua);
+
+    app(PembayaranService::class)->bayar($tagihanKedua, $metode, $tagihanKedua->total, $kasir);
+
+    expect($tagihanKedua->fresh()->status)->toBe('lunas');
 });
