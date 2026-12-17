@@ -26,6 +26,8 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::post('resep/{resep}/validasi', [ResepApotekController::class, 'validasi'])->name('apotek-resep.validasi');
     Route::post('resep/{resep}/diracik', [ResepApotekController::class, 'diracik'])->name('apotek-resep.diracik');
     Route::post('resep/{resep}/serahkan', [ResepApotekController::class, 'serahkan'])->name('apotek-resep.serahkan');
+    Route::post('resep/{resep}/batalkan-validasi', [ResepApotekController::class, 'batalkanValidasi'])->name('apotek-resep.batalkan-validasi');
+    Route::post('resep/{resep}/batalkan', [ResepApotekController::class, 'batalkan'])->name('apotek-resep.batalkan');
 
     Route::get('stok', [StokController::class, 'index'])->name('stok.index');
     Route::get('stok/{obat}', [StokController::class, 'show'])->name('stok.show');

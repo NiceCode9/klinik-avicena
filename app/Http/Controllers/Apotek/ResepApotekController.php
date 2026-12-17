@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Apotek;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Apotek\BatalkanResepRequest;
 use App\Models\Erm\Resep;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
 use App\Services\Apotek\RacikanService;
@@ -23,7 +24,7 @@ class ResepApotekController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:apotek.resep,lihat', only: ['index', 'show']),
-            new Middleware('izin:apotek.resep,ubah', only: ['validasi', 'diracik', 'serahkan']),
+            new Middleware('izin:apotek.resep,ubah', only: ['validasi', 'diracik', 'serahkan', 'batalkanValidasi', 'batalkan']),
         ];
     }
 
@@ -114,5 +115,31 @@ class ResepApotekController extends Controller implements HasMiddleware
         return redirect()
             ->route('apotek-resep.show', $resep)
             ->with('sukses', 'Obat berhasil diserahkan.');
+    }
+
+    public function batalkanValidasi(Resep $resep, Request $request, ResepApotekService $layanan): RedirectResponse
+    {
+        try {
+            $layanan->batalkanValidasi($resep, $request->user());
+        } catch (InvalidArgumentException|StokTidakCukupException|DataTerkunciException $e) {
+            return back()->withErrors(['resep' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('apotek-resep.show', $resep)
+            ->with('sukses', 'Validasi resep dibatalkan. Dokter dapat mengubah resep.');
+    }
+
+    public function batalkan(BatalkanResepRequest $request, Resep $resep, ResepApotekService $layanan): RedirectResponse
+    {
+        try {
+            $layanan->batalkan($resep, $request->user(), (string) $request->validated('alasan'));
+        } catch (InvalidArgumentException|StokTidakCukupException|DataTerkunciException $e) {
+            return back()->withErrors(['resep' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('apotek-resep.show', $resep)
+            ->with('sukses', 'Resep dibatalkan.');
     }
 }

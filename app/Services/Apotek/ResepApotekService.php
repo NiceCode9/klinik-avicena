@@ -5,6 +5,7 @@ namespace App\Services\Apotek;
 use App\Events\ResepDiserahkan;
 use App\Models\Apotek\PengeluaranResep;
 use App\Models\Apotek\StokBatch;
+use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
 use App\Models\Registrasi\Kunjungan;
@@ -266,6 +267,60 @@ class ResepApotekService
 
             return $pengeluaran;
         }, 3);
+    }
+
+    public function batalkanValidasi(Resep $resep, User $oleh): Resep
+    {
+        return DB::transaction(function () use ($resep, $oleh) {
+            $terkunci = Resep::whereKey($resep->id)->lockForUpdate()->firstOrFail();
+
+            $this->pastikanStatus($terkunci, 'divalidasi');
+
+            $pemeriksaan = Pemeriksaan::whereKey($terkunci->pemeriksaan_id)->lockForUpdate()->firstOrFail();
+
+            if ($pemeriksaan->dikunci) {
+                throw new InvalidArgumentException('Pemeriksaan sudah dikunci karena tagihan lunas. Validasi tidak dapat dibatalkan.');
+            }
+
+            $terkunci->update([
+                'status' => 'diterbitkan',
+                'apoteker_id' => null,
+                'divalidasi_pada' => null,
+            ]);
+
+            LogAktivitas::catat($oleh, 'batal_validasi_resep', 'erm_resep', $terkunci->id);
+
+            return $terkunci->refresh();
+        });
+    }
+
+    public function batalkan(Resep $resep, User $oleh, string $alasan): Resep
+    {
+        $alasan = trim($alasan);
+
+        if ($alasan === '') {
+            throw new InvalidArgumentException('Alasan pembatalan wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($resep, $oleh, $alasan) {
+            $terkunci = Resep::whereKey($resep->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($terkunci->status, ['diterbitkan', 'divalidasi'], true)) {
+                throw new InvalidArgumentException("Resep berstatus {$terkunci->status} tidak dapat dibatalkan.");
+            }
+
+            $terkunci->update(['status' => 'batal', 'catatan' => $alasan]);
+
+            LogAktivitas::catat($oleh, 'batal_resep', 'erm_resep', $terkunci->id, ['alasan' => $alasan]);
+
+            $kunjungan = $terkunci->pemeriksaan->kunjungan;
+
+            if ($this->semuaResepDiserahkan($kunjungan)) {
+                $this->statusKunjungan->sinkron($kunjungan, $oleh);
+            }
+
+            return $terkunci->refresh();
+        });
     }
 
     /**

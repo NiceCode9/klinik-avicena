@@ -305,3 +305,16 @@ test('pengguna hanya lihat tidak bisa konfirmasi selesai diracik', function () {
         ->post(route('apotek-resep.diracik', $resep))
         ->assertForbidden();
 });
+
+test('halaman detail resep farmasi menampilkan tombol batalkan validasi pada resep divalidasi', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resepDivalidasi = buatResepApotekUi($pemeriksaan, $dokterUser, [['obat_id' => $obat->id, 'jumlah' => 1]]);
+    app(ResepApotekService::class)->validasi($resepDivalidasi, $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('apotek-resep.show', $resepDivalidasi))
+        ->assertOk()
+        ->assertSee('Batalkan Validasi');
+});

@@ -532,3 +532,66 @@ test('kunjungan disinkronkan saat resep lain dibatalkan', function () {
 
     expect($kunjungan->fresh()->status)->toBe('farmasi');
 });
+
+test('batalkan validasi mengembalikan resep ke diterbitkan dan membersihkan apoteker', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '10', '10000');
+    $resepDivalidasi = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 1],
+    ]);
+
+    $hasil = app(ResepApotekService::class)->batalkanValidasi($resepDivalidasi, $user);
+
+    expect($hasil->status)->toBe('diterbitkan')
+        ->and($hasil->apoteker_id)->toBeNull()
+        ->and($hasil->divalidasi_pada)->toBeNull();
+});
+
+test('batalkan validasi ditolak bila pemeriksaan sudah dikunci', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '10', '10000');
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 1],
+    ]);
+    $pemeriksaan->update(['dikunci' => true]);
+
+    expect(fn () => app(ResepApotekService::class)->batalkanValidasi($resep, $user))
+        ->toThrow(InvalidArgumentException::class, 'Pemeriksaan sudah dikunci karena tagihan lunas. Validasi tidak dapat dibatalkan.')
+        ->and($resep->fresh()->status)->toBe('divalidasi');
+});
+
+test('batal farmasi dari divalidasi menyimpan alasan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '10', '10000');
+    $resepDivalidasi = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 1],
+    ]);
+
+    $hasil = app(ResepApotekService::class)->batalkan($resepDivalidasi, $user, 'Stok habis, resep diganti');
+
+    expect($hasil->status)->toBe('batal')
+        ->and($hasil->catatan)->toBe('Stok habis, resep diganti');
+});
+
+test('batal farmasi ditolak dari diracik dan diserahkan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    buatBatchApotek($obat, '10', '10000');
+    $resep = buatResepSiapSerah($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 1],
+    ]);
+
+    $resep->update(['status' => 'diracik']);
+
+    expect(fn () => app(ResepApotekService::class)->batalkan($resep, $user, 'Salah resep'))
+        ->toThrow(InvalidArgumentException::class, 'Resep berstatus diracik tidak dapat dibatalkan.');
+
+    $resep->update(['status' => 'diserahkan']);
+
+    expect(fn () => app(ResepApotekService::class)->batalkan($resep, $user, 'Salah resep'))
+        ->toThrow(InvalidArgumentException::class, 'Resep berstatus diserahkan tidak dapat dibatalkan.')
+        ->and($resep->fresh()->status)->toBe('diserahkan');
+});
