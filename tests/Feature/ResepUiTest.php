@@ -425,3 +425,97 @@ test('form e-resep menganggap kartu awal kosong meski select default terisi', fu
         ->assertSee("if (el.type === 'hidden')", false)
         ->assertSee("return el.value !== '';", false);
 });
+
+function payloadUjiResepUi(Obat $obat, int $jumlah = 10): array
+{
+    return [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => $jumlah,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ];
+}
+
+function buatResepTerbitUntukUi(Pemeriksaan $pemeriksaan, Obat $obat, User $oleh): Resep
+{
+    return app(ResepService::class)->buatDenganItem($pemeriksaan, [payloadUjiResepUi($obat)], $oleh);
+}
+
+test('dokter pemilik dapat membuka form ubah resep diterbitkan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $this->actingAs($user)->get(route('resep.edit', $resep))
+        ->assertOk()
+        ->assertSee('Paracetamol');
+});
+
+test('dokter lain tidak dapat mengubah resep', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $dokterLain = Dokter::factory()->create();
+    $userLain = penggunaDenganIzin(['dasbor', 'erm.resep'], ['dokter_id' => $dokterLain->id]);
+
+    $this->actingAs($userLain)->get(route('resep.edit', $resep))->assertForbidden();
+    $this->actingAs($userLain)->put(route('resep.update', $resep), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'items' => [payloadUjiResepUi($obat, 3)],
+    ])->assertForbidden();
+    $this->actingAs($userLain)->post(route('resep.batalkan', $resep), ['alasan' => 'Salah dosis'])
+        ->assertForbidden();
+
+    expect($resep->fresh()->status)->toBe('diterbitkan')
+        ->and($resep->fresh()->resepItem->first()->jumlah)->toBe('10.00');
+});
+
+test('update resep meneruskan item baru ke layanan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $obatBaru = Obat::create([
+        'kode' => 'OBT-002',
+        'nama' => 'Ibuprofen',
+        'kategori_obat_id' => $obat->kategori_obat_id,
+        'satuan_id' => $obat->satuan_id,
+        'golongan' => 'bebas_terbatas',
+        'aktif' => true,
+    ]);
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $this->actingAs($user)->put(route('resep.update', $resep), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'items' => [payloadUjiResepUi($obatBaru, 5)],
+    ])->assertRedirect(route('resep.show', $resep));
+
+    expect($resep->fresh()->resepItem)->toHaveCount(1)
+        ->and($resep->fresh()->resepItem->first()->obat_id)->toBe($obatBaru->id);
+});
+
+test('ubah resep ditolak pada pemeriksaan terkunci', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $pemeriksaan->update(['dikunci' => true]);
+
+    $this->actingAs($user)->get(route('resep.edit', $resep))->assertForbidden();
+    $this->actingAs($user)->put(route('resep.update', $resep), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'items' => [payloadUjiResepUi($obat, 3)],
+    ])->assertForbidden();
+    $this->actingAs($user)->post(route('resep.batalkan', $resep), ['alasan' => 'Salah dosis'])
+        ->assertForbidden();
+
+    expect($resep->fresh()->status)->toBe('diterbitkan');
+});
+
+test('batalkan resep dokter menyimpan alasan dan kembali ke daftar', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $this->actingAs($user)->post(route('resep.batalkan', $resep), ['alasan' => 'Salah dosis'])
+        ->assertRedirect(route('resep.index'));
+
+    expect($resep->fresh()->status)->toBe('batal')
+        ->and($resep->fresh()->catatan)->toBe('Salah dosis');
+});

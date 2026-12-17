@@ -57,9 +57,20 @@
                 </tbody>
             </table>
 
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
                 <a href="{{ route('resep.index') }}" class="btn btn-secondary">Kembali</a>
                 <a href="{{ route('resep.cetak', $resep) }}" class="btn btn-primary" target="_blank">Cetak Resep</a>
+                @if ($bolehUbah ?? false)
+                    <a href="{{ route('resep.edit', $resep) }}" class="btn btn-warning">Ubah Resep</a>
+                    <form method="post" action="{{ route('resep.batalkan', $resep) }}"
+                        class="d-flex gap-2 align-items-center"
+                        onsubmit="return confirm('Batalkan resep ini?');">
+                        @csrf
+                        <input type="text" name="alasan" class="form-control" style="min-width: 220px"
+                            placeholder="Alasan pembatalan" maxlength="255" required>
+                        <button type="submit" class="btn btn-danger">Batalkan Resep</button>
+                    </form>
+                @endif
             </div>
         </div>
     </div>
