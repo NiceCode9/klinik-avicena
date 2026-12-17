@@ -271,3 +271,75 @@ test('nama rute diisi otomatis dari kode rute', function () {
 
     expect($item->nama_rute)->toBe('Oral');
 });
+
+function payloadItemResepUji(Obat $obat, int $jumlah = 10): array
+{
+    return [
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => $jumlah,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ];
+}
+
+function buatObatKeduaUji(Obat $acuan): Obat
+{
+    return Obat::create([
+        'kode' => 'OBT-002',
+        'nama' => 'Ibuprofen',
+        'kategori_obat_id' => $acuan->kategori_obat_id,
+        'satuan_id' => $acuan->satuan_id,
+        'golongan' => 'bebas_terbatas',
+        'aktif' => true,
+    ]);
+}
+
+test('ubah resep mengganti seluruh item selama diterbitkan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $obatBaru = buatObatKeduaUji($obat);
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [payloadItemResepUji($obat)], $user);
+
+    $hasil = app(ResepService::class)->perbaruiDenganItem($resep, [payloadItemResepUji($obatBaru, 5)], $user);
+
+    expect($hasil->fresh()->resepItem)->toHaveCount(1)
+        ->and($hasil->fresh()->resepItem->first()->obat_id)->toBe($obatBaru->id)
+        ->and(ResepItem::where('resep_id', $resep->id)->count())->toBe(1);
+});
+
+test('ubah resep ditolak setelah divalidasi', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [payloadItemResepUji($obat)], $user);
+    $resep->update(['status' => 'divalidasi']);
+
+    expect(fn () => app(ResepService::class)->perbaruiDenganItem($resep, [payloadItemResepUji($obat, 3)], $user))
+        ->toThrow(InvalidArgumentException::class, 'Resep tidak dapat diubah setelah divalidasi.')
+        ->and($resep->fresh()->resepItem)->toHaveCount(1);
+});
+
+test('batal resep dokter hanya dari diterbitkan dan menyimpan alasan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [payloadItemResepUji($obat)], $user);
+
+    $hasil = app(ResepService::class)->batalkan($resep, $user, 'Salah dosis, diganti resep baru');
+
+    expect($hasil->status)->toBe('batal')
+        ->and($hasil->catatan)->toBe('Salah dosis, diganti resep baru');
+});
+
+test('batal resep dokter ditolak setelah divalidasi dan tanpa alasan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [payloadItemResepUji($obat)], $user);
+
+    expect(fn () => app(ResepService::class)->batalkan($resep, $user, '   '))
+        ->toThrow(InvalidArgumentException::class, 'Alasan pembatalan wajib diisi.')
+        ->and($resep->fresh()->status)->toBe('diterbitkan');
+
+    $resep->update(['status' => 'divalidasi']);
+
+    expect(fn () => app(ResepService::class)->batalkan($resep, $user, 'Salah dosis'))
+        ->toThrow(InvalidArgumentException::class, 'Resep berstatus divalidasi tidak dapat dibatalkan.')
+        ->and($resep->fresh()->status)->toBe('divalidasi');
+});

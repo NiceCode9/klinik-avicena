@@ -13,6 +13,7 @@ use App\Models\Master\Racikan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
+use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Support\Facades\DB;
 
 class ResepService
@@ -28,6 +29,8 @@ class ResepService
         'IV' => 'Intravena',
         'SC' => 'Subkutan',
     ];
+
+    public function __construct(private StatusKunjunganService $statusKunjungan) {}
 
     public function buatResep(Pemeriksaan $pemeriksaan, User $oleh): Resep
     {
@@ -138,6 +141,66 @@ class ResepService
             LogAktivitas::catat($oleh, 'tambah_item_resep', 'erm_resep_item', $item->id);
 
             return $item->fresh();
+        });
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    public function perbaruiDenganItem(Resep $resep, array $items, User $oleh): Resep
+    {
+        return DB::transaction(function () use ($resep, $items, $oleh) {
+            $terkunci = Resep::whereKey($resep->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'diterbitkan') {
+                throw new \InvalidArgumentException('Resep tidak dapat diubah setelah divalidasi.');
+            }
+
+            if ($items === []) {
+                throw new \InvalidArgumentException('Resep wajib memiliki minimal satu item.');
+            }
+
+            $terkunci->resepItem()->delete();
+
+            foreach ($items as $item) {
+                $this->tambahItem($terkunci, $item, $oleh);
+            }
+
+            LogAktivitas::catat($oleh, 'ubah_resep', 'erm_resep', $terkunci->id);
+
+            return $terkunci->fresh(['resepItem.resepRacikanBahan']);
+        });
+    }
+
+    public function batalkan(Resep $resep, User $oleh, string $alasan): Resep
+    {
+        $alasan = trim($alasan);
+
+        if ($alasan === '') {
+            throw new \InvalidArgumentException('Alasan pembatalan wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($resep, $oleh, $alasan) {
+            $terkunci = Resep::whereKey($resep->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'diterbitkan') {
+                throw new \InvalidArgumentException("Resep berstatus {$terkunci->status} tidak dapat dibatalkan.");
+            }
+
+            $terkunci->update(['status' => 'batal', 'catatan' => $alasan]);
+
+            LogAktivitas::catat($oleh, 'batal_resep', 'erm_resep', $terkunci->id, ['alasan' => $alasan]);
+
+            $kunjungan = $terkunci->pemeriksaan->kunjungan;
+            $semuaSelesai = ! Resep::whereHas('pemeriksaan', fn ($q) => $q->where('kunjungan_id', $kunjungan->id))
+                ->whereNotIn('status', ['diserahkan', 'batal'])
+                ->exists();
+
+            if ($semuaSelesai) {
+                $this->statusKunjungan->sinkron($kunjungan, $oleh);
+            }
+
+            return $terkunci->refresh();
         });
     }
 
