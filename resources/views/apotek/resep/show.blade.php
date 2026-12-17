@@ -63,6 +63,12 @@
                     <div class="text-muted small">Diserahkan</div>
                     <div>{{ $resep->diserahkan_pada?->format('d-m-Y H:i') ?? '-' }}</div>
                 </div>
+                @if ($resep->status === 'batal' && $resep->catatan)
+                    <div class="col-md-12">
+                        <div class="text-muted small">Alasan Pembatalan</div>
+                        <div>{{ $resep->catatan }}</div>
+                    </div>
+                @endif
             </div>
         </div>
         @if (in_array($resep->status, ['diterbitkan', 'divalidasi', 'diracik'], true))
@@ -84,6 +90,27 @@
                             <button type="submit" class="btn btn-success">Serahkan Obat</button>
                         </form>
                     @endif
+                </div>
+            @endizin
+        @endif
+        @if (in_array($resep->status, ['diterbitkan', 'divalidasi'], true))
+            @izin('apotek.resep', 'ubah')
+                <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
+                    @if ($resep->status === 'divalidasi')
+                        <form method="post" action="{{ route('apotek-resep.batalkan-validasi', $resep) }}"
+                            onsubmit="return confirm('Batalkan validasi resep ini? Dokter dapat mengubahnya kembali.');">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-warning">Batalkan Validasi</button>
+                        </form>
+                    @endif
+                    <form method="post" action="{{ route('apotek-resep.batalkan', $resep) }}"
+                        class="d-flex gap-2 align-items-center"
+                        onsubmit="return confirm('Batalkan resep ini?');">
+                        @csrf
+                        <input type="text" name="alasan" class="form-control" style="min-width: 220px"
+                            placeholder="Alasan pembatalan" maxlength="255" required>
+                        <button type="submit" class="btn btn-outline-danger">Batalkan Resep</button>
+                    </form>
                 </div>
             @endizin
         @endif
