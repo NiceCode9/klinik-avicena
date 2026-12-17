@@ -6,6 +6,7 @@ use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
 use App\Models\Erm\Pemeriksaan;
+use App\Models\Erm\Resep;
 use App\Models\Master\MetodeBayar;
 use App\Models\Sys\LogAktivitas;
 use App\Models\User;
@@ -48,6 +49,19 @@ class PembayaranService
 
             if ($terkunci->status === 'batal') {
                 throw new InvalidArgumentException('Tagihan yang dibatalkan tidak dapat dibayar.');
+            }
+
+            if ($terkunci->jenis === 'farmasi' && $terkunci->kunjungan_id !== null) {
+                $resepAktif = Resep::whereHas('pemeriksaan',
+                    fn ($q) => $q->where('kunjungan_id', $terkunci->kunjungan_id))
+                    ->whereNotIn('status', ['diserahkan', 'batal'])
+                    ->exists();
+
+                if ($resepAktif) {
+                    throw new InvalidArgumentException(
+                        'Masih ada resep yang belum diserahkan atau dibatalkan. Selesaikan proses farmasi sebelum pembayaran.'
+                    );
+                }
             }
 
             if (! $metode->aktif) {
