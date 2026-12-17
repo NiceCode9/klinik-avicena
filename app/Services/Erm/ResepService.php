@@ -160,15 +160,22 @@ class ResepService
                 throw new \InvalidArgumentException('Resep wajib memiliki minimal satu item.');
             }
 
+            $sebelum = $this->payloadRiwayat($terkunci->load('resepItem.resepRacikanBahan'));
+
             $terkunci->resepItem()->delete();
 
             foreach ($items as $item) {
                 $this->tambahItem($terkunci, $item, $oleh);
             }
 
-            LogAktivitas::catat($oleh, 'ubah_resep', 'erm_resep', $terkunci->id);
+            $hasil = $terkunci->fresh(['resepItem.resepRacikanBahan']);
 
-            return $terkunci->fresh(['resepItem.resepRacikanBahan']);
+            LogAktivitas::catat($oleh, 'ubah_resep', 'erm_resep', $terkunci->id, [
+                'sebelum' => $sebelum,
+                'sesudah' => $this->payloadRiwayat($hasil),
+            ]);
+
+            return $hasil;
         });
     }
 
