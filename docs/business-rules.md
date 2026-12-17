@@ -59,6 +59,7 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 
 ## 6. e-Resep
 - Status: `diterbitkan → divalidasi → diracik (jika ada racikan) → diserahkan | batal`.
+- Perubahan/pembatalan (D56): dokter pemeriksa dapat mengganti seluruh item dan membatalkan resep (alasan wajib, disimpan di `catatan`) selama `diterbitkan` dan pemeriksaan belum dikunci. Apoteker dapat membatalkan validasi (`divalidasi → diterbitkan`, ditolak bila pemeriksaan sudah dikunci) atau membatalkan langsung dari `diterbitkan`/`divalidasi` dengan alasan. `diracik` dan `diserahkan` tidak dapat diubah/dibatalkan lewat jalur ini.
 - Item `jenis = reguler` wajib `obat_id`; item `racikan` wajib punya bahan di `erm_resep_racikan_bahan` (bisa disalin dari template `mtr_racikan`).
 - Validasi apoteker memeriksa ketersediaan stok (hanya batch belum kedaluwarsa).
 - Item wajib memuat dosis terstruktur (`dosis`, `satuan_dosis`, `frekuensi`, `periode`, `satuan_periode`, `kode_rute`, `lama_hari`); `aturan_pakai` teks tetap disimpan untuk tampilan.
@@ -156,6 +157,7 @@ Header `apt_opname` (`draf | final | batal`), detail per batch: `stok_sistem`, `
 - Tunai atau transfer. Transfer wajib `nama_bank` dan `nama_pengirim`; `no_referensi` = ID transfer opsional.
 - Metode bayar dianggap transfer bila `nama` mengandung kata `transfer` (tanpa membedakan huruf besar/kecil); metode lain dihitung tunai di rekap shift dan setoran dokter.
 - Pembayaran hanya boleh saat kasir punya shift terbuka (D38). Setiap pembayaran menyimpan `shift_id` dan `kasir_id`.
+- Pembayaran tagihan farmasi kunjungan poli ditolak selama masih ada resep berstatus di luar `diserahkan`/`batal` (D56); tagihan lab dan penjualan umum tidak terpengaruh.
 - Tagihan `lunas` ketika Σ pembayaran ≥ total. Pembayaran pada tagihan lunas ditolak.
 
 ### 9.4 Penguncian dan status
