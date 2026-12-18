@@ -63,15 +63,15 @@ test('faktur, detail, batch, dan mutasi tersimpan dalam satu transaksi', functio
 
     $batchA = StokBatch::where('obat_id', $obatA->id)->sole();
 
-    expect($batchA->jumlah_masuk)->toBe('10.00')
-        ->and($batchA->jumlah_sisa)->toBe('10.00')
+    expect($batchA->jumlah_masuk)->toBe('10.000')
+        ->and($batchA->jumlah_sisa)->toBe('10.000')
         ->and($batchA->harga_beli)->toBe('10000.00');
 
     $mutasi = MutasiStok::where('stok_batch_id', $batchA->id)->sole();
 
     expect($mutasi->jenis_mutasi)->toBe('penerimaan')
-        ->and($mutasi->jumlah)->toBe('10.00')
-        ->and($mutasi->saldo_setelah)->toBe('10.00')
+        ->and($mutasi->jumlah)->toBe('10.000')
+        ->and($mutasi->saldo_setelah)->toBe('10.000')
         ->and($mutasi->referensi_tipe)->toBe('apt_penerimaan_detail')
         ->and($mutasi->referensi_id)->toBe($batchA->penerimaan_detail_id)
         ->and($mutasi->dibuat_oleh)->toBe($oleh->id);

@@ -138,7 +138,7 @@ test('stokPerItem hanya menjumlahkan batch belum kedaluwarsa', function () {
 
     $stok = app(ResepApotekService::class)->stokPerItem($resep);
 
-    expect($stok[$obat->id])->toBe('7.00');
+    expect($stok[$obat->id])->toBe('7.000');
 });
 
 test('validasi mengubah status dan mencatat apoteker', function () {
@@ -154,7 +154,7 @@ test('validasi mengubah status dan mencatat apoteker', function () {
     expect($hasil->status)->toBe('divalidasi')
         ->and($hasil->apoteker_id)->toBe($user->id)
         ->and($hasil->divalidasi_pada)->not->toBeNull()
-        ->and(StokBatch::first()->jumlah_sisa)->toBe('10.00');
+        ->and(StokBatch::first()->jumlah_sisa)->toBe('10.000');
 });
 
 test('validasi menolak stok kurang tanpa mengubah status', function () {
@@ -261,7 +261,7 @@ test('stokPerItem menyertakan obat bahan racikan', function () {
         'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 3, 'satuan_id' => $obat->satuan_id]],
     ]]);
 
-    expect(app(ResepApotekService::class)->stokPerItem($resep)[$obat->id])->toBe('7.00');
+    expect(app(ResepApotekService::class)->stokPerItem($resep)[$obat->id])->toBe('7.000');
 });
 
 test('validasi menolak racikan tanpa bahan', function () {

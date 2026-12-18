@@ -6,7 +6,7 @@
 <div class="row g-2">
     <div class="col-md-2">
         <label class="form-label">{{ $labelJumlah }}</label>
-        <input type="number" step="0.01" min="0.01" required class="form-control"
+        <input type="number" step="0.001" min="0.001" required class="form-control"
             name="items[{{ $index }}][jumlah]" value="{{ $item['jumlah'] ?? '' }}" data-field="jumlah">
     </div>
     <div class="col-md-2">

@@ -199,14 +199,14 @@ class OpnameService
 
                 $sistem = (string) $batch->jumlah_sisa;
                 $fisik = (string) $baris->stok_fisik;
-                $selisih = bcsub($fisik, $sistem, 2);
+                $selisih = bcsub($fisik, $sistem, 3);
 
                 $baris->update([
                     'stok_sistem' => $sistem,
                     'selisih' => $selisih,
                 ]);
 
-                if (bccomp($selisih, '0', 2) !== 0) {
+                if (bccomp($selisih, '0', 3) !== 0) {
                     $this->stok->sesuaikan($batch, $fisik, $terkunci, $oleh);
                 }
             }
@@ -250,7 +250,7 @@ class OpnameService
 
             $fisik = (string) $item['stok_fisik'];
 
-            if (bccomp($fisik, '0', 2) < 0) {
+            if (bccomp($fisik, '0', 3) < 0) {
                 throw new InvalidArgumentException('Stok fisik tidak boleh negatif.');
             }
 

@@ -58,6 +58,8 @@ Perbarui file ini setiap ada keputusan baru. Agen AI wajib memeriksanya sebelum 
 
 | D56 | Resep dapat diubah/dibatalkan sebelum diracik: dokter selama `diterbitkan` dan pemeriksaan belum dikunci; apoteker dapat membatalkan validasi (ditolak bila pemeriksaan dikunci) atau membatalkan langsung dari `diterbitkan`/`divalidasi` dengan alasan wajib. Pembayaran tagihan farmasi ditolak selama masih ada resep aktif. | Keputusan pemilik 17 Des 2026: gerbang tetap validasi apoteker (opsi A), bukan kunci resep oleh dokter ala SIMRS RS; penjaga pembayaran menutup jebakan pembayaran mendahului penyerahan |
 
+| D57 | Semua kuantitas obat disamakan ke presisi 3 desimal: migration melebarkan kolom jumlah 12,2 → 12,3 (lossless), `StokService` dan hitung kuantitas service lain memakai skala 3, cast model dan input form diselaraskan; uang tetap 2 desimal. | Keputusan pemilik 18 Des 2026 (poin 4): skema awal memang 3 desimal untuk bahan racikan, tetapi stok 2 desimal memotongnya diam-diam |
+
 ## Pertanyaan terbuka (tanyakan ke pemilik proyek sebelum implementasi final)
 | # | Pertanyaan | Default sementara |
 |---|---|---|

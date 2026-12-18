@@ -200,7 +200,7 @@ class ReturSupplierService
         $baris = collect($detail)
             ->filter(fn ($item) => isset($item['jumlah'])
                 && $item['jumlah'] !== ''
-                && bccomp((string) $item['jumlah'], '0', 2) > 0)
+                && bccomp((string) $item['jumlah'], '0', 3) > 0)
             ->values();
 
         if ($baris->isEmpty()) {
@@ -227,7 +227,7 @@ class ReturSupplierService
                 throw new InvalidArgumentException('Batch bukan bagian dari faktur yang dipilih.');
             }
 
-            if (bccomp((string) $item['jumlah'], (string) $batch->jumlah_sisa, 2) > 0) {
+            if (bccomp((string) $item['jumlah'], (string) $batch->jumlah_sisa, 3) > 0) {
                 throw new InvalidArgumentException("Jumlah retur {$batch->obat->nama} melebihi sisa batch.");
             }
 

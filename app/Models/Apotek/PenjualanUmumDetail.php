@@ -13,7 +13,7 @@ class PenjualanUmumDetail extends ModelDasar
     protected function casts(): array
     {
         return [
-            'jumlah' => 'decimal:2',
+            'jumlah' => 'decimal:3',
             'harga_satuan' => 'decimal:2',
             'subtotal' => 'decimal:2',
         ];

@@ -34,7 +34,7 @@ class Obat extends ModelDasar
     {
         return [
             'margin_persen' => 'decimal:2',
-            'stok_minimum' => 'decimal:2',
+            'stok_minimum' => 'decimal:3',
             'aktif' => 'boolean',
         ];
     }

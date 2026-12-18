@@ -466,7 +466,7 @@ test('dokter lain tidak dapat mengubah resep', function () {
         ->assertForbidden();
 
     expect($resep->fresh()->status)->toBe('diterbitkan')
-        ->and($resep->fresh()->resepItem->first()->jumlah)->toBe('10.00');
+        ->and($resep->fresh()->resepItem->first()->jumlah)->toBe('10.000');
 });
 
 test('update resep meneruskan item baru ke layanan', function () {

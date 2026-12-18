@@ -16,8 +16,8 @@ class StokBatch extends ModelDasar
         return [
             'tanggal_kedaluwarsa' => 'date',
             'harga_beli' => 'decimal:2',
-            'jumlah_masuk' => 'decimal:2',
-            'jumlah_sisa' => 'decimal:2',
+            'jumlah_masuk' => 'decimal:3',
+            'jumlah_sisa' => 'decimal:3',
         ];
     }
 

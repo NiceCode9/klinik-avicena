@@ -89,7 +89,7 @@
 
     <div class="col-md-4 mb-3">
         <label for="stok_minimum" class="form-label">Stok Minimum</label>
-        <input type="number" id="stok_minimum" name="stok_minimum" min="0" step="0.01"
+        <input type="number" id="stok_minimum" name="stok_minimum" min="0" step="0.001"
             class="form-control @error('stok_minimum') is-invalid @enderror"
             value="{{ old('stok_minimum', $obat->stok_minimum ?? 0) }}">
         @error('stok_minimum')

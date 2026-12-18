@@ -20,8 +20,8 @@
                             <td>{{ $detail->stokBatch?->obat?->nama ?? '-' }}</td>
                             <td>{{ $detail->stokBatch?->nomor_bets ?? '-' }}</td>
                             <td>{{ $detail->stokBatch?->tanggal_kedaluwarsa?->format('d-m-Y') ?? '-' }}</td>
-                            <td class="text-end">{{ number_format($detail->stok_sistem, 2, ',', '.') }}</td>
-                            <td class="text-end">{{ number_format($detail->stok_fisik, 2, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($detail->stok_sistem, 3, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($detail->stok_fisik, 3, ',', '.') }}</td>
                             <td class="text-end">{{ number_format($detail->selisih, 2, ',', '.') }}</td>
                             <td>{{ $detail->keterangan ?? '-' }}</td>
                         </tr>

@@ -13,7 +13,7 @@ class ReturSupplierDetail extends ModelDasar
     protected function casts(): array
     {
         return [
-            'jumlah' => 'decimal:2',
+            'jumlah' => 'decimal:3',
         ];
     }
 

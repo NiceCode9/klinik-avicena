@@ -157,13 +157,13 @@
                                         <td>{{ $item['obat']?->nama ?? '-' }}</td>
                                         <td>{{ $item['batch']?->nomor_bets ?? '-' }}</td>
                                         <td>{{ $item['batch']?->tanggal_kedaluwarsa?->format('d-m-Y') ?? '-' }}</td>
-                                        <td class="text-end">{{ number_format($item['jumlah_sumber'], 2, ',', '.') }}</td>
-                                        <td class="text-end">{{ number_format($item['sudah_retur'], 2, ',', '.') }}</td>
-                                        <td class="text-end">{{ number_format($item['tersedia'], 2, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($item['jumlah_sumber'], 3, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($item['sudah_retur'], 3, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($item['tersedia'], 3, ',', '.') }}</td>
                                         <td>
                                             <input type="hidden" name="detail[{{ $index }}][stok_batch_id]"
                                                 value="{{ $item['stok_batch_id'] }}">
-                                            <input type="number" step="0.01" min="0.01"
+                                            <input type="number" step="0.001" min="0.001"
                                                 name="detail[{{ $index }}][jumlah]"
                                                 class="form-control form-control-sm"
                                                 value="{{ old("detail.$index.jumlah") }}">

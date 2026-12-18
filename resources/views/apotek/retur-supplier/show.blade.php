@@ -105,7 +105,7 @@
                                 <td>{{ $detail->stokBatch?->obat?->nama ?? '-' }}</td>
                                 <td>{{ $detail->stokBatch?->nomor_bets ?? '-' }}</td>
                                 <td>{{ $detail->stokBatch?->tanggal_kedaluwarsa?->format('d-m-Y') ?? '-' }}</td>
-                                <td class="text-end">{{ number_format($detail->jumlah, 2, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format($detail->jumlah, 3, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format($detail->stokBatch?->harga_beli ?? 0, 0, ',', '.') }}</td>
                                 <td class="text-end">
                                     {{ number_format((float) $detail->nilai_baris, 0, ',', '.') }}

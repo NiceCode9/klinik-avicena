@@ -16,7 +16,7 @@ class ResepItem extends ModelDasar
     protected function casts(): array
     {
         return [
-            'jumlah' => 'decimal:2',
+            'jumlah' => 'decimal:3',
             'harga_satuan' => 'decimal:2',
             'biaya_jasa_racik' => 'decimal:2',
             'dosis' => 'decimal:3',

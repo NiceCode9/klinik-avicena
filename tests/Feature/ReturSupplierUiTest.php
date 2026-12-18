@@ -239,7 +239,7 @@ test('apoteker dapat mengubah draf dan stok tidak berubah', function () {
         ->assertSee('Ubah Retur Supplier')
         ->assertSee('name="_method"', false)
         ->assertSee('name="detail[0][jumlah]"', false)
-        ->assertSee('value="3.00"', false);
+        ->assertSee('value="3.000"', false);
 
     $this->actingAs($apoteker)
         ->put(route('retur-supplier.update', $retur), [

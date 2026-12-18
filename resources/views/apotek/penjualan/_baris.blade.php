@@ -12,7 +12,7 @@
         <div class="list-group list-group-flush hasil-obat"></div>
     </td>
     <td>
-        <input type="number" step="0.01" min="0.01" name="detail[{{ $index }}][jumlah]"
+        <input type="number" step="0.001" min="0.001" name="detail[{{ $index }}][jumlah]"
             class="form-control form-control-sm" value="{{ $baris['jumlah'] ?? '' }}">
     </td>
     <td class="text-end">

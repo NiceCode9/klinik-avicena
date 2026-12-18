@@ -14,8 +14,8 @@ class MutasiStok extends ModelDasar
     protected function casts(): array
     {
         return [
-            'jumlah' => 'decimal:2',
-            'saldo_setelah' => 'decimal:2',
+            'jumlah' => 'decimal:3',
+            'saldo_setelah' => 'decimal:3',
         ];
     }
 

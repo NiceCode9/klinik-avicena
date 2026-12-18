@@ -89,6 +89,7 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 - Setiap perubahan stok = satu baris di `apt_mutasi_stok` (buku besar): jenis, jumlah (+ masuk / − keluar), `saldo_setelah` (saldo batch), referensi sumber.
 - **Invarian**: untuk setiap batch, `jumlah_sisa == SUM(apt_mutasi_stok.jumlah)`. Stok obat = jumlah `jumlah_sisa` batch yang belum kedaluwarsa.
 - `jumlah_sisa` TIDAK PERNAH diubah langsung; hanya `StokService`.
+- Semua kuantitas obat memakai presisi 3 desimal (D57): kolom jumlah di tabel apotek/erm_resep_item, `mtr_obat.stok_minimum`, dan seluruh hitung kuantitas di service. Uang tetap 2 desimal. Bahan racikan di bawah 0,01 satuan tidak lagi terpotong diam-diam.
 
 ### 8.2 Pengeluaran FEFO (`StokService::kurangi`)
 ```

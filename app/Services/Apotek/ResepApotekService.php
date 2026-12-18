@@ -54,7 +54,7 @@ class ResepApotekService
             ->groupBy('obat_id')
             ->selectRaw('obat_id, SUM(jumlah_sisa) as total')
             ->pluck('total', 'obat_id')
-            ->map(fn ($total) => bcadd((string) $total, '0', 2))
+            ->map(fn ($total) => bcadd((string) $total, '0', 3))
             ->all();
     }
 
@@ -111,7 +111,7 @@ class ResepApotekService
             foreach ($butuh as $obatId => $jumlah) {
                 $tersedia = $stok[$obatId] ?? '0.00';
 
-                if (bccomp($tersedia, $jumlah, 2) < 0) {
+                if (bccomp($tersedia, $jumlah, 3) < 0) {
                     throw new StokTidakCukupException(
                         "Stok {$nama[$obatId]} tidak mencukupi: diminta {$jumlah}, tersedia {$tersedia}."
                     );
@@ -362,7 +362,7 @@ class ResepApotekService
         foreach ($items as $item) {
             if ($item->jenis === 'reguler') {
                 if ($item->obat !== null) {
-                    $butuh[$item->obat_id] = bcadd($butuh[$item->obat_id] ?? '0', (string) $item->jumlah, 2);
+                    $butuh[$item->obat_id] = bcadd($butuh[$item->obat_id] ?? '0', (string) $item->jumlah, 3);
                 }
 
                 continue;
@@ -373,7 +373,7 @@ class ResepApotekService
                     continue;
                 }
 
-                $butuh[$bahan->obat_id] = bcadd($butuh[$bahan->obat_id] ?? '0', (string) $bahan->jumlah_bahan, 2);
+                $butuh[$bahan->obat_id] = bcadd($butuh[$bahan->obat_id] ?? '0', (string) $bahan->jumlah_bahan, 3);
             }
         }
 

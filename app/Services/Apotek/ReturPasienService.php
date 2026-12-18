@@ -314,15 +314,15 @@ class ReturPasienService
                 $nilaiSumber = bcadd($nilaiSumber, bcmul((string) $item->jumlah, $harga, 6), 6);
             }
 
-            $hargaSatuan = bccomp($jumlahSumber, '0', 2) > 0
+            $hargaSatuan = bccomp($jumlahSumber, '0', 3) > 0
                 ? bcadd(bcdiv($nilaiSumber, $jumlahSumber, 6), '0.005', 2)
                 : '0.00';
 
             $sudahRetur = bcadd((string) ($sudahReturPerBatch->get($pertama->stok_batch_id) ?? '0'), '0', 2);
 
-            $tersedia = bcsub($jumlahSumber, $sudahRetur, 2);
+            $tersedia = bcsub($jumlahSumber, $sudahRetur, 3);
 
-            if (bccomp($tersedia, '0', 2) < 0) {
+            if (bccomp($tersedia, '0', 3) < 0) {
                 $tersedia = '0.00';
             }
 

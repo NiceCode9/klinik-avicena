@@ -15,7 +15,7 @@ class PenerimaanDetail extends ModelDasar
     {
         return [
             'tanggal_kedaluwarsa' => 'date',
-            'jumlah' => 'decimal:2',
+            'jumlah' => 'decimal:3',
             'harga_beli' => 'decimal:2',
         ];
     }

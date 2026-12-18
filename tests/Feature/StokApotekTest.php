@@ -43,7 +43,7 @@ test('stok tersedia hanya menjumlah batch yang belum kedaluwarsa', function () {
         ->get(route('stok.index'))
         ->assertOk();
 
-    expect($response->viewData('data')->first()->stok_tersedia)->toBe('10.00');
+    expect($response->viewData('data')->first()->stok_tersedia)->toBe('10.000');
 });
 
 test('obat dengan hanya batch kedaluwarsa tampil dengan stok tersedia nol', function () {
@@ -54,7 +54,7 @@ test('obat dengan hanya batch kedaluwarsa tampil dengan stok tersedia nol', func
         ->get(route('stok.index'))
         ->assertOk();
 
-    expect($response->viewData('data')->first()->stok_tersedia)->toBe('0.00');
+    expect($response->viewData('data')->first()->stok_tersedia)->toBe('0.000');
 });
 
 test('filter menipis hanya menampilkan obat dengan stok di bawah minimum', function () {

@@ -27,7 +27,7 @@ class HargaJualService
 
     public function bagi(string $subtotal, string $jumlah): string
     {
-        if (bccomp($jumlah, '0', 2) <= 0) {
+        if (bccomp($jumlah, '0', 3) <= 0) {
             return '0.00';
         }
 

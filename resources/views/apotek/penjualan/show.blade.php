@@ -81,7 +81,7 @@
                                 <td>{{ $detail->obat?->nama ?? '-' }}</td>
                                 <td>{{ $detail->stokBatch?->nomor_bets ?? '-' }}</td>
                                 <td>{{ $detail->stokBatch?->tanggal_kedaluwarsa?->format('d-m-Y') ?? '-' }}</td>
-                                <td class="text-end">{{ number_format($detail->jumlah, 2, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format($detail->jumlah, 3, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format($detail->harga_satuan, 0, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format($detail->subtotal, 0, ',', '.') }}</td>
                             </tr>

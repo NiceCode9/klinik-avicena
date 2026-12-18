@@ -13,7 +13,7 @@ class ReturPasienDetail extends ModelDasar
     protected function casts(): array
     {
         return [
-            'jumlah' => 'decimal:2',
+            'jumlah' => 'decimal:3',
             'nilai_kembali' => 'decimal:2',
         ];
     }

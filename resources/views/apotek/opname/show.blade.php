@@ -86,17 +86,17 @@
                                         <td>{{ $detail->stokBatch?->obat?->nama ?? '-' }}</td>
                                         <td>{{ $detail->stokBatch?->nomor_bets ?? '-' }}</td>
                                         <td>{{ $detail->stokBatch?->tanggal_kedaluwarsa?->format('d-m-Y') ?? '-' }}</td>
-                                        <td class="text-end">{{ number_format($detail->stok_sistem, 2, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($detail->stok_sistem, 3, ',', '.') }}</td>
                                         <td>
-                                            <input type="number" step="0.01" min="0"
+                                            <input type="number" step="0.001" min="0"
                                                 name="detail[{{ $detail->id }}][stok_fisik]"
                                                 class="form-control form-control-sm"
                                                 value="{{ old("detail.{$detail->id}.stok_fisik", $detail->stok_fisik) }}">
-                                            @if (bccomp((string) $detail->stokBatch?->jumlah_sisa, (string) $detail->stok_sistem, 2) !== 0)
+                                            @if (bccomp((string) $detail->stokBatch?->jumlah_sisa, (string) $detail->stok_sistem, 3) !== 0)
                                                 <div class="form-text text-warning">
                                                     Stok sistem berubah: snapshot
-                                                    {{ number_format($detail->stok_sistem, 2, ',', '.') }}, sekarang
-                                                    {{ number_format($detail->stokBatch?->jumlah_sisa ?? 0, 2, ',', '.') }}.
+                                                    {{ number_format($detail->stok_sistem, 3, ',', '.') }}, sekarang
+                                                    {{ number_format($detail->stokBatch?->jumlah_sisa ?? 0, 3, ',', '.') }}.
                                                     Final akan memakai saldo terbaru.
                                                 </div>
                                             @endif

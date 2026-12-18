@@ -135,11 +135,11 @@
                                                 <span class="badge bg-danger ms-1">Kedaluwarsa</span>
                                             @endif
                                         </td>
-                                        <td class="text-end">{{ number_format($item->jumlah_sisa, 2, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($item->jumlah_sisa, 3, ',', '.') }}</td>
                                         <td>
                                             <input type="hidden" name="detail[{{ $index }}][stok_batch_id]"
                                                 value="{{ $item->id }}">
-                                            <input type="number" step="0.01" min="0.01"
+                                            <input type="number" step="0.001" min="0.001"
                                                 name="detail[{{ $index }}][jumlah]"
                                                 class="form-control form-control-sm"
                                                 value="{{ old("detail.$index.jumlah", $jumlahLama[$item->id] ?? '') }}">

@@ -12,9 +12,9 @@ class OpnameDetail extends ModelDasar
     protected function casts(): array
     {
         return [
-            'stok_sistem' => 'decimal:2',
-            'stok_fisik' => 'decimal:2',
-            'selisih' => 'decimal:2',
+            'stok_sistem' => 'decimal:3',
+            'stok_fisik' => 'decimal:3',
+            'selisih' => 'decimal:3',
         ];
     }
 

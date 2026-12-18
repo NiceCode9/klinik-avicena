@@ -27,7 +27,7 @@ class StokService
     {
         $jumlah = $this->angka($detail->jumlah);
 
-        if (bccomp($jumlah, '0', 2) <= 0) {
+        if (bccomp($jumlah, '0', 3) <= 0) {
             throw new InvalidArgumentException('Jumlah batch harus lebih dari nol.');
         }
 
@@ -62,7 +62,7 @@ class StokService
         $jumlah = $this->angka($jumlah);
         $this->pastikanJenis($jenisMutasi, self::JENIS_KELUAR);
 
-        if (bccomp($jumlah, '0', 2) <= 0) {
+        if (bccomp($jumlah, '0', 3) <= 0) {
             throw new InvalidArgumentException('Jumlah pengeluaran harus lebih dari nol.');
         }
 
@@ -85,10 +85,10 @@ class StokService
             $tersedia = '0';
 
             foreach ($daftar as $baris) {
-                $tersedia = bcadd($tersedia, (string) $baris->jumlah_sisa, 2);
+                $tersedia = bcadd($tersedia, (string) $baris->jumlah_sisa, 3);
             }
 
-            if (bccomp($tersedia, $jumlah, 2) < 0) {
+            if (bccomp($tersedia, $jumlah, 3) < 0) {
                 throw new StokTidakCukupException(
                     "Stok {$obat->nama} tidak mencukupi: diminta {$jumlah}, tersedia {$tersedia}."
                 );
@@ -98,19 +98,19 @@ class StokService
             $dipakai = [];
 
             foreach ($daftar as $baris) {
-                if (bccomp($sisa, '0', 2) <= 0) {
+                if (bccomp($sisa, '0', 3) <= 0) {
                     break;
                 }
 
                 $saldo = (string) $baris->jumlah_sisa;
-                $ambil = bccomp($sisa, $saldo, 2) < 0 ? $sisa : $saldo;
-                $saldoBaru = bcsub($saldo, $ambil, 2);
+                $ambil = bccomp($sisa, $saldo, 3) < 0 ? $sisa : $saldo;
+                $saldoBaru = bcsub($saldo, $ambil, 3);
 
                 $baris->update(['jumlah_sisa' => $saldoBaru]);
-                $this->catat($baris, $jenisMutasi, bcsub('0', $ambil, 2), $saldoBaru, $sumber, $oleh);
+                $this->catat($baris, $jenisMutasi, bcsub('0', $ambil, 3), $saldoBaru, $sumber, $oleh);
 
                 $dipakai[$baris->id] = $ambil;
-                $sisa = bcsub($sisa, $ambil, 2);
+                $sisa = bcsub($sisa, $ambil, 3);
             }
 
             return $dipakai;
@@ -127,13 +127,13 @@ class StokService
         $jumlah = $this->angka($jumlah);
         $this->pastikanJenis($jenisMutasi, self::JENIS_KEMBALI);
 
-        if (bccomp($jumlah, '0', 2) <= 0) {
+        if (bccomp($jumlah, '0', 3) <= 0) {
             throw new InvalidArgumentException('Jumlah pengembalian harus lebih dari nol.');
         }
 
         return DB::transaction(function () use ($batch, $jumlah, $jenisMutasi, $sumber, $oleh) {
             $terkunci = StokBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
-            $saldoBaru = bcadd((string) $terkunci->jumlah_sisa, $jumlah, 2);
+            $saldoBaru = bcadd((string) $terkunci->jumlah_sisa, $jumlah, 3);
 
             $terkunci->update(['jumlah_sisa' => $saldoBaru]);
 
@@ -149,15 +149,15 @@ class StokService
     ): ?MutasiStok {
         $stokFisik = $this->angka($stokFisik);
 
-        if (bccomp($stokFisik, '0', 2) < 0) {
+        if (bccomp($stokFisik, '0', 3) < 0) {
             throw new InvalidArgumentException('Stok fisik tidak boleh negatif.');
         }
 
         return DB::transaction(function () use ($batch, $stokFisik, $sumber, $oleh) {
             $terkunci = StokBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
-            $selisih = bcsub($stokFisik, (string) $terkunci->jumlah_sisa, 2);
+            $selisih = bcsub($stokFisik, (string) $terkunci->jumlah_sisa, 3);
 
-            if (bccomp($selisih, '0', 2) === 0) {
+            if (bccomp($selisih, '0', 3) === 0) {
                 return null;
             }
 
@@ -165,7 +165,7 @@ class StokService
 
             return $this->catat(
                 $terkunci,
-                bccomp($selisih, '0', 2) > 0 ? 'opname_plus' : 'opname_minus',
+                bccomp($selisih, '0', 3) > 0 ? 'opname_plus' : 'opname_minus',
                 $selisih,
                 $stokFisik,
                 $sumber,
@@ -260,7 +260,7 @@ class StokService
 
     private function angka(string $nilai): string
     {
-        // shortcut: stok 2 desimal mengikuti DECIMAL(12,2); naikkan presisi bila skema berubah.
-        return bcadd($nilai, '0', 2);
+        // shortcut: kuantitas obat 3 desimal mengikuti DECIMAL(12,3) (D57); uang tetap 2 desimal di service pemanggil.
+        return bcadd($nilai, '0', 3);
     }
 }
