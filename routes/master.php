@@ -32,6 +32,8 @@ Route::middleware('auth')->prefix('master')->group(function () {
 
     Route::resource('supplier', SupplierController::class)->except('show');
     Route::resource('tindakan', TindakanController::class)->except('show');
+    Route::get('obat/impor', [ObatController::class, 'impor'])->name('obat.impor');
+    Route::post('obat/impor', [ObatController::class, 'simpanImpor'])->name('obat.impor.simpan');
     Route::resource('obat', ObatController::class)->except('show');
     Route::resource('racikan', RacikanController::class)->except('show');
 

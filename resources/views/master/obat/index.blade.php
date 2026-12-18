@@ -12,9 +12,14 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <span>Daftar Obat</span>
             @izin('master.obat', 'tambah')
-                <a href="{{ route('obat.create') }}" class="btn btn-sm btn-primary ms-auto">
-                    <i class="bi bi-plus-lg"></i> Tambah Obat
-                </a>
+                <div class="d-flex gap-2 ms-auto">
+                    <a href="{{ route('obat.impor') }}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-upload"></i> Impor CSV
+                    </a>
+                    <a href="{{ route('obat.create') }}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-plus-lg"></i> Tambah Obat
+                    </a>
+                </div>
             @endizin
         </div>
         <div class="card-body p-0">

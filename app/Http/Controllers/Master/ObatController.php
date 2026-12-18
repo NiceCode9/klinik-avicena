@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Master\ImporObatRequest;
 use App\Http\Requests\Master\SimpanObatRequest;
 use App\Models\Master\KategoriObat;
 use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
+use App\Services\Master\ObatImporService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class ObatController extends Controller implements HasMiddleware
 {
@@ -19,7 +22,7 @@ class ObatController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:master.obat,lihat', only: ['index']),
-            new Middleware('izin:master.obat,tambah', only: ['create', 'store']),
+            new Middleware('izin:master.obat,tambah', only: ['create', 'store', 'impor', 'simpanImpor']),
             new Middleware('izin:master.obat,ubah', only: ['edit', 'update']),
             new Middleware('izin:master.obat,hapus', only: ['destroy']),
         ];
@@ -54,6 +57,24 @@ class ObatController extends Controller implements HasMiddleware
         $obat->update($request->validated());
 
         return redirect()->route('obat.index')->with('sukses', 'Data obat berhasil diperbarui.');
+    }
+
+    public function impor(): View
+    {
+        return view('master.obat.impor');
+    }
+
+    public function simpanImpor(ImporObatRequest $request, ObatImporService $layanan): RedirectResponse
+    {
+        try {
+            $ringkasan = $layanan->impor($request->file('berkas'), $request->user());
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('obat.impor')
+                ->withErrors(['berkas' => $e->getMessage()])
+                ->withInput();
+        }
+
+        return redirect()->route('obat.impor')->with('ringkasan', $ringkasan);
     }
 
     public function destroy(Obat $obat): RedirectResponse
