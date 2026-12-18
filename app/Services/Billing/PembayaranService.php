@@ -52,6 +52,13 @@ class PembayaranService
             }
 
             if ($terkunci->jenis === 'farmasi' && $terkunci->kunjungan_id !== null) {
+                // Kunci baris pemeriksaan kunjungan lebih dulu agar penjaga di bawah
+                // terserialisasi terhadap pembuatan resep (ResepService::buatResep
+                // mengunci baris yang sama sebelum memeriksa pembayaran).
+                Pemeriksaan::where('kunjungan_id', $terkunci->kunjungan_id)
+                    ->lockForUpdate()
+                    ->get(['id']);
+
                 $resepAktif = Resep::whereHas('pemeriksaan',
                     fn ($q) => $q->where('kunjungan_id', $terkunci->kunjungan_id))
                     ->whereNotIn('status', ['diserahkan', 'batal'])

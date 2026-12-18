@@ -158,7 +158,7 @@ Header `apt_opname` (`draf | final | batal`), detail per batch: `stok_sistem`, `
 - Tunai atau transfer. Transfer wajib `nama_bank` dan `nama_pengirim`; `no_referensi` = ID transfer opsional.
 - Metode bayar dianggap transfer bila `nama` mengandung kata `transfer` (tanpa membedakan huruf besar/kecil); metode lain dihitung tunai di rekap shift dan setoran dokter.
 - Pembayaran hanya boleh saat kasir punya shift terbuka (D38). Setiap pembayaran menyimpan `shift_id` dan `kasir_id`.
-- Pembayaran tagihan farmasi kunjungan poli ditolak selama masih ada resep berstatus di luar `diserahkan`/`batal` (D56); tagihan lab dan penjualan umum tidak terpengaruh.
+- Pembayaran tagihan farmasi kunjungan poli ditolak selama masih ada resep berstatus di luar `diserahkan`/`batal` (D56); tagihan lab dan penjualan umum tidak terpengaruh. Pembuatan resep mengunci baris pemeriksaan yang sama dan ditolak bila pemeriksaan sudah dikunci atau tagihan farmasi sudah pernah dibayar, agar resep tidak tercipta di celah transaksi pembayaran.
 - Tagihan `lunas` ketika Σ pembayaran ≥ total. Pembayaran pada tagihan lunas ditolak.
 
 ### 9.4 Penguncian dan status

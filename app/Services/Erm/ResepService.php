@@ -4,6 +4,7 @@ namespace App\Services\Erm;
 
 use App\Events\ResepDiterbitkan;
 use App\Models\Apotek\StokBatch;
+use App\Models\Billing\Tagihan;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
@@ -35,6 +36,23 @@ class ResepService
     public function buatResep(Pemeriksaan $pemeriksaan, User $oleh): Resep
     {
         return DB::transaction(function () use ($pemeriksaan, $oleh) {
+            // Kunci baris pemeriksaan lebih dulu agar pembuatan resep terserialisasi
+            // terhadap pembayaran tagihan farmasi (PembayaranService mengunci baris yang sama).
+            $pemeriksaanTerkunci = Pemeriksaan::whereKey($pemeriksaan->id)->lockForUpdate()->firstOrFail();
+
+            if ($pemeriksaanTerkunci->dikunci) {
+                throw new \InvalidArgumentException('Pemeriksaan sudah dikunci karena tagihan lunas. Resep tidak dapat dibuat.');
+            }
+
+            $sudahDibayar = Tagihan::where('kunjungan_id', $pemeriksaanTerkunci->kunjungan_id)
+                ->where('jenis', 'farmasi')
+                ->whereHas('pembayaran')
+                ->exists();
+
+            if ($sudahDibayar) {
+                throw new \InvalidArgumentException('Tagihan farmasi sudah dibayar sebagian. Resep tidak dapat dibuat sebelum pembayaran diselesaikan.');
+            }
+
             $tanggal = now()->format('Ymd');
             $penghitung = Pengaturan::firstOrCreate(
                 ['kunci' => 'no_resep_terakhir'],

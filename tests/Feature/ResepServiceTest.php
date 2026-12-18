@@ -2,12 +2,15 @@
 
 use App\Events\ResepDiterbitkan;
 use App\Models\Apotek\StokBatch;
+use App\Models\Billing\Shift;
+use App\Models\Billing\Tagihan;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
 use App\Models\Erm\ResepRacikanBahan;
 use App\Models\Master\Dokter;
 use App\Models\Master\KategoriObat;
+use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
 use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
@@ -17,6 +20,7 @@ use App\Models\Master\Satuan;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\User;
+use App\Services\Billing\PembayaranService;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\ResepService;
 use App\Services\Registrasi\AntreanService;
@@ -390,6 +394,40 @@ test('ubah resep racikan mengganti bahan dan mencatatnya di snapshot sesudah', f
 
     expect($log->nilai_baru['sebelum'][0]['bahan'][0]['obat_id'])->toBe($obat->id)
         ->and($log->nilai_baru['sesudah'][0]['bahan'][0]['obat_id'])->toBe($obatBaru->id);
+});
+
+test('buatResep ditolak bila pemeriksaan sudah dikunci', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $pemeriksaan->update(['dikunci' => true]);
+
+    expect(fn () => app(ResepService::class)->buatResep($pemeriksaan, $user))
+        ->toThrow(InvalidArgumentException::class, 'Pemeriksaan sudah dikunci karena tagihan lunas. Resep tidak dapat dibuat.')
+        ->and(Resep::count())->toBe(0);
+});
+
+test('buatResep ditolak bila tagihan farmasi sudah dibayar sebagian', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    Shift::create([
+        'pengguna_id' => $user->id,
+        'status' => 'terbuka',
+        'dibuka_pada' => now(),
+    ]);
+    $metode = MetodeBayar::create(['nama' => 'Tunai', 'aktif' => true]);
+    $tagihan = Tagihan::create([
+        'kunjungan_id' => $pemeriksaan->kunjungan_id,
+        'no_tagihan' => 'TG-UJI-001',
+        'jenis' => 'farmasi',
+        'subtotal' => '100000',
+        'diskon' => '0',
+        'total' => '100000',
+        'status' => 'belum_bayar',
+    ]);
+
+    app(PembayaranService::class)->bayar($tagihan, $metode, '40000', $user);
+
+    expect(fn () => app(ResepService::class)->buatResep($pemeriksaan, $user))
+        ->toThrow(InvalidArgumentException::class, 'Tagihan farmasi sudah dibayar sebagian. Resep tidak dapat dibuat sebelum pembayaran diselesaikan.')
+        ->and(Resep::count())->toBe(0);
 });
 
 test('ubah dan batal resep ditolak dari diracik dan diserahkan', function () {

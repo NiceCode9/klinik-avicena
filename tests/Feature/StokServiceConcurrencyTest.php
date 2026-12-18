@@ -135,8 +135,8 @@ PHP;
     $jumlahMutasi = (string) MutasiStok::where('stok_batch_id', $batch->id)->sum('jumlah');
 
     expect($keluaran)->toBe(['kurang', 'ok'])
-        ->and($saldoAkhir)->toBe('2.00')
+        ->and($saldoAkhir)->toBe('2.000')
         ->and(MutasiStok::where('jenis_mutasi', 'penjualan_umum')->count())->toBe(1)
         ->and(StokBatch::where('obat_id', $obat->id)->where('jumlah_sisa', '<', 0)->count())->toBe(0)
-        ->and(bccomp($saldoAkhir, $jumlahMutasi, 2))->toBe(0);
+        ->and(bccomp($saldoAkhir, $jumlahMutasi, 3))->toBe(0);
 })->group('concurrency');
