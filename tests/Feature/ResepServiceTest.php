@@ -5,6 +5,7 @@ use App\Models\Apotek\StokBatch;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
 use App\Models\Erm\ResepItem;
+use App\Models\Erm\ResepRacikanBahan;
 use App\Models\Master\Dokter;
 use App\Models\Master\KategoriObat;
 use App\Models\Master\Obat;
@@ -328,7 +329,7 @@ test('ubah resep ditolak setelah divalidasi', function () {
     $resep->update(['status' => 'divalidasi']);
 
     expect(fn () => app(ResepService::class)->perbaruiDenganItem($resep, [payloadItemResepUji($obat, 3)], $user))
-        ->toThrow(InvalidArgumentException::class, 'Resep tidak dapat diubah setelah divalidasi.')
+        ->toThrow(InvalidArgumentException::class, 'Resep berstatus divalidasi tidak dapat diubah.')
         ->and($resep->fresh()->resepItem)->toHaveCount(1);
 });
 
@@ -357,4 +358,52 @@ test('batal resep dokter ditolak setelah divalidasi dan tanpa alasan', function 
     expect(fn () => app(ResepService::class)->batalkan($resep, $user, 'Salah dosis'))
         ->toThrow(InvalidArgumentException::class, 'Resep berstatus divalidasi tidak dapat dibatalkan.')
         ->and($resep->fresh()->status)->toBe('divalidasi');
+});
+
+test('ubah resep racikan mengganti bahan dan mencatatnya di snapshot sesudah', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+    $obatBaru = buatObatKeduaUji($obat);
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [[
+        'jenis' => 'racikan', 'nama_racikan' => 'Puyer', 'jumlah' => 3,
+        'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 2,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+        'bahan' => [['obat_id' => $obat->id, 'jumlah_bahan' => 1, 'satuan_id' => $obat->satuan_id]],
+    ]], $user);
+
+    $hasil = app(ResepService::class)->perbaruiDenganItem($resep, [[
+        'jenis' => 'racikan', 'nama_racikan' => 'Puyer Baru', 'jumlah' => 2,
+        'dosis' => 1, 'satuan_dosis' => 'bungkus', 'frekuensi' => 2,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+        'bahan' => [['obat_id' => $obatBaru->id, 'jumlah_bahan' => 0.125, 'satuan_id' => $obatBaru->satuan_id]],
+    ]], $user);
+
+    $item = $hasil->resepItem->first();
+
+    expect($item->nama_racikan)->toBe('Puyer Baru')
+        ->and($item->resepRacikanBahan)->toHaveCount(1)
+        ->and($item->resepRacikanBahan->first()->obat_id)->toBe($obatBaru->id)
+        ->and($item->resepRacikanBahan->first()->jumlah_bahan)->toBe('0.125')
+        ->and(ResepRacikanBahan::whereHas('resepItem', fn ($q) => $q->where('resep_id', $resep->id))->count())->toBe(1);
+
+    $log = LogAktivitas::where('aksi', 'ubah_resep')->where('data_id', $resep->id)->latest('id')->first();
+
+    expect($log->nilai_baru['sebelum'][0]['bahan'][0]['obat_id'])->toBe($obat->id)
+        ->and($log->nilai_baru['sesudah'][0]['bahan'][0]['obat_id'])->toBe($obatBaru->id);
+});
+
+test('ubah dan batal resep ditolak dari diracik dan diserahkan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForResep();
+    $obat = buatObatUji();
+
+    foreach (['diracik', 'diserahkan'] as $status) {
+        $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [payloadItemResepUji($obat)], $user);
+        $resep->update(['status' => $status]);
+
+        expect(fn () => app(ResepService::class)->perbaruiDenganItem($resep, [payloadItemResepUji($obat, 3)], $user))
+            ->toThrow(InvalidArgumentException::class, "Resep berstatus {$status} tidak dapat diubah.")
+            ->and(fn () => app(ResepService::class)->batalkan($resep, $user, 'Salah dosis'))
+            ->toThrow(InvalidArgumentException::class, "Resep berstatus {$status} tidak dapat dibatalkan.")
+            ->and($resep->fresh()->status)->toBe($status);
+    }
 });

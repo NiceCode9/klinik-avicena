@@ -595,3 +595,28 @@ test('batal farmasi ditolak dari diracik dan diserahkan', function () {
         ->toThrow(InvalidArgumentException::class, 'Resep berstatus diserahkan tidak dapat dibatalkan.')
         ->and($resep->fresh()->status)->toBe('diserahkan');
 });
+
+test('batalkan validasi ditolak dari status selain divalidasi', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    $resep = buatResepReguler($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 1],
+    ]);
+
+    expect(fn () => app(ResepApotekService::class)->batalkanValidasi($resep, $user))
+        ->toThrow(InvalidArgumentException::class, 'tidak dapat diproses')
+        ->and($resep->fresh()->status)->toBe('diterbitkan');
+});
+
+test('batal farmasi dari diterbitkan menyimpan alasan', function () {
+    [$pemeriksaan, $user] = setupResepApotekService();
+    $obat = buatObatApotek();
+    $resep = buatResepReguler($pemeriksaan, $user, [
+        ['obat_id' => $obat->id, 'jumlah' => 1],
+    ]);
+
+    $hasil = app(ResepApotekService::class)->batalkan($resep, $user, 'Pasien membatalkan kunjungan');
+
+    expect($hasil->status)->toBe('batal')
+        ->and($hasil->catatan)->toBe('Pasien membatalkan kunjungan');
+});

@@ -31,6 +31,15 @@
         <p><strong>RESEP DOKTER</strong></p>
     </div>
 
+    @if ($resep->status === 'batal')
+        <p style="border: 2px solid #000; padding: 6px; text-align: center;">
+            <strong>Resep ini telah dibatalkan.</strong>
+            @if ($resep->catatan)
+                Alasan: {{ $resep->catatan }}
+            @endif
+        </p>
+    @endif
+
     <div class="meta">
         <table>
             <tr>

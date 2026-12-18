@@ -297,6 +297,22 @@ test('bayar menolak jumlah nol, metode tidak aktif, dan tagihan batal', function
         ->and(Pembayaran::count())->toBe(0);
 });
 
+test('tagihan lab tetap bisa dibayar saat resep kunjungan masih aktif', function () {
+    [$kunjungan, $pemeriksaan, $kasir] = buatKunjunganPembayaran();
+    buatShiftPembayaran($kasir);
+    $metode = buatMetodePembayaran();
+    Resep::factory()->create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+        'status' => 'diterbitkan',
+    ]);
+    $tagihanLab = buatTagihanPembayaran($kunjungan, 'lab', '25000');
+
+    app(PembayaranService::class)->bayar($tagihanLab, $metode, '25000', $kasir);
+
+    expect($tagihanLab->fresh()->status)->toBe('lunas');
+});
+
 test('pembayaran farmasi ditolak selama resep masih aktif', function () {
     [$kunjungan, $pemeriksaan, $kasir] = buatKunjunganPembayaran();
     buatShiftPembayaran($kasir);

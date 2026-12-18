@@ -4,6 +4,20 @@
 @section('page-title', 'Detail Resep')
 
 @section('content')
+    @if (session('sukses'))
+        <div class="alert alert-success">{{ session('sukses') }}</div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $pesan)
+                    <li>{{ $pesan }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-body">
             @if ($resep->status !== 'diterbitkan')
@@ -18,6 +32,9 @@
                 Dokter: {{ $resep->dokter?->nama ?? '-' }}
                 &middot; SIP: {{ $resep->dokter?->no_sip ?? '-' }}
             </p>
+            @if ($resep->status === 'batal' && $resep->catatan)
+                <p>Alasan pembatalan: <strong>{{ $resep->catatan }}</strong></p>
+            @endif
 
             <table class="table table-sm">
                 <thead>
@@ -59,8 +76,11 @@
 
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 <a href="{{ route('resep.index') }}" class="btn btn-secondary">Kembali</a>
-                <a href="{{ route('resep.cetak', $resep) }}" class="btn btn-primary" target="_blank">Cetak Resep</a>
+                @if ($resep->status !== 'batal')
+                    <a href="{{ route('resep.cetak', $resep) }}" class="btn btn-primary" target="_blank">Cetak Resep</a>
+                @endif
                 @if ($bolehUbah ?? false)
+                @izin('erm.resep', 'ubah')
                     <a href="{{ route('resep.edit', $resep) }}" class="btn btn-warning">Ubah Resep</a>
                     <form method="post" action="{{ route('resep.batalkan', $resep) }}"
                         class="d-flex gap-2 align-items-center"
@@ -70,6 +90,7 @@
                             placeholder="Alasan pembatalan" maxlength="255" required>
                         <button type="submit" class="btn btn-danger">Batalkan Resep</button>
                     </form>
+                @endizin
                 @endif
             </div>
         </div>

@@ -135,7 +135,7 @@ class ResepApotekController extends Controller implements HasMiddleware
         try {
             $layanan->batalkan($resep, $request->user(), (string) $request->validated('alasan'));
         } catch (InvalidArgumentException|StokTidakCukupException|DataTerkunciException $e) {
-            return back()->withErrors(['resep' => $e->getMessage()]);
+            return back()->withErrors(['resep' => $e->getMessage()])->withInput();
         }
 
         return redirect()

@@ -96,7 +96,7 @@
         @if (in_array($resep->status, ['diterbitkan', 'divalidasi'], true))
             @izin('apotek.resep', 'ubah')
                 <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
-                    @if ($resep->status === 'divalidasi')
+                    @if ($resep->status === 'divalidasi' && ! $resep->pemeriksaan?->dikunci)
                         <form method="post" action="{{ route('apotek-resep.batalkan-validasi', $resep) }}"
                             onsubmit="return confirm('Batalkan validasi resep ini? Dokter dapat mengubahnya kembali.');">
                             @csrf

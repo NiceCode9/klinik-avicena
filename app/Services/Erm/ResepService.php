@@ -153,7 +153,7 @@ class ResepService
             $terkunci = Resep::whereKey($resep->id)->lockForUpdate()->firstOrFail();
 
             if ($terkunci->status !== 'diterbitkan') {
-                throw new \InvalidArgumentException('Resep tidak dapat diubah setelah divalidasi.');
+                throw new \InvalidArgumentException("Resep berstatus {$terkunci->status} tidak dapat diubah.");
             }
 
             if ($items === []) {

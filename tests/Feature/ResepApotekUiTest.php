@@ -318,3 +318,63 @@ test('halaman detail resep farmasi menampilkan tombol batalkan validasi pada res
         ->assertOk()
         ->assertSee('Batalkan Validasi');
 });
+
+test('batalkan validasi lewat HTTP mengembalikan status diterbitkan', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resep = buatResepApotekUi($pemeriksaan, $dokterUser, [['obat_id' => $obat->id, 'jumlah' => 1]]);
+    app(ResepApotekService::class)->validasi($resep, $apoteker);
+
+    $this->actingAs($apoteker)
+        ->post(route('apotek-resep.batalkan-validasi', $resep))
+        ->assertRedirect(route('apotek-resep.show', $resep))
+        ->assertSessionHas('sukses');
+
+    expect($resep->fresh()->status)->toBe('diterbitkan');
+});
+
+test('batalkan resep lewat HTTP menyimpan alasan', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resep = buatResepApotekUi($pemeriksaan, $dokterUser, [['obat_id' => $obat->id, 'jumlah' => 1]]);
+    app(ResepApotekService::class)->validasi($resep, $apoteker);
+
+    $this->actingAs($apoteker)
+        ->post(route('apotek-resep.batalkan', $resep), ['alasan' => 'Stok habis'])
+        ->assertRedirect(route('apotek-resep.show', $resep))
+        ->assertSessionHas('sukses');
+
+    expect($resep->fresh()->status)->toBe('batal')
+        ->and($resep->fresh()->catatan)->toBe('Stok habis');
+});
+
+test('pengguna hanya lihat tidak bisa membatalkan validasi dan resep', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resep = buatResepApotekUi($pemeriksaan, $dokterUser, [['obat_id' => $obat->id, 'jumlah' => 1]]);
+    app(ResepApotekService::class)->validasi($resep, $apoteker);
+    $hanyaLihat = penggunaHanyaLihat('apotek.resep');
+
+    $this->actingAs($hanyaLihat)->post(route('apotek-resep.batalkan-validasi', $resep))->assertForbidden();
+    $this->actingAs($hanyaLihat)->post(route('apotek-resep.batalkan', $resep), ['alasan' => 'Salah resep'])->assertForbidden();
+
+    expect($resep->fresh()->status)->toBe('divalidasi');
+});
+
+test('tombol batalkan validasi sembunyi bila pemeriksaan terkunci', function () {
+    [$pemeriksaan, $apoteker, $dokterUser] = setupResepApotekUi();
+    $obat = buatObatApotekUi();
+    buatBatchApotekUi($obat, '10', '10000');
+    $resep = buatResepApotekUi($pemeriksaan, $dokterUser, [['obat_id' => $obat->id, 'jumlah' => 1]]);
+    app(ResepApotekService::class)->validasi($resep, $apoteker);
+    $pemeriksaan->update(['dikunci' => true]);
+
+    $this->actingAs($apoteker)
+        ->get(route('apotek-resep.show', $resep))
+        ->assertOk()
+        ->assertDontSee('Batalkan Validasi')
+        ->assertSee('Batalkan Resep');
+});

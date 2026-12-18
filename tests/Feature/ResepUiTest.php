@@ -11,6 +11,8 @@ use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Master\Satuan;
 use App\Models\Registrasi\Kunjungan;
+use App\Models\Sys\HakAkses;
+use App\Models\Sys\Peran;
 use App\Models\User;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\ResepService;
@@ -518,4 +520,96 @@ test('batalkan resep dokter menyimpan alasan dan kembali ke daftar', function ()
 
     expect($resep->fresh()->status)->toBe('batal')
         ->and($resep->fresh()->catatan)->toBe('Salah dosis');
+});
+
+test('show resep menampilkan pesan sukses dan galat', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $this->actingAs($user)->withSession(['sukses' => 'Resep diperbarui.'])
+        ->get(route('resep.show', $resep))
+        ->assertOk()
+        ->assertSee('Resep diperbarui.');
+
+});
+
+test('show resep menampilkan galat dari percobaan batalkan yang gagal', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $resep->update(['status' => 'divalidasi']);
+
+    $this->actingAs($user)
+        ->followingRedirects()
+        ->from(route('resep.show', $resep))
+        ->post(route('resep.batalkan', $resep), ['alasan' => 'Salah dosis'])
+        ->assertOk()
+        ->assertSee('Resep berstatus divalidasi tidak dapat dibatalkan.');
+});
+
+test('pemilik melihat tombol ubah dan batalkan hanya pada resep diterbitkan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $this->actingAs($user)->get(route('resep.show', $resep))
+        ->assertOk()
+        ->assertSee('Ubah Resep')
+        ->assertSee('Batalkan Resep');
+
+    $resep->update(['status' => 'divalidasi']);
+
+    $this->actingAs($user)->get(route('resep.show', $resep))
+        ->assertOk()
+        ->assertDontSee('Ubah Resep')
+        ->assertDontSee('Batalkan Resep');
+});
+
+test('pemilik tanpa izin ubah tidak melihat tombol ubah dan batalkan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $peran = Peran::create(['nama' => 'peran_'.fake()->unique()->numerify('######')]);
+    HakAkses::create([
+        'peran_id' => $peran->id,
+        'menu_id' => buatMenu('erm.resep')->id,
+        'bisa_lihat' => true,
+        'bisa_tambah' => true,
+        'bisa_ubah' => false,
+        'bisa_hapus' => false,
+    ]);
+    $pemilikLt = User::factory()->create([
+        'peran_id' => $peran->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+    ]);
+
+    $this->actingAs($pemilikLt)->get(route('resep.show', $resep))
+        ->assertOk()
+        ->assertDontSee('Ubah Resep')
+        ->assertDontSee('Batalkan Resep');
+});
+
+test('show resep batal menampilkan alasan dan tanpa tautan cetak', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $resep->update(['status' => 'batal', 'catatan' => 'Salah dosis, diganti resep baru']);
+
+    $this->actingAs($user)->get(route('resep.show', $resep))
+        ->assertOk()
+        ->assertSee('Salah dosis, diganti resep baru')
+        ->assertDontSee('Cetak Resep');
+});
+
+test('cetak resep batal menampilkan tanda batal', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $resep->update(['status' => 'batal', 'catatan' => 'Salah dosis']);
+
+    $this->actingAs($user)->get(route('resep.cetak', $resep))
+        ->assertOk()
+        ->assertSee('Resep ini telah dibatalkan');
 });
