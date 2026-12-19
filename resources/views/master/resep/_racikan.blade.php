@@ -1,19 +1,22 @@
 @php
     $item = $item ?? [];
+    $namaDasar = $namaDasar ?? "items[{$index}]";
 @endphp
 
 <div class="card mb-3 item-card" data-jenis="racikan" data-index="{{ $index }}">
     <div class="card-header d-flex justify-content-between align-items-center py-2">
         <span>Racikan</span>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-hapus>Hapus</button>
+        @unless ($sembunyikanHapus ?? false)
+            <button type="button" class="btn btn-sm btn-outline-danger" data-hapus>Hapus</button>
+        @endunless
     </div>
     <div class="card-body">
-        <input type="hidden" name="items[{{ $index }}][jenis]" value="racikan">
+        <input type="hidden" name="{{ $namaDasar }}[jenis]" value="racikan">
         <div class="row g-2 mb-2">
             <div class="col-md-4">
                 <label class="form-label">Nama Racikan</label>
                 <input type="text" maxlength="150" class="form-control"
-                    name="items[{{ $index }}][nama_racikan]" value="{{ $item['nama_racikan'] ?? '' }}" data-field="nama_racikan">
+                    name="{{ $namaDasar }}[nama_racikan]" value="{{ $item['nama_racikan'] ?? '' }}" data-field="nama_racikan">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Template Racikan</label>
@@ -33,11 +36,11 @@
             </div>
             <div data-bahan-list>
                 @foreach (($item['bahan'] ?? []) as $bahanIndex => $bahan)
-                    @include('master.resep._bahan', ['index' => $index, 'bahanIndex' => $bahanIndex, 'bahan' => $bahan])
+                    @include('master.resep._bahan', ['index' => $index, 'bahanIndex' => $bahanIndex, 'bahan' => $bahan, 'namaDasar' => $namaDasar.'[bahan]['.$bahanIndex.']'])
                 @endforeach
             </div>
         </div>
 
-        @include('master.resep._dosis', ['index' => $index, 'item' => $item, 'labelJumlah' => 'Jumlah Bungkus'])
+        @include('master.resep._dosis', ['index' => $index, 'item' => $item, 'labelJumlah' => 'Jumlah Bungkus', 'namaDasar' => $namaDasar, 'wajibDiisi' => ! ($sembunyikanHapus ?? false)])
     </div>
 </div>

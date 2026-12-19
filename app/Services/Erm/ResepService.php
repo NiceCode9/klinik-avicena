@@ -11,6 +11,7 @@ use App\Models\Erm\ResepItem;
 use App\Models\Erm\ResepRacikanBahan;
 use App\Models\Master\Obat;
 use App\Models\Master\Racikan;
+use App\Models\Master\Satuan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
@@ -273,6 +274,35 @@ class ResepService
 
             return $resep->fresh(['resepItem.resepRacikanBahan']);
         });
+    }
+
+    /**
+     * Data referensi form resep (daftar obat aktif dengan stok, template racikan, satuan).
+     *
+     * @return array{obatList: mixed, racikanList: mixed, racikanTemplates: mixed, satuanList: mixed}
+     */
+    public function dataReferensiForm(): array
+    {
+        $stok = $this->stokTersedia();
+        $obatList = Obat::with('satuan')->where('aktif', true)->orderBy('nama')->get();
+        $obatList->each(fn (Obat $obat) => $obat->stok_tersedia = $stok[$obat->id] ?? 0.0);
+        $racikanList = Racikan::with('racikanBahan.obat', 'racikanBahan.satuan')->where('aktif', true)->orderBy('nama_menu')->get();
+
+        return [
+            'obatList' => $obatList,
+            'racikanList' => $racikanList,
+            'racikanTemplates' => $racikanList->mapWithKeys(fn (Racikan $racikan) => [
+                $racikan->id => [
+                    'nama' => $racikan->nama_menu,
+                    'bahan' => $racikan->racikanBahan->map(fn ($bahan) => [
+                        'obat_id' => $bahan->obat_id,
+                        'jumlah_bahan' => (float) $bahan->jumlah,
+                        'satuan_id' => $bahan->satuan_id,
+                    ])->values()->all(),
+                ],
+            ])->all(),
+            'satuanList' => Satuan::orderBy('nama')->get(),
+        ];
     }
 
     /**

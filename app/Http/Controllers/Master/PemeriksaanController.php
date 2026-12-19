@@ -12,6 +12,7 @@ use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Erm\PemeriksaanService;
+use App\Services\Erm\ResepService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -102,7 +103,7 @@ class PemeriksaanController extends Controller implements HasMiddleware
             ->with('sukses', 'Pemeriksaan dimulai.');
     }
 
-    public function edit(Pemeriksaan $pemeriksaan, Request $request): View
+    public function edit(Pemeriksaan $pemeriksaan, Request $request, ResepService $resepService): View
     {
         $pemeriksaan->load(['kunjungan.pasien', 'kunjungan.ttv', 'diagnosis.icd10', 'poli', 'dokter']);
 
@@ -115,7 +116,7 @@ class PemeriksaanController extends Controller implements HasMiddleware
 
         $bolehUbah = $this->bolehUbah($pemeriksaan, $request->user());
 
-        return view('master.pemeriksaan.edit', [
+        $data = [
             'pemeriksaan' => $pemeriksaan,
             'kunjungan' => $kunjungan,
             'pasien' => $pasien,
@@ -124,7 +125,13 @@ class PemeriksaanController extends Controller implements HasMiddleware
             'riwayatRadiologi' => $this->riwayatPermintaan($pasien, 'radiologi'),
             'labList' => PemeriksaanLab::where('aktif', true)->orderBy('nama')->get()->groupBy('kategori'),
             'bolehUbah' => $bolehUbah,
-        ]);
+        ];
+
+        if ($bolehUbah) {
+            $data = [...$data, ...$resepService->dataReferensiForm()];
+        }
+
+        return view('master.pemeriksaan.edit', $data);
     }
 
     public function update(Pemeriksaan $pemeriksaan, Request $request, PemeriksaanService $layanan): RedirectResponse

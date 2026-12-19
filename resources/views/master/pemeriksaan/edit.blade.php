@@ -182,7 +182,9 @@
                                         <button type="button" class="btn btn-sm btn-dark align-self-start" data-bs-toggle="modal" data-bs-target="#modal-rujukan-radiologi">+ Radiologi</button>
                                     </div>
                                 @endizin
-                                <a href="{{ route('resep.create', ['pemeriksaan_id' => $pemeriksaan->id]) }}" class="btn btn-sm btn-dark mt-2">+ No. Resep Elektronik</a>
+                                @izin('erm.resep', 'tambah')
+                                    <button type="button" class="btn btn-sm btn-dark mt-2" data-bs-toggle="modal" data-bs-target="#modal-resep">+ No. Resep Elektronik</button>
+                                @endizin
                             @endif
                         </td>
                         <td>
@@ -289,6 +291,9 @@
                 'daftar' => $labList->get('radiologi', collect()),
                 'pemeriksaan' => $pemeriksaan,
             ])
+        @endizin
+        @izin('erm.resep', 'tambah')
+            @include('master.resep._modal', ['pemeriksaan' => $pemeriksaan])
         @endizin
     @endif
 

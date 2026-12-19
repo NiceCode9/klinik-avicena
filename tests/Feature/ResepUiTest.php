@@ -603,6 +603,53 @@ test('show resep batal menampilkan alasan dan tanpa tautan cetak', function () {
         ->assertDontSee('Cetak Resep');
 });
 
+test('form soap menampilkan modal resep dengan panel entri dan tabel item', function () {
+    [$pemeriksaan, , $dokter] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan', 'erm.resep'], ['dokter_id' => $dokter->id]);
+
+    $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('id="modal-resep"', false)
+        ->assertSee('Tambahkan')
+        ->assertSee('Copy Riwayat e-Resep')
+        ->assertSee($obat->nama);
+});
+
+test('form soap dokter lain tidak menampilkan modal resep', function () {
+    [$pemeriksaan] = setupPemeriksaanUntukResepUi();
+    $dokterLain = Dokter::factory()->create();
+    $userLain = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan', 'erm.resep'], ['dokter_id' => $dokterLain->id]);
+
+    $this->actingAs($userLain)->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertDontSee('id="modal-resep"', false);
+});
+
+test('simpan resep dari modal form soap meneruskan modal untuk dibuka ulang saat galat', function () {
+    [$pemeriksaan, , $dokter] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan', 'erm.resep'], ['dokter_id' => $dokter->id]);
+
+    $this->actingAs($user)
+        ->from(route('pemeriksaan.edit', $pemeriksaan))
+        ->post(route('resep.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'modal' => 'modal-resep',
+            'items' => [[
+                'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 1,
+                'satuan_dosis' => 'tablet', 'frekuensi' => 1,
+                'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 1,
+            ]],
+        ])
+        ->assertRedirect(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertSessionHasErrors('items.0.dosis');
+
+    expect(old('modal'))->toBe('modal-resep');
+
+    expect(Resep::count())->toBe(0);
+});
+
 test('cetak resep batal menampilkan tanda batal', function () {
     [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
     $obat = buatObatResepUi();

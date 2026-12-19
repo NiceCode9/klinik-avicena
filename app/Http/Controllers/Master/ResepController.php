@@ -7,9 +7,6 @@ use App\Http\Requests\Master\BatalkanResepRequest;
 use App\Http\Requests\Master\SimpanResepRequest;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
-use App\Models\Master\Obat;
-use App\Models\Master\Racikan;
-use App\Models\Master\Satuan;
 use App\Models\Sys\LogAktivitas;
 use App\Services\Erm\ResepService;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +48,7 @@ class ResepController extends Controller implements HasMiddleware
 
         return view('master.resep.create', [
             'pemeriksaan' => $pemeriksaan,
-            ...$this->dataReferensi($layanan),
+            ...$layanan->dataReferensiForm(),
             'riwayat' => $pemeriksaan ? $layanan->riwayatSebelumnya($pemeriksaan) : null,
         ]);
     }
@@ -82,7 +79,7 @@ class ResepController extends Controller implements HasMiddleware
 
         return view('master.resep.edit', [
             'resep' => $resep,
-            ...$this->dataReferensi($layanan),
+            ...$layanan->dataReferensiForm(),
             'itemAwal' => $layanan->payloadRiwayat($resep),
         ]);
     }
@@ -162,32 +159,5 @@ class ResepController extends Controller implements HasMiddleware
         LogAktivitas::catat(request()->user(), 'cetak_resep', 'erm_resep', $resep->id);
 
         return view('master.resep.cetak', ['resep' => $resep]);
-    }
-
-    /**
-     * @return array{obatList: mixed, racikanList: mixed, racikanTemplates: mixed, satuanList: mixed}
-     */
-    private function dataReferensi(ResepService $layanan): array
-    {
-        $stok = $layanan->stokTersedia();
-        $obatList = Obat::with('satuan')->where('aktif', true)->orderBy('nama')->get();
-        $obatList->each(fn (Obat $obat) => $obat->stok_tersedia = $stok[$obat->id] ?? 0.0);
-        $racikanList = Racikan::with('racikanBahan.obat', 'racikanBahan.satuan')->where('aktif', true)->orderBy('nama_menu')->get();
-
-        return [
-            'obatList' => $obatList,
-            'racikanList' => $racikanList,
-            'racikanTemplates' => $racikanList->mapWithKeys(fn (Racikan $racikan) => [
-                $racikan->id => [
-                    'nama' => $racikan->nama_menu,
-                    'bahan' => $racikan->racikanBahan->map(fn ($bahan) => [
-                        'obat_id' => $bahan->obat_id,
-                        'jumlah_bahan' => (float) $bahan->jumlah,
-                        'satuan_id' => $bahan->satuan_id,
-                    ])->values()->all(),
-                ],
-            ])->all(),
-            'satuanList' => Satuan::orderBy('nama')->get(),
-        ];
     }
 }
