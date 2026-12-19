@@ -59,6 +59,11 @@ function setupKunjunganUntukDokter(): array
         ['peran_id' => $peran->id, 'menu_id' => $menuDasbor->id],
         ['bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => true, 'bisa_hapus' => true]
     );
+    $menuResep = buatMenu('erm.resep', 'resep.index', 'e-Resep');
+    HakAkses::firstOrCreate(
+        ['peran_id' => $peran->id, 'menu_id' => $menuResep->id],
+        ['bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => true, 'bisa_hapus' => false]
+    );
 
     $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
     app(KunjunganService::class)->simpanTtv($kunjungan, [
@@ -304,7 +309,7 @@ test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function (
         ->assertSee('PLANNING')
         ->assertSee('>+ Laboratorium</button>', false)
         ->assertSee('>+ Radiologi</button>', false)
-        ->assertSee('>+ No. Resep Elektronik</a>', false)
+        ->assertSee('>+ No. Resep Elektronik</button>', false)
         ->assertSee('name="ttv[nadi]"', false)
         ->assertSee('name="ttv[tekanan_darah_sistolik]"', false)
         ->assertSee('name="ttv[tekanan_darah_diastolik]"', false)
