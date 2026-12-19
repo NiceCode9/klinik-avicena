@@ -24,30 +24,97 @@
                             </div>
 
                             <div id="panel-reguler">
+                                @php
+                                    $obatTerpilihOld = old('entri.obat_id')
+                                        ? collect($obatList ?? [])->firstWhere('id', (int) old('entri.obat_id'))
+                                        : null;
+                                @endphp
+                                <div class="mb-2">
+                                    <label class="form-label">Kode</label>
+                                    <input type="text" id="info-kode" class="form-control" readonly
+                                        value="{{ $obatTerpilihOld?->kode ?? '' }}">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Obat</label>
+                                    <div class="input-group">
+                                        <input type="text" id="pilih-obat-nama" class="form-control" readonly
+                                            placeholder="Klik tombol cari untuk memilih obat"
+                                            value="{{ $obatTerpilihOld?->nama ?? '' }}">
+                                        <button type="button" class="btn btn-dark" id="buka-list-obat"
+                                            data-bs-toggle="modal" data-bs-target="#modal-list-obat">
+                                            <i class="bi bi-search"></i> Cari
+                                        </button>
+                                    </div>
+                                    <input type="hidden" name="entri[obat_id]" data-field="obat_id" id="entri-obat-id"
+                                        value="{{ old('entri.obat_id', '') }}">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Jenis</label>
+                                    <input type="text" id="info-jenis" class="form-control" readonly
+                                        value="{{ $obatTerpilihOld ? (\App\Models\Master\Obat::GOLONGAN[$obatTerpilihOld->golongan] ?? $obatTerpilihOld->golongan) : '' }}">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Sisa</label>
+                                    <input type="text" id="info-sisa" class="form-control" readonly
+                                        value="{{ $obatTerpilihOld ? (float) $obatTerpilihOld->stok_tersedia : '' }}">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Satuan</label>
+                                    <input type="text" id="info-satuan" class="form-control" readonly
+                                        value="{{ $obatTerpilihOld?->satuan?->nama ?? '' }}">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Jumlah</label>
+                                    <input type="number" step="0.001" min="0.001" name="entri[jumlah]" data-field="jumlah"
+                                        class="form-control" value="{{ old('entri.jumlah', '') }}">
+                                </div>
                                 <div class="row g-2 mb-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label">Kode</label>
-                                        <input type="text" id="info-kode" class="form-control" readonly>
+                                    <div class="col-6">
+                                        <label class="form-label">Dosis</label>
+                                        <input type="number" step="0.001" min="0.001" name="entri[dosis]" data-field="dosis"
+                                            class="form-control" value="{{ old('entri.dosis', '') }}">
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Jenis</label>
-                                        <input type="text" id="info-jenis" class="form-control" readonly>
+                                    <div class="col-6">
+                                        <label class="form-label">Satuan Dosis</label>
+                                        <input type="text" list="satuan-dosis-list" maxlength="30" name="entri[satuan_dosis]"
+                                            data-field="satuan_dosis" class="form-control" value="{{ old('entri.satuan_dosis', '') }}">
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Sisa</label>
-                                        <input type="text" id="info-sisa" class="form-control" readonly>
+                                    <div class="col-6">
+                                        <label class="form-label">Frekuensi</label>
+                                        <input type="number" min="1" name="entri[frekuensi]" data-field="frekuensi"
+                                            class="form-control" value="{{ old('entri.frekuensi', '') }}">
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Satuan</label>
-                                        <input type="text" id="info-satuan" class="form-control" readonly>
+                                    <div class="col-6">
+                                        <label class="form-label">Periode</label>
+                                        <div class="input-group">
+                                            <input type="number" min="1" name="entri[periode]" data-field="periode"
+                                                class="form-control" value="{{ old('entri.periode', '') }}">
+                                            <select class="form-select" name="entri[satuan_periode]" data-field="satuan_periode">
+                                                @foreach (['jam' => 'Jam', 'hari' => 'Hari', 'minggu' => 'Minggu'] as $kodePeriode => $namaPeriode)
+                                                    <option value="{{ $kodePeriode }}" @selected(old('entri.satuan_periode', 'hari') === $kodePeriode)>{{ $namaPeriode }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Rute</label>
+                                        <select class="form-select" name="entri[kode_rute]" data-field="kode_rute">
+                                            @foreach (\App\Services\Erm\ResepService::RUTE as $kodeRute => $namaRute)
+                                                <option value="{{ $kodeRute }}" @selected(old('entri.kode_rute', 'PO') === $kodeRute)>{{ $kodeRute }} - {{ $namaRute }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Lama (hari)</label>
+                                        <input type="number" min="1" name="entri[lama_hari]" data-field="lama_hari"
+                                            class="form-control" value="{{ old('entri.lama_hari', '') }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Aturan Tambahan</label>
+                                        <input type="text" maxlength="255" name="entri[aturan_tambahan]" data-field="aturan_tambahan"
+                                            class="form-control" placeholder="mis. diminum setelah makan" value="{{ old('entri.aturan_tambahan', '') }}">
                                     </div>
                                 </div>
-                                @include('master.resep._reguler', [
-                                    'index' => 0,
-                                    'item' => old('entri', []),
-                                    'namaDasar' => 'entri',
-                                    'sembunyikanHapus' => true,
-                                ])
                             </div>
 
                             <div id="panel-racikan" class="d-none">
@@ -161,6 +228,64 @@
     </div>
 </div>
 
+<div class="modal fade" id="modal-list-obat" tabindex="-1" aria-labelledby="modal-list-obat-judul" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal-list-obat-judul">List Obat</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                    <div>
+                        <label class="form-label mb-1" for="list-per-page">Show</label>
+                        <select id="list-per-page" class="form-select form-select-sm" style="width: 120px">
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <div class="form-text">entries</div>
+                    </div>
+                    <div class="input-group" style="max-width: 320px">
+                        <input type="text" id="list-cari" class="form-control" placeholder="Cari..">
+                        <button type="button" class="btn btn-dark" id="list-tombol-cari" title="Cari">
+                            <i class="bi bi-search"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Obat</th>
+                                <th>Jenis</th>
+                                <th>Zat Aktif</th>
+                                <th>Komposisi</th>
+                                <th>Stok</th>
+                                <th style="width:80px">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daftar-list-obat">
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">Memuat daftar obat...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div id="info-list-obat" class="small">Showing 0 to 0 of 0 entries</div>
+                    <nav aria-label="Halaman daftar obat">
+                        <ul class="pagination pagination-sm mb-0" id="halaman-list-obat"></ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <datalist id="satuan-dosis-list">
     @foreach ($satuanList ?? [] as $satuan)
         <option value="{{ $satuan->nama }}"></option>
@@ -225,16 +350,26 @@
             return input;
         }
 
-        function opsiObat(id) {
-            const select = panelReguler.querySelector('[data-field="obat_id"]');
-
-            return select ? [...select.options].find((o) => o.value === String(id)) : null;
-        }
+        const cacheListObat = {};
 
         function labelObat(id) {
-            const opsi = opsiObat(id);
+            return cacheListObat[id]?.nama ?? ('Obat #' + id);
+        }
 
-            return opsi ? opsi.textContent.split(' - stok')[0].trim() : ('Obat #' + id);
+        function satuanObat(id) {
+            return cacheListObat[id]?.satuan ?? '-';
+        }
+
+        function pilihObat(row) {
+            cacheListObat[row.id] = row;
+            document.getElementById('entri-obat-id').value = row.id;
+            document.getElementById('pilih-obat-nama').value = row.nama;
+            document.getElementById('info-kode').value = row.kode ?? '';
+            document.getElementById('info-jenis').value = row.jenis ?? '';
+            document.getElementById('info-sisa').value = row.stok ?? '';
+            document.getElementById('info-satuan').value = row.satuan ?? '';
+            bootstrap.Modal.getInstance(document.getElementById('modal-list-obat'))?.hide();
+            perbaruiPratinjau();
         }
 
         function renumber() {
@@ -327,13 +462,134 @@
         document.getElementById('mode-reguler').addEventListener('click', () => aturMode('reguler'));
         document.getElementById('mode-racikan').addEventListener('click', () => aturMode('racikan'));
 
-        const selectObat = panelReguler.querySelector('[data-field="obat_id"]');
-        selectObat?.addEventListener('change', () => {
-            const opsi = selectObat.selectedOptions[0];
-            document.getElementById('info-kode').value = opsi?.dataset.kode ?? '';
-            document.getElementById('info-jenis').value = opsi?.dataset.jenis ?? '';
-            document.getElementById('info-sisa').value = opsi?.dataset.sisa ?? '';
-            document.getElementById('info-satuan').value = opsi?.dataset.satuan ?? '';
+        const LIST_URL = '{{ route('resep.obat') }}';
+        let listPage = 1;
+        let listPerPage = 10;
+        let listQ = '';
+
+        function renderHalamanList(lastPage) {
+            const ul = document.getElementById('halaman-list-obat');
+            ul.innerHTML = '';
+
+            const buatItem = (label, halaman, aktif = false, nonaktif = false) => {
+                const li = document.createElement('li');
+                li.className = 'page-item' + (aktif ? ' active' : '') + (nonaktif ? ' disabled' : '');
+                const tombol = document.createElement('button');
+                tombol.type = 'button';
+                tombol.className = 'page-link';
+                tombol.textContent = label;
+                tombol.dataset.halaman = halaman;
+                li.appendChild(tombol);
+                ul.appendChild(li);
+            };
+
+            buatItem('Previous', Math.max(1, listPage - 1), false, listPage <= 1);
+
+            const halamanSet = new Set([1, lastPage]);
+            for (let p = listPage - 2; p <= listPage + 2; p++) {
+                if (p >= 1 && p <= lastPage) {
+                    halamanSet.add(p);
+                }
+            }
+
+            let sebelumnya = 0;
+            [...halamanSet].sort((a, b) => a - b).forEach((p) => {
+                if (p - sebelumnya > 1) {
+                    buatItem('...', listPage, false, true);
+                }
+                buatItem(String(p), p, p === listPage);
+                sebelumnya = p;
+            });
+
+            buatItem('Next', Math.min(lastPage, listPage + 1), false, listPage >= lastPage);
+        }
+
+        async function muatListObat() {
+            const tbody = document.getElementById('daftar-list-obat');
+
+            try {
+                const res = await fetch(LIST_URL + '?q=' + encodeURIComponent(listQ) + '&page=' + listPage + '&per_page=' + listPerPage, { headers: { Accept: 'application/json' } });
+                if (!res.ok) {
+                    throw new Error('gagal');
+                }
+                const json = await res.json();
+                tbody.innerHTML = '';
+
+                if (json.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Tidak ada obat yang cocok.</td></tr>';
+                }
+
+                json.data.forEach((row) => {
+                    cacheListObat[row.id] = row;
+                    const tr = document.createElement('tr');
+                    [row.nama, row.jenis, row.zat_aktif, row.komposisi, row.stok_label].forEach((nilai) => {
+                        const td = document.createElement('td');
+                        td.textContent = nilai ?? '';
+                        tr.appendChild(td);
+                    });
+                    const selAksi = document.createElement('td');
+                    const tombol = document.createElement('button');
+                    tombol.type = 'button';
+                    tombol.className = 'btn btn-sm btn-dark';
+                    tombol.title = 'Pilih obat ini';
+                    tombol.dataset.pilihObat = row.id;
+                    tombol.innerHTML = '<i class="bi bi-check-lg"></i>';
+                    selAksi.appendChild(tombol);
+                    tr.appendChild(selAksi);
+                    tbody.appendChild(tr);
+                });
+
+                const dari = json.total === 0 ? 0 : (listPage - 1) * listPerPage + 1;
+                const sampai = Math.min(listPage * listPerPage, json.total);
+                document.getElementById('info-list-obat').textContent = 'Showing ' + dari + ' to ' + sampai + ' of ' + json.total + ' entries';
+                renderHalamanList(json.last_page);
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Daftar obat gagal dimuat.</td></tr>';
+            }
+        }
+
+        document.getElementById('buka-list-obat')?.addEventListener('click', () => {
+            listQ = '';
+            document.getElementById('list-cari').value = '';
+            listPage = 1;
+            muatListObat();
+        });
+
+        let timerCari = null;
+        document.getElementById('list-cari')?.addEventListener('input', (e) => {
+            clearTimeout(timerCari);
+            timerCari = setTimeout(() => {
+                listQ = e.target.value.trim();
+                listPage = 1;
+                muatListObat();
+            }, 300);
+        });
+
+        document.getElementById('list-tombol-cari')?.addEventListener('click', () => {
+            listQ = document.getElementById('list-cari').value.trim();
+            listPage = 1;
+            muatListObat();
+        });
+
+        document.getElementById('list-per-page')?.addEventListener('change', (e) => {
+            listPerPage = Number(e.target.value);
+            listPage = 1;
+            muatListObat();
+        });
+
+        document.getElementById('daftar-list-obat')?.addEventListener('click', (e) => {
+            const tombol = e.target.closest('[data-pilih-obat]');
+            if (tombol && cacheListObat[tombol.dataset.pilihObat]) {
+                pilihObat(cacheListObat[tombol.dataset.pilihObat]);
+            }
+        });
+
+        document.getElementById('halaman-list-obat')?.addEventListener('click', (e) => {
+            const tombol = e.target.closest('[data-halaman]');
+            if (tombol && !tombol.parentElement.classList.contains('disabled')) {
+                listPage = Number(tombol.dataset.halaman);
+                muatListObat();
+            }
         });
 
         document.getElementById('form-resep-modal').addEventListener('input', perbaruiPratinjau);
@@ -393,10 +649,9 @@
 
                     return;
                 }
-                const opsi = opsiObat(data.obat_id);
-                tambahBaris(data, labelObat(data.obat_id), 'Reguler', opsi?.dataset.satuan ?? '-');
+                tambahBaris(data, document.getElementById('pilih-obat-nama').value.trim() || labelObat(data.obat_id), 'Reguler', document.getElementById('info-satuan').value || '-');
                 resetPanel(panelReguler);
-                ['info-kode', 'info-jenis', 'info-sisa', 'info-satuan'].forEach((id) => { document.getElementById(id).value = ''; });
+                ['info-kode', 'info-jenis', 'info-sisa', 'info-satuan', 'pilih-obat-nama'].forEach((id) => { document.getElementById(id).value = ''; });
             } else {
                 const data = nilaiPanel(panelRacikan);
                 data.jenis = 'racikan';
@@ -448,8 +703,7 @@
                 if (item.jenis === 'racikan') {
                     tambahBaris(item, item.nama_racikan ?? 'Racikan', 'Racikan', 'Bungkus');
                 } else {
-                    const opsi = opsiObat(item.obat_id);
-                    tambahBaris(item, labelObat(item.obat_id), 'Reguler', opsi?.dataset.satuan ?? '-');
+                    tambahBaris(item, item.nama_obat || labelObat(item.obat_id), 'Reguler', item.satuan || satuanObat(item.obat_id));
                 }
             });
         });

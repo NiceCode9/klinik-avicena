@@ -616,6 +616,68 @@ test('form soap menampilkan modal resep dengan panel entri dan tabel item', func
         ->assertSee($obat->nama);
 });
 
+test('endpoint daftar obat mengembalikan stok dan menopang pencarian serta paging', function () {
+    [, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $obat->update(['zat_aktif' => 'Parasetamol']);
+    StokBatch::create([
+        'obat_id' => $obat->id, 'nomor_bets' => 'VALID',
+        'tanggal_kedaluwarsa' => today()->addMonth(), 'jumlah_masuk' => 7.5, 'jumlah_sisa' => 7.5,
+    ]);
+    $obatLain = Obat::create([
+        'kode' => 'OBT-002', 'nama' => 'Ibuprofen',
+        'kategori_obat_id' => $obat->kategori_obat_id, 'satuan_id' => $obat->satuan_id,
+        'golongan' => 'bebas_terbatas', 'aktif' => true,
+    ]);
+    $obatKetiga = Obat::create([
+        'kode' => 'OBT-003', 'nama' => 'Amoxicillin',
+        'kategori_obat_id' => $obat->kategori_obat_id, 'satuan_id' => $obat->satuan_id,
+        'golongan' => 'keras', 'aktif' => true,
+    ]);
+    unset($obatLain, $obatKetiga);
+
+    for ($i = 4; $i <= 11; $i++) {
+        Obat::create([
+            'kode' => sprintf('OBT-%03d', $i), 'nama' => 'Obat Tambahan '.$i,
+            'kategori_obat_id' => $obat->kategori_obat_id, 'satuan_id' => $obat->satuan_id,
+            'golongan' => 'bebas', 'aktif' => true,
+        ]);
+    }
+
+    $respons = $this->actingAs($user)->getJson(route('resep.obat', ['q' => 'paracetamol']))
+        ->assertOk()
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.kode', 'OBT-001')
+        ->assertJsonPath('data.0.zat_aktif', 'Parasetamol')
+        ->assertJsonPath('data.0.stok_label', '7.5 tablet');
+
+    expect($respons->json('data.0.stok'))->toBe(7.5);
+
+    $this->actingAs($user)->getJson(route('resep.obat', ['per_page' => 10, 'page' => 2]))
+        ->assertOk()
+        ->assertJsonPath('total', 11)
+        ->assertJsonPath('last_page', 2)
+        ->assertJsonCount(1, 'data');
+});
+
+test('endpoint daftar obat menolak pengguna hanya lihat', function () {
+    $user = penggunaHanyaLihat('erm.resep');
+
+    $this->actingAs($user)->getJson(route('resep.obat'))->assertForbidden();
+});
+
+test('form soap menampilkan modal daftar obat untuk pemilih obat', function () {
+    [$pemeriksaan, , $dokter] = setupPemeriksaanUntukResepUi();
+    buatObatResepUi();
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan', 'erm.resep'], ['dokter_id' => $dokter->id]);
+
+    $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertOk()
+        ->assertSee('id="modal-list-obat"', false)
+        ->assertSee('List Obat')
+        ->assertSee('Zat Aktif');
+});
+
 test('form soap dokter lain tidak menampilkan modal resep', function () {
     [$pemeriksaan] = setupPemeriksaanUntukResepUi();
     $dokterLain = Dokter::factory()->create();

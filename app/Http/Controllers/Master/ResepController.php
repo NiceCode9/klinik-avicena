@@ -7,6 +7,7 @@ use App\Http\Requests\Master\BatalkanResepRequest;
 use App\Http\Requests\Master\SimpanResepRequest;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\Resep;
+use App\Models\Master\Obat;
 use App\Models\Sys\LogAktivitas;
 use App\Services\Erm\ResepService;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ class ResepController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:erm.resep,lihat', only: ['index', 'show', 'cetak']),
-            new Middleware('izin:erm.resep,tambah', only: ['create', 'store', 'riwayat']),
+            new Middleware('izin:erm.resep,tambah', only: ['create', 'store', 'riwayat', 'cariObat']),
             new Middleware('izin:erm.resep,ubah', only: ['edit', 'update', 'batalkan']),
         ];
     }
@@ -112,6 +113,53 @@ class ResepController extends Controller implements HasMiddleware
         }
 
         return redirect()->route('resep.index')->with('sukses', 'Resep dibatalkan.');
+    }
+
+    public function cariObat(Request $request, ResepService $layanan): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $perPage = (int) $request->query('per_page', 10);
+        $perPage = in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 10;
+        $page = max(1, (int) $request->query('page', 1));
+
+        $query = Obat::with('satuan')->where('aktif', true)->orderBy('nama');
+
+        if ($q !== '') {
+            $pola = '%'.addcslashes($q, '%_\\').'%';
+            $query->where(fn ($sub) => $sub
+                ->where('nama', 'like', $pola)
+                ->orWhere('kode', 'like', $pola)
+                ->orWhere('zat_aktif', 'like', $pola));
+        }
+
+        $total = $query->count();
+        $obatList = $query->forPage($page, $perPage)->get();
+        $stokMap = $layanan->stokTersedia();
+
+        $data = $obatList->map(function (Obat $obat) use ($stokMap) {
+            $stok = (float) ($stokMap[$obat->id] ?? 0.0);
+            $angka = rtrim(rtrim(number_format($stok, 3, '.', ''), '0'), '.');
+
+            return [
+                'id' => $obat->id,
+                'kode' => $obat->kode,
+                'nama' => $obat->nama,
+                'jenis' => $obat->satuan?->nama ?? '-',
+                'satuan' => $obat->satuan?->nama ?? '-',
+                'zat_aktif' => $obat->zat_aktif ?? '',
+                'komposisi' => $obat->komposisi ?? '',
+                'stok' => $stok,
+                'stok_label' => ($angka === '' ? '0' : $angka).' '.($obat->satuan?->nama ?? ''),
+            ];
+        })->values();
+
+        return response()->json([
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'last_page' => max(1, (int) ceil($total / $perPage)),
+            'data' => $data,
+        ]);
     }
 
     public function riwayat(Request $request, ResepService $layanan): JsonResponse

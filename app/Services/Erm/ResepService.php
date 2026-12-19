@@ -345,6 +345,8 @@ class ResepService
         return $resep->resepItem->map(fn (ResepItem $item) => [
             'jenis' => $item->jenis,
             'obat_id' => $item->obat_id,
+            'nama_obat' => $item->jenis === 'racikan' ? $item->nama_racikan : $item->obat?->nama,
+            'satuan' => $item->jenis === 'racikan' ? 'Bungkus' : ($item->obat?->satuan?->nama ?? '-'),
             'nama_racikan' => $item->nama_racikan,
             'jumlah' => (float) $item->jumlah,
             'dosis' => $item->dosis !== null ? (float) $item->dosis : null,
