@@ -117,13 +117,118 @@
                                 </div>
                             </div>
 
-                            <div id="panel-racikan" class="d-none">
-                                @include('master.resep._racikan', [
-                                    'index' => 0,
-                                    'item' => old('entriRacikan', []),
-                                    'namaDasar' => 'entriRacikan',
-                                    'sembunyikanHapus' => true,
-                                ])
+                            <div id="panel-racikan" class="d-none" data-preset-scope>
+                                @php
+                                    $bahanAwal = old('entriRacikan.bahan', [[]]);
+                                    $bahanAwal = is_array($bahanAwal) && $bahanAwal !== [] ? array_values($bahanAwal) : [[]];
+                                @endphp
+                                <div class="mb-2">
+                                    <label class="form-label">Nama Racikan</label>
+                                    <input type="text" maxlength="150" name="entriRacikan[nama_racikan]" data-field="nama_racikan"
+                                        class="form-control" value="{{ old('entriRacikan.nama_racikan', '') }}">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Template Racikan</label>
+                                    <select class="form-select" data-racikan-template>
+                                        <option value="">- pilih template -</option>
+                                        @foreach ($racikanList ?? [] as $racikan)
+                                            <option value="{{ $racikan->id }}">{{ $racikan->nama_menu }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label class="form-label mb-0">Bahan Racikan</label>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-tambah-bahan>Tambah Bahan</button>
+                                    </div>
+                                    <div data-bahan-list>
+                                        @foreach ($bahanAwal as $bIdx => $bahanRow)
+                                            <div class="border rounded p-2 mb-2" data-bahan-row>
+                                                <div class="mb-2">
+                                                    <label class="form-label">Bahan</label>
+                                                    <select name="entriRacikan[bahan][{{ $bIdx }}][obat_id]" data-field="obat_id" class="form-select">
+                                                        <option value="">- pilih obat -</option>
+                                                        @foreach ($obatList ?? [] as $obat)
+                                                            <option value="{{ $obat->id }}" @selected((string) ($bahanRow['obat_id'] ?? '') === (string) $obat->id)>
+                                                                {{ $obat->nama }} ({{ $obat->satuan?->nama }}) - stok {{ (float) $obat->stok_tersedia }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="row g-2 mb-2">
+                                                    <div class="col-6">
+                                                        <label class="form-label">Jumlah</label>
+                                                        <input type="number" step="0.001" min="0.001" name="entriRacikan[bahan][{{ $bIdx }}][jumlah_bahan]"
+                                                            data-field="jumlah_bahan" class="form-control" value="{{ $bahanRow['jumlah_bahan'] ?? '' }}">
+                                                    </div>
+                                                    <div class="col-6">
+                                                        <label class="form-label">Satuan</label>
+                                                        <select name="entriRacikan[bahan][{{ $bIdx }}][satuan_id]" data-field="satuan_id" class="form-select">
+                                                            <option value="">- pilih satuan -</option>
+                                                            @foreach ($satuanList ?? [] as $satuan)
+                                                                <option value="{{ $satuan->id }}" @selected((string) ($bahanRow['satuan_id'] ?? '') === (string) $satuan->id)>{{ $satuan->nama }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <button type="button" class="btn btn-sm btn-outline-danger w-100" data-hapus-bahan>Hapus Bahan</button>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    @include('master.resep._preset')
+                                    <div class="col-6">
+                                        <label class="form-label">Jumlah (bungkus/kapsul)</label>
+                                        <input type="number" step="0.001" min="0.001" name="entriRacikan[jumlah]" data-field="jumlah"
+                                            class="form-control" value="{{ old('entriRacikan.jumlah', '') }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Dosis</label>
+                                        <input type="number" step="0.001" min="0.001" name="entriRacikan[dosis]" data-field="dosis"
+                                            class="form-control" value="{{ old('entriRacikan.dosis', '') }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Satuan Dosis</label>
+                                        <input type="text" list="satuan-dosis-list" maxlength="30" name="entriRacikan[satuan_dosis]"
+                                            data-field="satuan_dosis" class="form-control" value="{{ old('entriRacikan.satuan_dosis', '') }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Frekuensi</label>
+                                        <input type="number" min="1" name="entriRacikan[frekuensi]" data-field="frekuensi"
+                                            class="form-control" value="{{ old('entriRacikan.frekuensi', '') }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Periode</label>
+                                        <div class="input-group">
+                                            <input type="number" min="1" name="entriRacikan[periode]" data-field="periode"
+                                                class="form-control" value="{{ old('entriRacikan.periode', '') }}">
+                                            <select class="form-select" name="entriRacikan[satuan_periode]" data-field="satuan_periode">
+                                                @foreach (['jam' => 'Jam', 'hari' => 'Hari', 'minggu' => 'Minggu'] as $kodePeriode => $namaPeriode)
+                                                    <option value="{{ $kodePeriode }}" @selected(old('entriRacikan.satuan_periode', 'hari') === $kodePeriode)>{{ $namaPeriode }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Rute</label>
+                                        <select class="form-select" name="entriRacikan[kode_rute]" data-field="kode_rute">
+                                            @foreach (\App\Services\Erm\ResepService::RUTE as $kodeRute => $namaRute)
+                                                <option value="{{ $kodeRute }}" @selected(old('entriRacikan.kode_rute', 'PO') === $kodeRute)>{{ $kodeRute }} - {{ $namaRute }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Lama (hari)</label>
+                                        <input type="number" min="1" name="entriRacikan[lama_hari]" data-field="lama_hari"
+                                            class="form-control" value="{{ old('entriRacikan.lama_hari', '') }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Aturan Tambahan</label>
+                                        <input type="text" maxlength="255" name="entriRacikan[aturan_tambahan]" data-field="aturan_tambahan"
+                                            class="form-control" placeholder="mis. diminum setelah makan" value="{{ old('entriRacikan.aturan_tambahan', '') }}">
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="mb-3">
@@ -292,7 +397,35 @@
     @endforeach
 </datalist>
 
-<template id="tpl-entri-bahan">@include('master.resep._bahan', ['index' => 0, 'bahanIndex' => '__B__', 'bahan' => [], 'namaDasar' => 'entriRacikan[bahan][__B__]'])</template>
+<template id="tpl-entri-bahan">
+    <div class="border rounded p-2 mb-2" data-bahan-row>
+        <div class="mb-2">
+            <label class="form-label">Bahan</label>
+            <select name="entriRacikan[bahan][__B__][obat_id]" data-field="obat_id" class="form-select">
+                <option value="">- pilih obat -</option>
+                @foreach ($obatList ?? [] as $obat)
+                    <option value="{{ $obat->id }}">{{ $obat->nama }} ({{ $obat->satuan?->nama }}) - stok {{ (float) $obat->stok_tersedia }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="row g-2 mb-2">
+            <div class="col-6">
+                <label class="form-label">Jumlah</label>
+                <input type="number" step="0.001" min="0.001" name="entriRacikan[bahan][__B__][jumlah_bahan]" data-field="jumlah_bahan" class="form-control">
+            </div>
+            <div class="col-6">
+                <label class="form-label">Satuan</label>
+                <select name="entriRacikan[bahan][__B__][satuan_id]" data-field="satuan_id" class="form-select">
+                    <option value="">- pilih satuan -</option>
+                    @foreach ($satuanList ?? [] as $satuan)
+                        <option value="{{ $satuan->id }}">{{ $satuan->nama }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-danger w-100" data-hapus-bahan>Hapus Bahan</button>
+    </div>
+</template>
 
 <script>
     (() => {
@@ -310,7 +443,7 @@
         const kunciWajib = ['jumlah', 'frekuensi', 'periode', 'satuan_periode', 'kode_rute', 'lama_hari'];
         let mode = 'reguler';
         let counter = {{ $oldItems !== [] ? max(array_keys($oldItems)) + 1 : 0 }};
-        let bahanIndex = 0;
+        let bahanIndex = {{ count(old('entriRacikan.bahan', [])) ?: 1 }};
 
         window.racikanTemplates = @json($racikanTemplates ?? []);
 

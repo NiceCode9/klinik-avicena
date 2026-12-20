@@ -614,6 +614,8 @@ test('form soap menampilkan modal resep dengan panel entri dan tabel item', func
         ->assertSee('id="modal-resep"', false)
         ->assertDontSee('data-bs-target="#modal-list-obat"', false)
         ->assertSee('Preset Signa')
+        ->assertSee('Nama Racikan')
+        ->assertSee('Tambah Bahan')
         ->assertSee('Tambahkan')
         ->assertSee('Copy Riwayat e-Resep')
         ->assertSee($obat->nama);
