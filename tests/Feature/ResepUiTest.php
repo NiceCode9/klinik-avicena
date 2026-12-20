@@ -703,16 +703,47 @@ test('simpan resep dari modal form soap meneruskan modal untuk dibuka ulang saat
             'modal' => 'modal-resep',
             'items' => [[
                 'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 1,
-                'satuan_dosis' => 'tablet', 'frekuensi' => 1,
+                'dosis' => 1, 'satuan_dosis' => 'tablet',
                 'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 1,
             ]],
         ])
         ->assertRedirect(route('pemeriksaan.edit', $pemeriksaan))
-        ->assertSessionHasErrors('items.0.dosis');
+        ->assertSessionHasErrors('items.0.frekuensi');
 
     expect(old('modal'))->toBe('modal-resep');
 
     expect(Resep::count())->toBe(0);
+});
+
+test('store resep menerima dosis dan satuan dosis kosong', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+
+    $this->actingAs($user)->post(route('resep.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'items' => [
+            [
+                'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 2,
+                'frekuensi' => 3, 'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+                'aturan_tambahan' => 'sesudah makan',
+            ],
+            [
+                'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 1,
+                'dosis' => 1,
+                'frekuensi' => 2, 'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 3,
+            ],
+        ],
+    ])->assertRedirect(route('resep.show', Resep::first()));
+
+    $items = Resep::firstOrFail()->fresh()->resepItem;
+
+    expect($items)->toHaveCount(2)
+        ->and($items[0]->dosis)->toBeNull()
+        ->and($items[0]->satuan_dosis)->toBeNull()
+        ->and($items[0]->aturan_pakai)->toContain('sesudah makan')
+        ->and($items[1]->dosis)->toBe('1.000')
+        ->and($items[1]->satuan_dosis)->toBeNull()
+        ->and($items[1]->aturan_pakai)->not->toContain('Dosis');
 });
 
 test('cetak resep batal menampilkan tanda batal', function () {

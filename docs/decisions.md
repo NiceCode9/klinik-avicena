@@ -60,6 +60,8 @@ Perbarui file ini setiap ada keputusan baru. Agen AI wajib memeriksanya sebelum 
 
 | D57 | Semua kuantitas obat disamakan ke presisi 3 desimal: migration melebarkan kolom jumlah 12,2 → 12,3 (lossless), `StokService` dan hitung kuantitas service lain memakai skala 3, cast model dan input form diselaraskan; uang tetap 2 desimal. | Keputusan pemilik 18 Des 2026 (poin 4): skema awal memang 3 desimal untuk bahan racikan, tetapi stok 2 desimal memotongnya diam-diam |
 
+| D58 | `dosis` dan `satuan_dosis` pada item resep menjadi opsional (field tetap tampil, boleh kosong); frekuensi/periode/rute/lama tetap wajib. Database dan service sudah nullable sehingga tidak ada migration. | Keputusan pemilik 20 Des 2026 mengikuti pola e-resep SIMRS yang tidak memiliki field dosis terpisah; konsekuensinya payload SATUSEHAT kehilangan dosis terstruktur untuk item yang dikosongkan |
+
 ## Pertanyaan terbuka (tanyakan ke pemilik proyek sebelum implementasi final)
 | # | Pertanyaan | Default sementara |
 |---|---|---|

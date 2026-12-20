@@ -307,7 +307,7 @@
         const panelReguler = document.getElementById('panel-reguler');
         const panelRacikan = document.getElementById('panel-racikan');
         const pratinjau = document.getElementById('pratinjau-signa');
-        const kunciWajib = ['jumlah', 'dosis', 'satuan_dosis', 'frekuensi', 'periode', 'satuan_periode', 'kode_rute', 'lama_hari'];
+        const kunciWajib = ['jumlah', 'frekuensi', 'periode', 'satuan_periode', 'kode_rute', 'lama_hari'];
         let mode = 'reguler';
         let counter = {{ $oldItems !== [] ? max(array_keys($oldItems)) + 1 : 0 }};
         let bahanIndex = 0;
@@ -671,7 +671,7 @@
                     return;
                 }
                 if (kunciWajib.some((kunci) => !data[kunci])) {
-                    alert('Lengkapi jumlah dan dosis terlebih dahulu.');
+                    alert('Lengkapi jumlah dan aturan pakai terlebih dahulu.');
 
                     return;
                 }
@@ -688,7 +688,7 @@
                     return;
                 }
                 if (kunciWajib.some((kunci) => !data[kunci])) {
-                    alert('Lengkapi jumlah dan dosis terlebih dahulu.');
+                    alert('Lengkapi jumlah dan aturan pakai terlebih dahulu.');
 
                     return;
                 }

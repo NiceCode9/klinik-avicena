@@ -14,12 +14,12 @@
     </div>
     <div class="col-md-2">
         <label class="form-label">Dosis</label>
-        <input type="number" step="0.001" min="0.001" {{ $atributWajib }} class="form-control"
+        <input type="number" step="0.001" min="0.001" class="form-control"
             name="{{ $namaDasar }}[dosis]" value="{{ $item['dosis'] ?? '' }}" data-field="dosis">
     </div>
     <div class="col-md-2">
         <label class="form-label">Satuan Dosis</label>
-        <input type="text" list="satuan-dosis-list" {{ $atributWajib }} maxlength="30" class="form-control"
+        <input type="text" list="satuan-dosis-list" maxlength="30" class="form-control"
             name="{{ $namaDasar }}[satuan_dosis]" value="{{ $item['satuan_dosis'] ?? '' }}" data-field="satuan_dosis">
     </div>
     <div class="col-md-2">

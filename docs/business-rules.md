@@ -62,7 +62,7 @@ Sumber: `PRD.md` + keputusan di `decisions.md`. Item bertanda **[USULAN]** adala
 - Perubahan/pembatalan (D56): dokter pemeriksa dapat mengganti seluruh item dan membatalkan resep (alasan wajib, disimpan di `catatan`) selama `diterbitkan` dan pemeriksaan belum dikunci. Apoteker dapat membatalkan validasi (`divalidasi → diterbitkan`, ditolak bila pemeriksaan sudah dikunci) atau membatalkan langsung dari `diterbitkan`/`divalidasi` dengan alasan. `diracik` dan `diserahkan` tidak dapat diubah/dibatalkan lewat jalur ini.
 - Item `jenis = reguler` wajib `obat_id`; item `racikan` wajib punya bahan di `erm_resep_racikan_bahan` (bisa disalin dari template `mtr_racikan`).
 - Validasi apoteker memeriksa ketersediaan stok (hanya batch belum kedaluwarsa).
-- Item wajib memuat dosis terstruktur (`dosis`, `satuan_dosis`, `frekuensi`, `periode`, `satuan_periode`, `kode_rute`, `lama_hari`); `aturan_pakai` teks tetap disimpan untuk tampilan.
+- Item wajib memuat frekuensi terstruktur (`frekuensi`, `periode`, `satuan_periode`, `kode_rute`, `lama_hari`); `dosis` dan `satuan_dosis` opsional (D58) — bila salah satunya kosong, bagian dosis tidak ikut masuk `aturan_pakai`. `aturan_pakai` teks tetap disimpan untuk tampilan.
 - Harga dan subtotal TIDAK ditampilkan saat dokter meresepkan. `harga_satuan` dan `biaya_jasa_racik` ditetapkan saat penyerahan (D36, D47); harga dihitung dari HNA batch + PPN faktur dan margin obat saat itu.
 - Stok tersedia ditampilkan hanya-baca di form dokter (jumlah batch belum kedaluwarsa); stok tidak dipotong sampai apoteker menyerahkan.
 - Copy riwayat e-resep menyalin item dari resep kunjungan sebelumnya ke resep baru; paket obat ditunda.
