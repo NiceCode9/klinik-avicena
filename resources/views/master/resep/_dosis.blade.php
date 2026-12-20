@@ -6,6 +6,7 @@
 @endphp
 
 <div class="row g-2">
+    @include('master.resep._preset')
     <div class="col-md-2">
         <label class="form-label">{{ $labelJumlah }}</label>
         <input type="number" step="0.001" min="0.001" {{ $atributWajib }} class="form-control"

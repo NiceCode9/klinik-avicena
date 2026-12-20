@@ -23,7 +23,8 @@
                                 <button type="button" class="btn btn-outline-primary" id="mode-racikan">Racikan</button>
                             </div>
 
-                            <div id="panel-reguler">
+                            <div id="panel-reguler" data-preset-scope>
+                                @include('master.resep._preset')
                                 @php
                                     $obatTerpilihOld = old('entri.obat_id')
                                         ? collect($obatList ?? [])->firstWhere('id', (int) old('entri.obat_id'))
@@ -744,3 +745,5 @@
         perbaruiPratinjau();
     })();
 </script>
+
+@include('master.resep._preset-js')

@@ -250,5 +250,7 @@
                 });
             })();
         </script>
+
+        @include('master.resep._preset-js')
     @endif
 @endsection

@@ -211,6 +211,7 @@ test('form e-resep menampilkan stok dan tanpa harga', function () {
         ->assertSee('stok 7')
         ->assertSee('Tambah Obat')
         ->assertSee('Tambah Racikan')
+        ->assertSee('Preset Signa')
         ->assertDontSee('Harga Satuan')
         ->assertDontSee('Subtotal');
 });
@@ -612,6 +613,7 @@ test('form soap menampilkan modal resep dengan panel entri dan tabel item', func
         ->assertOk()
         ->assertSee('id="modal-resep"', false)
         ->assertDontSee('data-bs-target="#modal-list-obat"', false)
+        ->assertSee('Preset Signa')
         ->assertSee('Tambahkan')
         ->assertSee('Copy Riwayat e-Resep')
         ->assertSee($obat->nama);
