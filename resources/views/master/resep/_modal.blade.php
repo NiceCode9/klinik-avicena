@@ -40,8 +40,7 @@
                                         <input type="text" id="pilih-obat-nama" class="form-control" readonly
                                             placeholder="Klik tombol cari untuk memilih obat"
                                             value="{{ $obatTerpilihOld?->nama ?? '' }}">
-                                        <button type="button" class="btn btn-dark" id="buka-list-obat"
-                                            data-bs-toggle="modal" data-bs-target="#modal-list-obat">
+                                        <button type="button" class="btn btn-dark" id="buka-list-obat">
                                             <i class="bi bi-search"></i> Cari
                                         </button>
                                     </div>
@@ -368,7 +367,7 @@
             document.getElementById('info-jenis').value = row.jenis ?? '';
             document.getElementById('info-sisa').value = row.stok ?? '';
             document.getElementById('info-satuan').value = row.satuan ?? '';
-            bootstrap.Modal.getInstance(document.getElementById('modal-list-obat'))?.hide();
+            instanceModal(document.getElementById('modal-list-obat'))?.hide();
             perbaruiPratinjau();
         }
 
@@ -463,6 +462,31 @@
         document.getElementById('mode-racikan').addEventListener('click', () => aturMode('racikan'));
 
         const LIST_URL = '{{ route('resep.obat') }}';
+        const modalResepEl = document.getElementById('modal-resep');
+        const modalListEl = document.getElementById('modal-list-obat');
+        let menungguPicker = false;
+
+        function instanceModal(el) {
+            return window.bootstrap && el ? bootstrap.Modal.getOrCreateInstance(el) : null;
+        }
+
+        modalResepEl?.addEventListener('hidden.bs.modal', () => {
+            if (menungguPicker) {
+                menungguPicker = false;
+                instanceModal(modalListEl)?.show();
+            }
+        });
+
+        modalListEl?.addEventListener('shown.bs.modal', () => {
+            muatListObat();
+        });
+
+        modalListEl?.addEventListener('hidden.bs.modal', () => {
+            if (modalResepEl && !modalResepEl.classList.contains('show')) {
+                instanceModal(modalResepEl)?.show();
+            }
+        });
+
         let listPage = 1;
         let listPerPage = 10;
         let listQ = '';
@@ -533,7 +557,7 @@
                     tombol.className = 'btn btn-sm btn-dark';
                     tombol.title = 'Pilih obat ini';
                     tombol.dataset.pilihObat = row.id;
-                    tombol.innerHTML = '<i class="bi bi-check-lg"></i>';
+                    tombol.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5 6 12 13.5 4"/></svg>';
                     selAksi.appendChild(tombol);
                     tr.appendChild(selAksi);
                     tbody.appendChild(tr);
@@ -552,7 +576,8 @@
             listQ = '';
             document.getElementById('list-cari').value = '';
             listPage = 1;
-            muatListObat();
+            menungguPicker = true;
+            instanceModal(modalResepEl)?.hide();
         });
 
         let timerCari = null;

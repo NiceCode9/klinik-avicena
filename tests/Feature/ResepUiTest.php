@@ -611,6 +611,7 @@ test('form soap menampilkan modal resep dengan panel entri dan tabel item', func
     $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))
         ->assertOk()
         ->assertSee('id="modal-resep"', false)
+        ->assertDontSee('data-bs-target="#modal-list-obat"', false)
         ->assertSee('Tambahkan')
         ->assertSee('Copy Riwayat e-Resep')
         ->assertSee($obat->nama);
