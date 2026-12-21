@@ -24,7 +24,7 @@ Sumber resmi (dibaca 9 Desember 2026, portal SATUSEHAT v7.25):
 | `participant.individual` | `Practitioner/{ihs_practitioner_id}` dokter/nakes |
 | `period.start` | `waktu_datang` (fallback riwayat `terdaftar`/`created_at`) |
 | `period.end` | `waktu_selesai` hanya saat `finished` |
-| `serviceType` (poli/lab) | system `http://snomed.info/sct` dari `SATUSEHAT_SERVICE_TYPE_SYSTEM`; code `mtr_poli.kode_tipe_pelayanan`; display `nama_tipe_pelayanan` fallback kode |
+| `serviceType` (poli/lab) | system `http://snomed.info/sct` dari `SATUSEHAT_SERVICE_TYPE_SYSTEM`; code `mtr_poli.kode_tipe_pelayanan`; display `nama_tipe_pelayanan` fallback kode. Terpetakan saat ini (21 Des 2026): `INT` = `419192003` Internal medicine (contoh resmi Postman Rawat Jalan; tidak ada di dump `mtr_snomed` lokal, builder tidak memvalidasi ke dump itu), `LAB` = `108252007` Laboratory procedure (ada di dump lokal). Poli lain (`UMUM`, `ANK`, `SPES`, `RAD`, `RADIO`, `SAMP`) sengaja dikosongkan: lampiran terminologi resmi tidak memuat daftar serviceType, jadi jangan mengarang kode specialty sebelum ada sumber resmi/validasi sandbox |
 | `serviceType` (apotek) | system `http://terminology.hl7.org/CodeSystem/service-type`; code `64` (`Pharmacy`), dari config `service_type_apotek`/`nama_service_type_apotek` |
 | `location.location` | `Location/{mtr_poli.ihs_location_id}` atau `mtr_lokasi.ihs_location_id` untuk apotek |
 | `serviceProvider` | `Organization/{SATUSEHAT_ORGANIZATION_ID}` |
