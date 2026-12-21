@@ -62,7 +62,7 @@ class SpesimenService
                 $nama = $nama ?? ($master?->nama ?: 'Spesimen');
             }
 
-            $status = (string) ($data['status'] ?? 'menunggu_diambil');
+            $status = (string) ($data['status'] ?? 'diambil');
 
             $spesimen = Spesimen::create([
                 'permintaan_id' => $terkunci->id,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Models\Lab\Permintaan;
 use App\Models\Lab\Spesimen;
+use App\Rules\KodeTerminologi;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Lab\SpesimenService;
 use Illuminate\Http\RedirectResponse;
@@ -36,15 +37,21 @@ class SpesimenController extends Controller implements HasMiddleware
     public function create(Request $request): View
     {
         $permintaanId = $request->query('permintaan_id');
+        $permintaan = $permintaanId
+            ? Permintaan::with(['kunjungan.pasien'])->find((int) $permintaanId)
+            : null;
 
-        return view('lab.spesimen.create', ['permintaanId' => $permintaanId]);
+        return view('lab.spesimen.create', [
+            'permintaanId' => $permintaanId,
+            'permintaan' => $permintaan,
+        ]);
     }
 
     public function store(Request $request, SpesimenService $layanan): RedirectResponse
     {
         $data = $request->validate([
             'permintaan_id' => ['required', 'integer', 'exists:lab_permintaan,id'],
-            'kode_spesimen' => ['nullable', 'string', 'max:30'],
+            'kode_spesimen' => ['nullable', 'string', 'max:30', new KodeTerminologi('specimen')],
             'nama_spesimen' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:menunggu_diambil,diambil,diterima,ditolak'],
             'catatan' => ['nullable', 'string', 'max:255'],

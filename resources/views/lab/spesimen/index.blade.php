@@ -38,6 +38,9 @@
                             <td>{{ $p->spesimen->first()->nama_spesimen ?? '-' }}</td>
                             <td>{{ $p->spesimen->first()->status ?? '-' }}</td>
                             <td>
+                                @izin('lab.spesimen', 'tambah')
+                                    <a href="{{ route('spesimen.create', ['permintaan_id' => $p->id]) }}" class="btn btn-sm btn-primary">Catat Pengambilan</a>
+                                @endizin
                                 @foreach ($p->spesimen as $s)
                                     <a href="{{ route('spesimen.edit', $s) }}" class="btn btn-sm btn-outline-secondary">Ubah Status</a>
                                 @endforeach
