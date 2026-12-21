@@ -23,6 +23,7 @@ class ServiceRequestPayloadBuilder implements PayloadBuilder
             'permintaan.kunjungan.pasien',
             'permintaan.dokter',
             'permintaan.rujukanLab.dokter',
+            'permintaan.petugas.nakes',
             'pemeriksaanLab',
         ])->find($baris->referensi_id);
 
@@ -62,6 +63,11 @@ class ServiceRequestPayloadBuilder implements PayloadBuilder
 
         if ($kodeLoinc === '' || $namaLoinc === '') {
             throw new PrasyaratBelumLengkapException('Kode/nama LOINC pemeriksaan lab belum diisi.');
+        }
+
+        $performer = $permintaan->dokter;
+        if (! $performer || blank($performer->ihs_practitioner_id)) {
+            throw new PrasyaratBelumLengkapException('performer/requester (dokter lab) belum ditetapkan atau belum ber-IHS.');
         }
 
         $dokter = $permintaan->sumber === 'rujukan'
@@ -108,6 +114,10 @@ class ServiceRequestPayloadBuilder implements PayloadBuilder
             'requester' => [
                 'reference' => 'Practitioner/'.$dokter->ihs_practitioner_id,
                 'display' => $dokter->nama,
+            ],
+            'performer' => [
+                'reference' => 'Practitioner/'.$performer->ihs_practitioner_id,
+                'display' => $performer->nama,
             ],
             'reasonCode' => [['text' => $pemeriksaan->nama]],
         ];

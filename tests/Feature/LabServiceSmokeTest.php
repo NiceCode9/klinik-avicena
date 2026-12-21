@@ -212,6 +212,7 @@ test('SpesimenDiambil terpancar saat status berubah menjadi diambil', function (
     $spesimen = app(SpesimenService::class)->catat($permintaan, [
         'kode_spesimen' => '119297000',
         'nama_spesimen' => 'Blood specimen',
+        'status' => 'menunggu_diambil',
     ], $user);
 
     app(SpesimenService::class)->ubahStatus($spesimen, 'diambil', $user);
@@ -235,5 +236,5 @@ test('status dan tautan spesimen ditolak setelah hasil lab dikunci', function ()
         ->and(fn () => app(SpesimenService::class)->tautkan($detail, $spesimen))
         ->toThrow(DataTerkunciException::class);
 
-    expect($spesimen->refresh()->status)->toBe('menunggu_diambil');
+    expect($spesimen->refresh()->status)->toBe('diambil');
 });

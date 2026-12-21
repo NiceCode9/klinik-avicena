@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Billing\TagihanService;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Registrasi\StatusKunjunganService;
+use App\Services\SatuSehat\SinkronisasiService;
 use Illuminate\Support\Facades\DB;
 
 class LabService
@@ -200,6 +201,9 @@ class LabService
             if ($oleh !== null) {
                 LogAktivitas::catat($oleh, 'kunci_hasil_lab', 'lab_permintaan', $terkunci->id);
             }
+
+            app(SinkronisasiService::class)
+                ->jadwalkanPembaruanServiceRequest($terkunci);
 
             LabDikunci::dispatch($terkunci);
 

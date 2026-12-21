@@ -100,7 +100,20 @@ class SatuSehatSyncJob implements ShouldBeUnique, ShouldQueue
             $baris->increment('jumlah_percobaan');
             $baris->refresh();
             $payload = $pembangun->bangun($baris);
-        } catch (PayloadTidakTersediaException|PrasyaratBelumLengkapException $e) {
+        } catch (PrasyaratBelumLengkapException $e) {
+            if ($baris->jenis_resource === 'ServiceRequest' && str_contains($e->getMessage(), 'performer')) {
+                // Dokter lab belum ditetapkan: tunda, jangan gagalkan permanen.
+                $baris->pesan_galat = $e->getMessage();
+                $baris->save();
+                TungguIndukJob::dispatch($baris)->delay(now()->addMinute());
+
+                return;
+            }
+
+            $this->tandaiGagal($baris, $e->getMessage());
+
+            return;
+        } catch (PayloadTidakTersediaException $e) {
             $this->tandaiGagal($baris, $e->getMessage());
 
             return;

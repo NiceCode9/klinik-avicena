@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Models\Lab\Permintaan;
 use App\Services\Lab\LabService;
+use App\Services\SatuSehat\SinkronisasiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -37,7 +38,7 @@ class LabAntreanController extends Controller implements HasMiddleware
         return redirect()->route('lab-antrean.index')->with('sukses', 'Proses lab dimulai.');
     }
 
-    public function ubahDokter(Permintaan $permintaan, Request $request): RedirectResponse
+    public function ubahDokter(Permintaan $permintaan, Request $request, SinkronisasiService $sinkronisasi): RedirectResponse
     {
         $request->validate(['dokter_id' => ['required', 'integer', 'exists:mtr_dokter,id']]);
 
@@ -46,6 +47,7 @@ class LabAntreanController extends Controller implements HasMiddleware
         }
 
         $permintaan->update(['dokter_id' => (int) $request->input('dokter_id')]);
+        $sinkronisasi->jadwalkanPembaruanServiceRequest($permintaan);
 
         return redirect()->route('lab-antrean.index')->with('sukses', 'Dokter lab diperbarui.');
     }

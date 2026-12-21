@@ -144,7 +144,7 @@ test('ServiceRequest memakai dokter perujuk untuk permintaan rujukan', function 
     $data['permintaan']->update([
         'sumber' => 'rujukan',
         'rujukan_lab_id' => $rujukan->id,
-        'dokter_id' => null,
+        'dokter_id' => $data['dokter']->id,
     ]);
 
     $payload = app(ServiceRequestPayloadBuilder::class)->bangun(
@@ -152,6 +152,26 @@ test('ServiceRequest memakai dokter perujuk untuk permintaan rujukan', function 
     );
 
     expect($payload['requester']['reference'])->toBe('Practitioner/N200');
+});
+
+test('payload ServiceRequest memuat performer dokter lab', function () {
+    $data = siapkanPermintaanLab();
+
+    $payload = app(ServiceRequestPayloadBuilder::class)->bangun(
+        barisLab('ServiceRequest', 'lab_permintaan_detail', $data['detail']->id, 'lab-1'),
+    );
+
+    expect($payload['performer']['reference'] ?? null)->toBe('Practitioner/N100')
+        ->and($payload['performer']['display'] ?? null)->toBe('dr. Lab');
+});
+
+test('ServiceRequest gagal prasyarat bila dokter lab belum dipilih', function () {
+    $data = siapkanPermintaanLab();
+    $data['permintaan']->update(['dokter_id' => null]);
+
+    expect(fn () => app(ServiceRequestPayloadBuilder::class)->bangun(
+        barisLab('ServiceRequest', 'lab_permintaan_detail', $data['detail']->id, 'lab-1'),
+    ))->toThrow(PrasyaratBelumLengkapException::class, 'performer');
 });
 
 test('payload Specimen memuat SNOMED, request ServiceRequest, dan waktu pengambilan', function () {

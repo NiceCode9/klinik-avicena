@@ -3,6 +3,7 @@
 namespace App\Services\SatuSehat;
 
 use App\Jobs\SatuSehat\SatuSehatSyncJob;
+use App\Models\Lab\Permintaan;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\SatuSehat\Sinkronisasi;
 use App\Models\Sys\LogAktivitas;
@@ -96,6 +97,24 @@ class SinkronisasiService
 
             return $baris;
         });
+    }
+
+    /**
+     * Jadwalkan PUT pembaruan ServiceRequest bila sudah pernah terkirim,
+     * agar performer (dokter lab) terbaru ikut terkirim.
+     */
+    public function jadwalkanPembaruanServiceRequest(Permintaan $permintaan): void
+    {
+        foreach ($permintaan->permintaanDetail()->get() as $detail) {
+            $baris = $this->cari('ServiceRequest', 'PUT', $detail, 'lab-'.$detail->pemeriksaan_lab_id);
+            if (! $baris) {
+                $baris = $this->buat('ServiceRequest', 'PUT', $detail, 'lab-'.$detail->pemeriksaan_lab_id);
+            }
+
+            if ($baris->status === 'menunggu') {
+                SatuSehatSyncJob::dispatch($baris);
+            }
+        }
     }
 
     /**
