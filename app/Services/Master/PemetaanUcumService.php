@@ -17,7 +17,7 @@ class PemetaanUcumService
         'g/dL' => 'g/dL',
         'mg/dL' => 'mg/dL',
         'mg/dl' => 'mg/dL',
-        '/mm3' => '/mm3',
+        '/mm3' => '10*3/uL',
         '%' => '%',
         'mEq/L' => 'mEq/L',
         'U/L' => 'U/L',
@@ -36,7 +36,7 @@ class PemetaanUcumService
         'globulin' => ['satuan' => 'g/dL', 'ucum' => 'g/dL'],
         'proteintotal' => ['satuan' => 'g/dL', 'ucum' => 'g/dL'],
         'led' => ['satuan' => 'mm/jam', 'ucum' => 'mm/h'],
-        'eosinofiil' => ['satuan' => '/mm3', 'ucum' => '/mm3'],
+        'eosinofiil' => ['satuan' => '10*3/uL', 'ucum' => '10*3/uL'],
     ];
 
     /**

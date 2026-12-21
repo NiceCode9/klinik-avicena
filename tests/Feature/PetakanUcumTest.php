@@ -35,6 +35,7 @@ test('petakan ucum menerapkan dictionary normalisasi dan koreksi satuan khusus',
     buatParameterUcumUji('Protein Total', 'U/L');
     buatParameterUcumUji('Lekosit', 'mg/dL');
     buatParameterUcumUji('Mikroskopis - Epithel', '/lpk');
+    buatParameterUcumUji('Trombosit', '/mm3');
 
     $this->artisan('lab:petakan-ucum')
         ->assertSuccessful()
@@ -43,7 +44,9 @@ test('petakan ucum menerapkan dictionary normalisasi dan koreksi satuan khusus',
     $byNama = ParameterLab::pluck('satuan_ucum', 'nama_parameter');
     $satuanByNama = ParameterLab::pluck('satuan', 'nama_parameter');
 
-    expect($byNama['Hemoglobin'])->toBe('g/dL')
+    $trombosit = ParameterLab::where('nama_parameter', 'Trombosit')->first();
+    expect($trombosit?->satuan_ucum)->toBe('10*3/uL')
+        ->and($byNama['Hemoglobin'])->toBe('g/dL')
         ->and($byNama['Chlorida'])->toBe('mmol/L')
         ->and($byNama['LED'])->toBe('mm/h')
         ->and($satuanByNama['LED'])->toBe('mm/jam')
