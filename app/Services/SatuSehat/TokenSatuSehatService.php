@@ -21,17 +21,29 @@ class TokenSatuSehatService
         return $this->ambil($paksa, $tokenLama);
     }
 
+    private function lingkungan(): string
+    {
+        $env = strtolower(trim((string) config('satusehat.env', 'sandbox')));
+
+        return $env === '' ? 'sandbox' : $env;
+    }
+
     private function ambil(bool $paksa, ?string $tokenLama = null): string
     {
-        $baris = Token::query()->first();
+        $lingkungan = $this->lingkungan();
+        $baris = Token::query()
+            ->where(fn ($q) => $q->where('lingkungan', $lingkungan)->orWhereNull('lingkungan'))
+            ->first();
 
         if (! $paksa && $baris && $baris->kedaluwarsa_pada?->isFuture()) {
             return $baris->token;
         }
 
         try {
-            return Cache::lock('satusehat-token-refresh', 15)->block(10, function () use ($paksa, $tokenLama) {
-                $baris = Token::query()->first();
+            return Cache::lock('satusehat-token-refresh-'.$lingkungan, 15)->block(10, function () use ($paksa, $tokenLama, $lingkungan) {
+                $baris = Token::query()
+                    ->where(fn ($q) => $q->where('lingkungan', $lingkungan)->orWhereNull('lingkungan'))
+                    ->first();
 
                 if (! $paksa && $baris && $baris->kedaluwarsa_pada?->isFuture()) {
                     return $baris->token;
@@ -45,7 +57,7 @@ class TokenSatuSehatService
                     return $baris->token;
                 }
 
-                return $this->mintaToken();
+                return $this->mintaToken($lingkungan);
             });
         } catch (LockTimeoutException $e) {
             throw new TokenSatuSehatException(
@@ -56,7 +68,7 @@ class TokenSatuSehatService
         }
     }
 
-    private function mintaToken(): string
+    private function mintaToken(string $lingkungan): string
     {
         $clientId = (string) config('satusehat.client_id');
         $clientSecret = (string) config('satusehat.client_secret');
@@ -110,8 +122,11 @@ class TokenSatuSehatService
         $buffer = (int) config('satusehat.token_refresh_buffer', 60);
         $kedaluwarsa = now()->addSeconds(max(1, $expiresIn - $buffer));
 
-        $baris = Token::query()->first() ?? new Token;
+        $baris = Token::query()
+            ->where(fn ($q) => $q->where('lingkungan', $lingkungan)->orWhereNull('lingkungan'))
+            ->first() ?? new Token;
         $baris->token = $accessToken;
+        $baris->lingkungan = $lingkungan;
         $baris->kedaluwarsa_pada = $kedaluwarsa;
         $baris->save();
 

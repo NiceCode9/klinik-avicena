@@ -49,6 +49,37 @@ test('token disimpan terenkripsi dan dipakai ulang sebelum kedaluwarsa', functio
     Http::assertSentCount(1);
 });
 
+test('token lingkungan lain tidak dipakai ulang dan disimpan per lingkungan', function () {
+    config(['satusehat.env' => 'sandbox']);
+    Token::create(['token' => 'token-production', 'kedaluwarsa_pada' => now()->addHour(), 'lingkungan' => 'production']);
+
+    Http::fake([
+        'https://auth.test/oauth2/v1/accesstoken*' => Http::response([
+            'access_token' => 'token-sandbox',
+            'expires_in' => '3599',
+        ], 200),
+    ]);
+
+    $layanan = app(TokenSatuSehatService::class);
+
+    expect($layanan->token())->toBe('token-sandbox')
+        ->and(Token::where('lingkungan', 'sandbox')->first()->token)->toBe('token-sandbox')
+        ->and(Token::where('lingkungan', 'production')->first()->token)->toBe('token-production');
+
+    Http::assertSentCount(1);
+});
+
+test('token lama tanpa lingkungan diperlakukan sebagai lingkungan aktif', function () {
+    config(['satusehat.env' => 'sandbox']);
+    Token::create(['token' => 'token-lama', 'kedaluwarsa_pada' => now()->addHour()]);
+
+    Http::fake();
+
+    expect(app(TokenSatuSehatService::class)->token())->toBe('token-lama');
+
+    Http::assertNothingSent();
+});
+
 test('token diperbarui saat kedaluwarsa', function () {
     Token::create(['token' => 'token-lama', 'kedaluwarsa_pada' => now()->subMinute()]);
 
