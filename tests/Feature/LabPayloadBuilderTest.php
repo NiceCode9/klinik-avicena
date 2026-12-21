@@ -161,8 +161,8 @@ test('payload ServiceRequest memuat performer dokter lab', function () {
         barisLab('ServiceRequest', 'lab_permintaan_detail', $data['detail']->id, 'lab-1'),
     );
 
-    expect($payload['performer']['reference'] ?? null)->toBe('Practitioner/N100')
-        ->and($payload['performer']['display'] ?? null)->toBe('dr. Lab');
+    expect($payload['performer'][0]['reference'] ?? null)->toBe('Practitioner/N100')
+        ->and($payload['performer'][0]['display'] ?? null)->toBe('dr. Lab');
 });
 
 test('ServiceRequest gagal prasyarat bila dokter lab belum dipilih', function () {

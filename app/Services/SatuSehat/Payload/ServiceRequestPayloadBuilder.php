@@ -115,10 +115,10 @@ class ServiceRequestPayloadBuilder implements PayloadBuilder
                 'reference' => 'Practitioner/'.$dokter->ihs_practitioner_id,
                 'display' => $dokter->nama,
             ],
-            'performer' => [
+            'performer' => [[
                 'reference' => 'Practitioner/'.$performer->ihs_practitioner_id,
                 'display' => $performer->nama,
-            ],
+            ]],
             'reasonCode' => [['text' => $pemeriksaan->nama]],
         ];
     }
