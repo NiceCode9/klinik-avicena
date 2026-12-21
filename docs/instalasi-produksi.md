@@ -198,6 +198,14 @@ sudo -u klinik php artisan radiologi:impor "docs/csvdata/Daftar_Harga_Laboratori
 sudo -u klinik php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx" --dry-run
 sudo -u klinik php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx"
 
+# pemetaan massal (dry-run -> apply; hanya yang yakin diterapkan, sisanya dilaporkan)
+sudo -u klinik php artisan lab:petakan-ucum --dry-run
+sudo -u klinik php artisan lab:petakan-ucum
+sudo -u klinik php artisan lab:petakan-loinc --dry-run
+sudo -u klinik php artisan lab:petakan-loinc
+sudo -u klinik php artisan lab:petakan-spesimen --dry-run
+sudo -u klinik php artisan lab:petakan-spesimen
+
 # cache konfigurasi dan view
 sudo -u klinik php artisan config:cache
 sudo -u klinik php artisan view:cache
@@ -362,7 +370,8 @@ php artisan queue:restart
 Data master yang perlu dilengkapi sebelum go-live:
 
 - IHS pasien, dokter, nakes, poli, dan lokasi apotek.
-- LOINC panel/parameter, SNOMED spesimen, UCUM.
+- Dokter klinik diisi manual lewat UI Master → Dokter (karena memakai NIK terenkripsi dan `nik_hash`): tentukan poli dan IHS Practitioner ID. **Tidak dibuatkan seeder khusus** — `SatuSehatDummySeeder` hanya untuk sandbox dan tidak boleh dijalankan di production.
+- LOINC panel/parameter, SNOMED spesimen, UCUM (perintah massalnya ada di langkah instalasi di atas; sisanya lewat UI/picker).
 - Mapping lab dari file asli klinik `docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx` dan `docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx`; CSV turunan lama sudah dihapus. SQL impor database uji: `docs/csvdata/navicat_lab_import.sql`. Parameter dapat dikelola manual lewat menu **Master → Parameter Lab**.
 - Kode service type tiap poli dan cara keluar kunjungan.
 - Data obat, stok awal, dan harga.

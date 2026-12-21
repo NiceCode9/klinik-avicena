@@ -171,6 +171,39 @@ php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/
 php artisan lab:impor-master "docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx" "docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx"
 ```
 
+## 5.1 Uji coba SATUSEHAT (sandbox)
+
+Jalankan di terminal setelah master lab dan data dummy siap. Urutan ini
+sudah dipakai untuk dry-run specimen (47 panel, 0 tanpa peta):
+
+```bash
+# 1) Dry-run specimen, periksa laporannya, lalu apply
+php artisan lab:petakan-spesimen --dry-run
+php artisan lab:petakan-spesimen
+
+# 2) Bersihkan antrean sinkronisasi lama agar tidak ikut terkirim
+php artisan tinker --execute 'DB::table("sts_sinkronisasi_dependen")->delete(); DB::table("sts_sinkronisasi")->delete(); DB::table("jobs")->where("queue", "satusehat")->delete(); DB::table("sts_token")->delete();'
+
+# 3) Data dummy resmi SATUSEHAT (sandbox; jangan di production)
+php artisan db:seed --class=SatuSehatDummySeeder
+
+# 4) Buat DUA kunjungan baru dari awal lewat UI: satu poli INT berisi
+#    dokter dummy (pemeriksaan + diagnosis ICD-10), satu lab mandiri.
+#    Jangan memakai kunjungan lama.
+
+# 5) Terminal terpisah — worker selama uji coba:
+php artisan queue:work --queue=satusehat,default
+
+# 6) Pantau hasil (berhasil + ihs_id terisi = diterima sandbox):
+php artisan tinker --execute 'foreach (DB::table("sts_sinkronisasi")->orderBy("id")->get(["jenis_resource","sub_kunci","status","ihs_id"]) as $r) echo json_encode($r).PHP_EOL;'
+```
+
+Catatan uji coba: rantai yang realistis terkirim penuh sekarang adalah
+Encounter + Condition + Observation TTV (poli INT). Rantai lab masih berhenti
+di prasyarat lokal untuk panel ber-LOINC kosong (Faeces Lengkap, Gol. Darah
+ABO, Waktu Pendarahan, Widal) dan parameter tanpa UCUM (Lekosit + 3 parameter
+mikroskopis faeces) — itu memang belum terpetakan, bukan error koneksi.
+
 ## 6. Jalankan aplikasi
 
 Terminal 1:
