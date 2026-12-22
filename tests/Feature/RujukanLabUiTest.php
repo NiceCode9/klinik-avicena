@@ -78,6 +78,29 @@ test('store rujukan dari modal menyimpan catatan dan kembali ke ERM', function (
     expect(RujukanLab::firstOrFail()->catatan_klinis)->toBe('Cek fungsi hati');
 });
 
+test('rujukan lab via AJAX membalas JSON 201 dan tanpa item membalas 422', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+
+    $this->actingAs($user)
+        ->postJson(route('rujukan-lab.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'pemeriksaan_lab_ids' => [$lab->id],
+            'asal' => 'erm',
+        ])
+        ->assertCreated()
+        ->assertJsonPath('pesan', 'Rujukan lab dibuat.')
+        ->assertJsonStructure(['pesan', 'id']);
+
+    $this->actingAs($user)
+        ->postJson(route('rujukan-lab.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'pemeriksaan_lab_ids' => [],
+            'asal' => 'erm',
+        ])
+        ->assertUnprocessable();
+});
+
 test('pengguna tanpa izin rujukan lab tidak melihat tombol modal', function () {
     [$pemeriksaan, , $dokter] = setupErmUntukRujukanUi();
     $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan'], ['dokter_id' => $dokter->id]);

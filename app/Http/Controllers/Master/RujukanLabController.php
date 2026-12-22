@@ -8,6 +8,7 @@ use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\RujukanLab;
 use App\Models\Master\PemeriksaanLab;
 use App\Services\Erm\RujukanLabService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -58,13 +59,17 @@ class RujukanLabController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(SimpanRujukanLabRequest $request, RujukanLabService $layanan): RedirectResponse
+    public function store(SimpanRujukanLabRequest $request, RujukanLabService $layanan): RedirectResponse|JsonResponse
     {
         $pemeriksaan = Pemeriksaan::findOrFail($request->input('pemeriksaan_id'));
         if (! $pemeriksaan->bolehDiubahOleh($request->user())) {
             abort(403);
         }
-        $layanan->buat($pemeriksaan, $request->input('pemeriksaan_lab_ids'), $request->input('catatan'), $request->user());
+        $rujukan = $layanan->buat($pemeriksaan, $request->input('pemeriksaan_lab_ids'), $request->input('catatan'), $request->user());
+
+        if ($request->wantsJson()) {
+            return response()->json(['pesan' => 'Rujukan lab dibuat.', 'id' => $rujukan->id], 201);
+        }
 
         if ($request->input('asal') === 'erm') {
             return redirect()->route('pemeriksaan.edit', $pemeriksaan)->with('sukses', 'Rujukan lab dibuat.');
