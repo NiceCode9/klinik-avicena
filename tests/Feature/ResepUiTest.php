@@ -759,7 +759,8 @@ test('e-resep via AJAX membalas JSON 201 dan tanpa item membalas 422', function 
         ])
         ->assertCreated()
         ->assertJsonPath('pesan', 'Resep dibuat.')
-        ->assertJsonStructure(['pesan', 'id']);
+        ->assertJsonStructure(['pesan', 'id'])
+        ->assertJsonPath('id', Resep::firstOrFail()->id);
 
     $this->actingAs($user)
         ->postJson(route('resep.store'), [

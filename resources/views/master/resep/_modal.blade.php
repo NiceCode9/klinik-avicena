@@ -870,8 +870,21 @@
         form.addEventListener('submit', (e) => {
             if (daftar.querySelectorAll('tr[data-item]').length === 0) {
                 e.preventDefault();
+                e.stopImmediatePropagation();
                 alert('Tambahkan minimal satu item.');
             }
+        });
+
+        form.addEventListener('reset', () => {
+            daftar.querySelectorAll('tr[data-item]').forEach((tr) => tr.remove());
+            daftar.innerHTML = '<tr id="baris-kosong-modal"><td colspan="7" class="text-center text-muted">Belum ada item. Tambahkan obat di panel kiri.</td></tr>';
+            ['info-kode', 'info-jenis', 'info-sisa', 'info-satuan', 'pilih-obat-nama', 'entri-obat-id'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            resetPanel(panelReguler);
+            resetPanel(panelRacikan);
+            perbaruiPratinjau();
         });
 
         renumber();

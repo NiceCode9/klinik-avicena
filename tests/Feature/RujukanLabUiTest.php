@@ -90,7 +90,8 @@ test('rujukan lab via AJAX membalas JSON 201 dan tanpa item membalas 422', funct
         ])
         ->assertCreated()
         ->assertJsonPath('pesan', 'Rujukan lab dibuat.')
-        ->assertJsonStructure(['pesan', 'id']);
+        ->assertJsonStructure(['pesan', 'id'])
+        ->assertJsonPath('id', RujukanLab::firstOrFail()->id);
 
     $this->actingAs($user)
         ->postJson(route('rujukan-lab.store'), [
