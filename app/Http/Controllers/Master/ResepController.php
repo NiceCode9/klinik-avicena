@@ -54,13 +54,17 @@ class ResepController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(SimpanResepRequest $request, ResepService $layanan): RedirectResponse
+    public function store(SimpanResepRequest $request, ResepService $layanan): RedirectResponse|JsonResponse
     {
         $pemeriksaan = Pemeriksaan::findOrFail($request->input('pemeriksaan_id'));
         if (! $pemeriksaan->bolehDiubahOleh($request->user())) {
             abort(403);
         }
         $resep = $layanan->buatDenganItem($pemeriksaan, $request->validated('items'), $request->user());
+
+        if ($request->wantsJson()) {
+            return response()->json(['pesan' => 'Resep dibuat.', 'id' => $resep->id], 201);
+        }
 
         return redirect()->route('resep.show', $resep)->with('sukses', 'Resep dibuat.');
     }

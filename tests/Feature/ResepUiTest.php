@@ -748,6 +748,27 @@ test('store resep menerima dosis dan satuan dosis kosong', function () {
         ->and($items[1]->aturan_pakai)->not->toContain('Dosis');
 });
 
+test('e-resep via AJAX membalas JSON 201 dan tanpa item membalas 422', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+
+    $this->actingAs($user)
+        ->postJson(route('resep.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'items' => [payloadUjiResepUi($obat)],
+        ])
+        ->assertCreated()
+        ->assertJsonPath('pesan', 'Resep dibuat.')
+        ->assertJsonStructure(['pesan', 'id']);
+
+    $this->actingAs($user)
+        ->postJson(route('resep.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'items' => [],
+        ])
+        ->assertUnprocessable();
+});
+
 test('cetak resep batal menampilkan tanda batal', function () {
     [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
     $obat = buatObatResepUi();
