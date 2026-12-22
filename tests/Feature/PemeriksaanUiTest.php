@@ -315,6 +315,7 @@ test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function (
         ->assertSee('name="ttv[tekanan_darah_diastolik]"', false)
         ->assertSee('name="tarif_konsultasi"', false)
         ->assertSee('name="kode_cara_keluar"', false)
+        ->assertSee('id="toast-simpan"', false)
         ->assertSee('cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', false)
         ->assertSee('cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js', false)
         ->assertDontSee('app-wrapper')

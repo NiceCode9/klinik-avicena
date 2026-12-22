@@ -295,6 +295,77 @@
         @izin('erm.resep', 'tambah')
             @include('master.resep._modal', ['pemeriksaan' => $pemeriksaan])
         @endizin
+
+        <div id="toast-simpan-wrap" class="toast-container position-fixed bottom-0 end-0 p-3">
+            <div id="toast-simpan" class="toast align-items-center border-0" role="status" aria-live="polite">
+                <div class="d-flex">
+                    <div class="toast-body" data-toast-pesan></div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Tutup"></button>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                function tampilkanToast(pesan, berhasil) {
+                    const el = document.getElementById('toast-simpan');
+                    if (!el || !window.bootstrap) return;
+                    el.classList.remove('text-bg-success', 'text-bg-danger');
+                    el.classList.add(berhasil ? 'text-bg-success' : 'text-bg-danger');
+                    el.querySelector('[data-toast-pesan]').textContent = pesan;
+                    bootstrap.Toast.getOrCreateInstance(el).show();
+                }
+
+                function pesanGalat(data) {
+                    if (data && data.message) return data.message;
+                    if (data && data.errors) {
+                        const pesan = Object.values(data.errors)
+                            .map(function (nilai) { return Array.isArray(nilai) ? nilai[0] : nilai; })
+                            .filter(Boolean)
+                            .join(' ');
+                        if (pesan) return pesan;
+                    }
+                    return 'Penyimpanan gagal. Periksa kembali isian Anda.';
+                }
+
+                const daftarForm = [
+                    document.querySelector('#modal-rujukan-lab form'),
+                    document.querySelector('#modal-rujukan-radiologi form'),
+                    document.getElementById('form-resep-modal'),
+                ].filter(Boolean);
+
+                daftarForm.forEach(function (form) {
+                    form.addEventListener('submit', async function (e) {
+                        e.preventDefault();
+                        const tombol = form.querySelector('[type="submit"]');
+                        const modalEl = form.closest('.modal');
+                        if (tombol) tombol.disabled = true;
+                        try {
+                            const res = await fetch(form.action, {
+                                method: 'POST',
+                                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                body: new FormData(form),
+                            });
+                            const data = await res.json().catch(function () { return {}; });
+                            if (res.ok) {
+                                tampilkanToast(data.pesan || 'Berhasil disimpan.', true);
+                                if (modalEl && window.bootstrap) {
+                                    const instance = bootstrap.Modal.getInstance(modalEl);
+                                    if (instance) instance.hide();
+                                }
+                                form.reset();
+                            } else {
+                                tampilkanToast(pesanGalat(data), false);
+                            }
+                        } catch (err) {
+                            tampilkanToast('Penyimpanan gagal. Periksa kembali isian Anda.', false);
+                        } finally {
+                            if (tombol) tombol.disabled = false;
+                        }
+                    });
+                });
+            })();
+        </script>
     @endif
 
     @if ($errors->any() && old('modal'))
