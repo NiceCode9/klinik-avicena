@@ -11,8 +11,26 @@
         <div class="alert alert-danger">{{ session('galat') }}</div>
     @endif
 
+    <form method="get" action="{{ route('pemeriksaan.index') }}" class="card mb-3">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label" for="filter-tanggal">Tanggal</label>
+                    <input type="date" id="filter-tanggal" name="tanggal" class="form-control" value="{{ $tanggal }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="filter-cari">Cari No. Registrasi / No. RM / Nama</label>
+                    <input type="text" id="filter-cari" name="cari" class="form-control" value="{{ $cari }}" placeholder="Ketik noreg, NRM, atau nama pasien">
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary">Tampilkan</button>
+                </div>
+            </div>
+        </div>
+    </form>
+
     <div class="card">
-        <div class="card-header">Antrean Menunggu & Sedang Diperiksa Hari Ini</div>
+        <div class="card-header">Pemeriksaan Saya</div>
         <div class="card-body p-0">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
@@ -46,7 +64,13 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-3">Tidak ada antrean.</td>
+                            <td colspan="5" class="text-center text-muted py-3">
+                                @if ($tanpaDokter)
+                                    Akun Anda tidak tertaut ke data dokter. Hubungi administrator.
+                                @else
+                                    Tidak ada pemeriksaan pada tanggal ini.
+                                @endif
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>

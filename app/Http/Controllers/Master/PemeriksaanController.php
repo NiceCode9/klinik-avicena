@@ -34,13 +34,54 @@ class PemeriksaanController extends Controller implements HasMiddleware
 
     public function index(Request $request): View
     {
-        $data = Kunjungan::with(['pasien', 'antrean', 'pemeriksaan.poli'])
-            ->whereDate('tanggal_kunjungan', today())
-            ->whereIn('status', ['menunggu', 'diperiksa'])
-            ->orderByDesc('waktu_datang')
-            ->paginate(20);
+        $user = $request->user();
+        $adalahAdmin = $user?->peran?->nama === 'admin';
+        $tanpaDokter = $user !== null && ! $adalahAdmin && $user->dokter_id === null;
 
-        return view('master.pemeriksaan.index', ['data' => $data]);
+        $tanggalMentah = trim((string) $request->query('tanggal', ''));
+        $tanggalParsed = $tanggalMentah !== ''
+            ? \DateTimeImmutable::createFromFormat('!Y-m-d', $tanggalMentah)
+            : false;
+        $tanggal = $tanggalParsed !== false ? $tanggalMentah : today()->toDateString();
+
+        $cari = trim((string) $request->query('cari', ''));
+
+        $query = Kunjungan::with(['pasien', 'antrean', 'pemeriksaan.poli'])
+            ->whereDate('tanggal_kunjungan', $tanggal);
+
+        if ($cari !== '') {
+            $pola = '%'.addcslashes($cari, '%_\\').'%';
+            $query->where(function ($q) use ($pola) {
+                $q->where('no_kunjungan', 'like', $pola)
+                    ->orWhereHas('pasien', function ($p) use ($pola) {
+                        $p->where('no_rekam_medis', 'like', $pola)
+                            ->orWhere('nama_lengkap', 'like', $pola);
+                    });
+            });
+        }
+
+        if (! $adalahAdmin) {
+            if ($tanpaDokter) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $dokterId = $user?->dokter_id;
+                $query->whereHas('pemeriksaan', fn ($q) => $q->where('dokter_id', $dokterId));
+            }
+        }
+
+        $data = $query
+            ->orderByDesc('tanggal_kunjungan')
+            ->orderByDesc('waktu_datang')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('master.pemeriksaan.index', [
+            'data' => $data,
+            'tanggal' => $tanggal,
+            'cari' => $cari,
+            'tanpaDokter' => $tanpaDokter,
+        ]);
     }
 
     public function detail(Kunjungan $kunjungan): View

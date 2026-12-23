@@ -277,6 +277,55 @@ test('dokter lain tidak bisa memulai pemeriksaan milik dokter terdaftar', functi
         ->and(Pemeriksaan::where('kunjungan_id', $kunjungan->id)->count())->toBe(1);
 });
 
+test('index hanya menampilkan kunjungan milik dokter login semua status urut terbaru', function () {
+    [$kunjunganA, , $dokterA, $userA] = setupKunjunganUntukDokter();
+    $kunjunganA->update(['status' => 'farmasi', 'no_kunjungan' => 'KJ-AKTIF']);
+    // kunjungan dokter lain pada poli yang sama (setup helper membuat poli INT unik per test)
+    $dokterB = Dokter::factory()->create(['poli_id' => $kunjunganA->pemeriksaan->first()->poli_id]);
+    $userB = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan'], ['dokter_id' => $dokterB->id]);
+    $kunjunganB = app(KunjunganService::class)->buatKunjunganPoli(
+        Pasien::factory()->create(), Poli::where('kode', 'INT')->firstOrFail(), $dokterB, $userB
+    );
+    $kunjunganB->update(['no_kunjungan' => 'KJ-MILIK-B']);
+
+    $respons = $this->actingAs($userA)->get(route('pemeriksaan.index'))->assertOk();
+    $respons->assertSee('KJ-AKTIF')->assertDontSee('KJ-MILIK-B');
+
+    $kemarin = today()->subDay()->toDateString();
+    $this->actingAs($userA)->get(route('pemeriksaan.index', ['tanggal' => $kemarin]))
+        ->assertOk()->assertDontSee('KJ-AKTIF');
+
+    $nama = $kunjunganA->pasien->nama_lengkap;
+    $responsCari = $this->actingAs($userA)->get(route('pemeriksaan.index', ['cari' => $nama]))->assertOk();
+    $responsCari->assertSee('KJ-AKTIF');
+});
+
+test('index untuk dokter tanpa dokter_id kosong dan admin melihat semua', function () {
+    [$kunjungan, , $dokter, $user] = setupKunjunganUntukDokter();
+    $kunjungan->update(['no_kunjungan' => 'KJ-ADMINLIHAT']);
+
+    $peranDokterRusak = Peran::create(['nama' => 'dokter_rusak']);
+    $userRusak = User::factory()->create(['peran_id' => $peranDokterRusak->id, 'dokter_id' => null]);
+    HakAkses::create([
+        'peran_id' => $peranDokterRusak->id,
+        'menu_id' => buatMenu('erm.pemeriksaan')->id,
+        'bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => true, 'bisa_hapus' => false,
+    ]);
+    $this->actingAs($userRusak)->get(route('pemeriksaan.index'))->assertOk()
+        ->assertSee('tidak tertaut')
+        ->assertDontSee('KJ-ADMINLIHAT');
+
+    $peranAdmin = Peran::firstOrCreate(['nama' => 'admin']);
+    HakAkses::create([
+        'peran_id' => $peranAdmin->id,
+        'menu_id' => buatMenu('erm.pemeriksaan')->id,
+        'bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => true, 'bisa_hapus' => false,
+    ]);
+    $admin = User::factory()->create(['peran_id' => $peranAdmin->id]);
+    $this->actingAs($admin)->get(route('pemeriksaan.index'))->assertOk()
+        ->assertSee('KJ-ADMINLIHAT');
+});
+
 test('daftar pemeriksaan menampilkan Mulai sebelum dimulai dan Lanjut setelahnya', function () {
     [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
 
