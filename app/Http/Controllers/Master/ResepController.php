@@ -60,7 +60,25 @@ class ResepController extends Controller implements HasMiddleware
         if (! $pemeriksaan->bolehDiubahOleh($request->user())) {
             abort(403);
         }
-        $resep = $layanan->buatDenganItem($pemeriksaan, $request->validated('items'), $request->user());
+
+        $aktif = Resep::where('pemeriksaan_id', $pemeriksaan->id)
+            ->where('status', '!=', 'batal')
+            ->latest('id')
+            ->first();
+
+        if ($aktif !== null && $aktif->status !== 'diterbitkan') {
+            $pesan = "Kunjungan ini sudah memiliki resep aktif (NoResep {$aktif->no_resep}, status {$aktif->status}). Resep baru tidak dapat dibuat.";
+
+            if ($request->wantsJson()) {
+                return response()->json(['message' => $pesan], 422);
+            }
+
+            return back()->withErrors(['resep' => $pesan])->withInput();
+        }
+
+        $resep = $aktif !== null
+            ? $layanan->perbaruiDenganItem($aktif, $request->validated('items'), $request->user())
+            : $layanan->buatDenganItem($pemeriksaan, $request->validated('items'), $request->user());
 
         if ($request->wantsJson()) {
             return response()->json(['pesan' => 'Resep dibuat.', 'id' => $resep->id], 201);

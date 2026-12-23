@@ -827,6 +827,53 @@ test('pratinjau resep kosong dan tanpa izin lihat', function () {
         ->assertForbidden();
 });
 
+test('simpan kedua saat resep masih diterbitkan memperbarui resep yang sama', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $pertama = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $payloadUbah = payloadUjiResepUi($obat, 5);
+    $this->actingAs($user)
+        ->postJson(route('resep.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'items' => [$payloadUbah],
+        ])
+        ->assertCreated()
+        ->assertJsonPath('id', $pertama->id);
+
+    expect(Resep::where('pemeriksaan_id', $pemeriksaan->id)->count())->toBe(1)
+        ->and((float) $pertama->fresh()->resepItem->first()->jumlah)->toBe(5.0);
+});
+
+test('simpan ditolak setelah resep divalidasi farmasi', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $resep->update(['status' => 'divalidasi']);
+
+    $this->actingAs($user)
+        ->postJson(route('resep.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'items' => [payloadUjiResepUi($obat)],
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('message', fn ($v) => is_string($v) && str_contains($v, 'sudah memiliki resep aktif'));
+
+    expect(Resep::where('pemeriksaan_id', $pemeriksaan->id)->count())->toBe(1);
+
+    // jalur biasa pun ditolak dengan error, bukan diam-diam membuat resep
+    $mulai = $this->actingAs($user)->from(route('pemeriksaan.edit', $pemeriksaan))
+        ->post(route('resep.store'), [
+            'pemeriksaan_id' => $pemeriksaan->id,
+            'modal' => 'modal-resep',
+            'items' => [payloadUjiResepUi($obat)],
+        ]);
+    $mulai->assertRedirect(route('pemeriksaan.edit', $pemeriksaan))
+        ->assertSessionHasErrors('resep');
+    expect(session('errors')->first('resep'))->toContain('sudah memiliki resep aktif')
+        ->and(Resep::where('pemeriksaan_id', $pemeriksaan->id)->count())->toBe(1);
+});
+
 test('resep kedua ditolak selama resep aktif masih ada dan diizinkan setelah dibatalkan', function () {
     [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
     $obat = buatObatResepUi();
