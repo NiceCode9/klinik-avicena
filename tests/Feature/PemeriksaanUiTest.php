@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Erm\Pemeriksaan;
+use App\Models\Erm\RujukanLab;
 use App\Models\Lab\Hasil;
 use App\Models\Lab\Permintaan;
 use App\Models\Lab\PermintaanDetail;
@@ -231,6 +232,62 @@ test('riwayat lab pasien tampil di modal ERM', function () {
         ->assertOk()
         ->assertSee('Hemoglobin')
         ->assertSee('11.2');
+});
+
+test('riwayat lab menampilkan daftar dan hasil dengan dokter pengirim dan penanda abnormal', function () {
+    [$kunjungan, $antrean, $dokter, $user, $pasien] = setupKunjunganUntukDokter();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+
+    $lab = PemeriksaanLab::create(['kode' => 'HGB', 'nama' => 'Hemoglobin', 'tarif' => 50000, 'aktif' => true, 'kategori' => 'lab']);
+    $paramRendah = ParameterLab::create([
+        'nama_parameter' => 'Hematologi Rendah', 'bidang' => 'HEMATOLOGI', 'satuan' => 'g/dL',
+        'nilai_rujukan_min' => 12, 'nilai_rujukan_max' => 16,
+    ]);
+    $paramNormal = ParameterLab::create([
+        'nama_parameter' => 'Hematologi Normal', 'bidang' => 'HEMATOLOGI', 'satuan' => 'g/dL',
+        'nilai_rujukan_min' => 12, 'nilai_rujukan_max' => 16,
+    ]);
+    $lab->parameterLab()->attach($paramRendah->id, ['urutan' => 1]);
+    $lab->parameterLab()->attach($paramNormal->id, ['urutan' => 2]);
+
+    $dokterLab = Dokter::factory()->create(['nama' => 'Dr. Lab Pengunci']);
+    $kunjunganLama = Kunjungan::factory()->create(['pasien_id' => $pasien->id, 'tanggal_kunjungan' => today()->subDay()]);
+    $pemeriksaanLama = Pemeriksaan::factory()->create([
+        'kunjungan_id' => $kunjunganLama->id, 'poli_id' => $pemeriksaan->poli_id, 'dokter_id' => $dokter->id,
+    ]);
+    $rujukan = RujukanLab::create([
+        'pemeriksaan_id' => $pemeriksaanLama->id, 'dokter_id' => $dokter->id, 'catatan_klinis' => null,
+    ]);
+    $permintaan = Permintaan::create([
+        'no_permintaan' => 'LP-PRV-0001',
+        'kunjungan_id' => $kunjunganLama->id,
+        'sumber' => 'rujukan',
+        'rujukan_lab_id' => $rujukan->id,
+        'dokter_id' => $dokterLab->id,
+        'status' => 'selesai',
+        'dikunci' => true,
+    ]);
+    $detail = PermintaanDetail::create(['permintaan_id' => $permintaan->id, 'pemeriksaan_lab_id' => $lab->id, 'tarif' => 50000]);
+    Hasil::create([
+        'permintaan_detail_id' => $detail->id, 'parameter_lab_id' => $paramRendah->id,
+        'nilai' => '39', 'satuan' => 'g/dL', 'nilai_rujukan' => '12 - 16', 'penanda' => 'tinggi',
+    ]);
+    Hasil::create([
+        'permintaan_detail_id' => $detail->id, 'parameter_lab_id' => $paramNormal->id,
+        'nilai' => '13.5', 'satuan' => 'g/dL', 'nilai_rujukan' => '12 - 16', 'penanda' => 'normal',
+    ]);
+
+    $respons = $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))->assertOk();
+    $respons->assertSee('Tgl. Pemeriksaan')
+        ->assertSee('LP-PRV-0001')
+        ->assertSee($dokter->nama)
+        ->assertDontSee('Dr. Lab Pengunci')
+        ->assertSee('HEMATOLOGI')
+        ->assertSee('id="modal-hasil-lab-'.$permintaan->id.'"', false);
+
+    $konten = $respons->getContent();
+    expect($konten)->toMatch('/text-danger[^>]*>\s*39/')
+        ->and($konten)->toContain('13.5');
 });
 
 test('simpan final dari form ERM menyimpan cara pulang, TTV, tarif, dan diagnosis', function () {

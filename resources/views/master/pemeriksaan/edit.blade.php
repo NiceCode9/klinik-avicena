@@ -248,43 +248,137 @@
         <p class="small mb-0">Tanda tangan &amp; nama terang</p>
     </div>
 
-    @foreach ([
-        'lab' => ['modal-riwayat-lab', 'Riwayat Lab', $riwayatLab],
-        'radiologi' => ['modal-riwayat-radiologi', 'Riwayat Radiologi', $riwayatRadiologi],
-    ] as $kategori => [$idModal, $judul, $daftar])
-        <div class="modal fade" id="{{ $idModal }}" tabindex="-1" aria-labelledby="{{ $idModal }}-judul" aria-hidden="true">
+    <div class="modal fade" id="modal-riwayat-lab" tabindex="-1" aria-labelledby="modal-riwayat-lab-judul" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modal-riwayat-lab-judul">Riwayat Lab</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    @if ($riwayatLab->isEmpty())
+                        <p class="text-muted mb-0">Belum ada riwayat lab.</p>
+                    @else
+                        <table class="table table-bordered table-hover align-middle mb-0">
+                            <thead class="table-light text-center">
+                                <tr>
+                                    <th>Tgl. Pemeriksaan</th>
+                                    <th>No. Lab</th>
+                                    <th>No. RM</th>
+                                    <th>Nama Pasien</th>
+                                    <th>Nama Dokter</th>
+                                    <th>Pemeriksaan</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($riwayatLab as $permintaan)
+                                    @php
+                                        $detailsLab = $permintaan->permintaanDetail
+                                            ->filter(fn ($detail) => $detail->pemeriksaanLab?->kategori === 'lab');
+                                        $pengirim = $permintaan->rujukanLab?->dokter
+                                            ?? $permintaan->rujukanLab?->pemeriksaan?->dokter;
+                                    @endphp
+                                    <tr>
+                                        <td class="text-center">{{ $permintaan->created_at?->format('d-m-Y') ?? '-' }}</td>
+                                        <td class="text-center">{{ $permintaan->no_permintaan }}</td>
+                                        <td class="text-center">{{ $permintaan->kunjungan?->pasien?->no_rekam_medis ?? '-' }}</td>
+                                        <td class="text-center">{{ $permintaan->kunjungan?->pasien?->nama_lengkap ?? '-' }}</td>
+                                        <td class="text-center">{{ $pengirim?->nama ?? '-' }}</td>
+                                        <td>{{ $detailsLab->map(fn ($detail) => $detail->pemeriksaanLab->nama)->implode(', ') }}</td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-sm btn-info text-white" data-bs-toggle="modal" data-bs-target="#modal-hasil-lab-{{ $permintaan->id }}">Hasil</button>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @foreach ($riwayatLab as $permintaan)
+        <div class="modal fade" id="modal-hasil-lab-{{ $permintaan->id }}" tabindex="-1" aria-labelledby="modal-hasil-lab-{{ $permintaan->id }}-judul" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-scrollable">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="{{ $idModal }}-judul">{{ $judul }}</h5>
+                        <h5 class="modal-title" id="modal-hasil-lab-{{ $permintaan->id }}-judul">Hasil Laboratorium</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body">
-                        @forelse ($daftar as $permintaan)
-                            <div class="mb-3">
-                                <strong>{{ $permintaan->no_permintaan }}</strong>
-                                <span class="text-muted">{{ $permintaan->created_at?->format('d-m-Y H:i') }}</span>
-                                <ul class="mb-0">
-                                    @foreach ($permintaan->permintaanDetail as $detail)
-                                        @if ($detail->pemeriksaanLab?->kategori === $kategori)
-                                            <li>
-                                                {{ $detail->pemeriksaanLab->nama }}
-                                                @foreach ($detail->hasil as $hasil)
-                                                    <span class="badge text-bg-light">{{ $hasil->parameterLab?->nama_parameter }}: {{ $hasil->nilai }} {{ $hasil->satuan }}</span>
-                                                @endforeach
-                                            </li>
-                                        @endif
+                        <table class="table table-bordered align-middle mb-0">
+                            <thead class="table-light text-center">
+                                <tr>
+                                    <th>Jenis Pemeriksaan</th>
+                                    <th>Hasil</th>
+                                    <th>Nilai Rujukan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($permintaan->permintaanDetail->filter(fn ($detail) => $detail->pemeriksaanLab?->kategori === 'lab') as $detail)
+                                    @foreach ($detail->pemeriksaanLab->parameterLab->groupBy(fn ($param) => $param->bidang ?: $detail->pemeriksaanLab->nama) as $bidang => $params)
+                                        <tr class="table-secondary text-center fw-bold">
+                                            <td colspan="3">{{ strtoupper($bidang) }}</td>
+                                        </tr>
+                                        @foreach ($params as $param)
+                                            @php
+                                                $hasil = $detail->hasil->firstWhere('parameter_lab_id', $param->id);
+                                                $abnormal = $hasil !== null && in_array($hasil->penanda, ['rendah', 'tinggi'], true);
+                                                $nilaiRujukan = $hasil?->nilai_rujukan
+                                                    ?? (($param->nilai_rujukan_min !== null && $param->nilai_rujukan_max !== null)
+                                                        ? trim((string) $param->nilai_rujukan_min, '0').' - '.trim((string) $param->nilai_rujukan_max, '0').' '.($param->satuan ?? '')
+                                                        : '-');
+                                            @endphp
+                                            <tr>
+                                                <td>{{ $param->nama_parameter }}</td>
+                                                <td class="text-center @if ($abnormal) text-danger fw-bold @endif">{{ $hasil ? trim(($hasil->nilai ?? '').' '.($hasil->satuan ?? $param->satuan ?? '')) : '-' }}</td>
+                                                <td class="text-center">{{ $nilaiRujukan !== '' ? $nilaiRujukan : '-' }}</td>
+                                            </tr>
+                                        @endforeach
                                     @endforeach
-                                </ul>
-                            </div>
-                        @empty
-                            <p class="text-muted mb-0">Belum ada riwayat {{ strtolower($judul) }}.</p>
-                        @endforelse
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
     @endforeach
+
+    <div class="modal fade" id="modal-riwayat-radiologi" tabindex="-1" aria-labelledby="modal-riwayat-radiologi-judul" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modal-riwayat-radiologi-judul">Riwayat Radiologi</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    @forelse ($riwayatRadiologi as $permintaan)
+                        <div class="mb-3">
+                            <strong>{{ $permintaan->no_permintaan }}</strong>
+                            <span class="text-muted">{{ $permintaan->created_at?->format('d-m-Y H:i') }}</span>
+                            <ul class="mb-0">
+                                @foreach ($permintaan->permintaanDetail as $detail)
+                                    @if ($detail->pemeriksaanLab?->kategori === 'radiologi')
+                                        <li>
+                                            {{ $detail->pemeriksaanLab->nama }}
+                                            @foreach ($detail->hasil as $hasil)
+                                                <span class="badge text-bg-light">{{ $hasil->parameterLab?->nama_parameter }}: {{ $hasil->nilai }} {{ $hasil->satuan }}</span>
+                                            @endforeach
+                                        </li>
+                                    @endif
+                                @endforeach
+                            </ul>
+                        </div>
+                    @empty
+                        <p class="text-muted mb-0">Belum ada riwayat radiologi.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
 
     @if ($bolehUbah)
         @izin('erm.rujukan_lab', 'tambah')

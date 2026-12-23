@@ -264,7 +264,13 @@ class PemeriksaanController extends Controller implements HasMiddleware
             return collect();
         }
 
-        return Permintaan::with(['permintaanDetail.pemeriksaanLab', 'permintaanDetail.hasil.parameterLab'])
+        return Permintaan::with([
+            'kunjungan.pasien',
+            'rujukanLab.dokter',
+            'rujukanLab.pemeriksaan.dokter',
+            'permintaanDetail.pemeriksaanLab.parameterLab',
+            'permintaanDetail.hasil.parameterLab',
+        ])
             ->whereIn('kunjungan_id', $pasien->kunjungan()->select('id'))
             ->whereHas('permintaanDetail.pemeriksaanLab', fn ($q) => $q->where('kategori', $kategori))
             ->orderByDesc('created_at')
