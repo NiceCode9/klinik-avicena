@@ -453,7 +453,51 @@
                             daftar.appendChild(buatEl('li', item.kode + ' - ' + item.nama));
                         });
                         blok.appendChild(daftar);
+                        if (rujukan.bisa_dibatalkan) {
+                            const tombolBatal = buatEl('button', 'Batalkan Rujukan');
+                            tombolBatal.type = 'button';
+                            tombolBatal.className = 'btn btn-sm btn-outline-danger mt-2';
+                            tombolBatal.dataset.batalPratinjau = rujukan.id;
+                            tombolBatal.dataset.batalUrl = '{{ url('pendaftaran/rujukan-lab') }}/' + rujukan.id + '/batal';
+                            blok.appendChild(tombolBatal);
+                        }
                         body.appendChild(blok);
+                    });
+
+                    body.querySelectorAll('[data-batal-pratinjau]').forEach(function (tombolBatal) {
+                        tombolBatal.addEventListener('click', async function () {
+                            const alasan = window.prompt('Alasan pembatalan:');
+                            if (!alasan || !alasan.trim()) return;
+                            const tokenInput = document.querySelector('#modal-rujukan-lab input[name="_token"], #modal-resep input[name="_token"], #form-resep-modal input[name="_token"]');
+                            const formData = new FormData();
+                            formData.append('_token', tokenInput ? tokenInput.value : '');
+                            formData.append('alasan', alasan.trim());
+                            const tombolAsli = tombolBatal.textContent;
+                            tombolBatal.disabled = true;
+                            try {
+                                const res = await fetch(tombolBatal.dataset.batalUrl, {
+                                    method: 'POST',
+                                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                    body: formData,
+                                });
+                                const data = await res.json().catch(function () { return {}; });
+                                if (res.ok) {
+                                    tampilkanToast(data.pesan || 'Rujukan dibatalkan.', true);
+                                    if (window.bootstrap) {
+                                        const instance = bootstrap.Modal.getInstance(modalPreviewEl);
+                                        if (instance) instance.hide();
+                                    }
+                                } else {
+                                    tampilkanToast(data.message || 'Pembatalan gagal.', false);
+                                    tombolBatal.disabled = false;
+                                    tombolBatal.textContent = tombolAsli;
+                                }
+                            } catch (err) {
+                                tampilkanToast('Pembatalan gagal.', false);
+                                tombolBatal.disabled = false;
+                                tombolBatal.textContent = tombolAsli;
+                            }
+                        });
                     });
                 }
 

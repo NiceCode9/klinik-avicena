@@ -113,7 +113,7 @@ class RujukanLabController extends Controller implements HasMiddleware
         }
 
         $data = $pemeriksaan->rujukanLab()
-            ->with('rujukanLabDetail.pemeriksaanLab')
+            ->with(['rujukanLabDetail.pemeriksaanLab', 'permintaan.permintaanDetail.hasil', 'permintaan.spesimen'])
             ->orderByDesc('created_at')
             ->get()
             ->map(function (RujukanLab $rujukan) use ($kategori) {
@@ -123,14 +123,28 @@ class RujukanLabController extends Controller implements HasMiddleware
                     ->map(fn ($lab) => ['kode' => $lab->kode, 'nama' => $lab->nama])
                     ->values();
 
+                $permintaan = $rujukan->permintaan->first();
+                $adaHasil = $permintaan !== null
+                    && $permintaan->permintaanDetail->contains(fn ($detail) => $detail->hasil->isNotEmpty());
+                $adaSpesimen = $permintaan !== null
+                    && ($permintaan->spesimen->isNotEmpty()
+                        || $permintaan->permintaanDetail->contains(fn ($detail) => $detail->spesimen_id !== null));
+                $bisaDibatalkan = $permintaan !== null
+                    && $permintaan->status === 'menunggu'
+                    && ! $permintaan->dikunci
+                    && ! $adaHasil
+                    && ! $adaSpesimen;
+
                 return [
                     'id' => $rujukan->id,
                     'tanggal' => $rujukan->created_at?->format('d-m-Y H:i'),
                     'catatan' => $rujukan->catatan_klinis,
                     'items' => $items,
+                    'status' => $permintaan?->status,
+                    'bisa_dibatalkan' => $bisaDibatalkan,
                 ];
             })
-            ->filter(fn (array $baris) => $baris['items']->isNotEmpty())
+            ->filter(fn (array $baris) => $baris['items']->isNotEmpty() && $baris['status'] !== 'batal')
             ->values();
 
         return response()->json(['data' => $data]);

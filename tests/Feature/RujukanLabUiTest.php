@@ -197,6 +197,23 @@ test('pratinjau lab hanya menampilkan rujukan kunjungan ini sesuai kategori', fu
 
     $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=aneh')
         ->assertUnprocessable();
+
+    // flag batal: rujukan menunggu bisa dibatalkan, yang diproses tidak, yang batal tidak tampil
+    $respons = $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=lab')->assertOk();
+    expect($respons->json('data.0.status'))->toBe('menunggu')
+        ->and($respons->json('data.0.bisa_dibatalkan'))->toBeTrue();
+
+    $diproses = app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+    $diproses->permintaan()->firstOrFail()->update(['status' => 'diproses']);
+    $respons = $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=lab')->assertOk();
+    $barisDiproses = collect($respons->json('data'))->firstWhere('id', $diproses->id);
+    expect($barisDiproses['status'])->toBe('diproses')
+        ->and($barisDiproses['bisa_dibatalkan'])->toBeFalse();
+
+    $dibatalkan = app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+    app(RujukanLabService::class)->batalkan($dibatalkan, 'Salah pilih', $user);
+    $respons = $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=lab')->assertOk();
+    expect(collect($respons->json('data'))->pluck('id'))->not->toContain($dibatalkan->id);
 });
 
 test('pratinjau lab tanpa izin lihat ditolak', function () {

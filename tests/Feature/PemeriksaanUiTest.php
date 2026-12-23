@@ -326,6 +326,7 @@ test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function (
         ->assertSee('data-preview="lab"', false)
         ->assertSee('data-preview="resep"', false)
         ->assertSee('id="modal-preview-kunjungan"', false)
+        ->assertSee('data-batal-pratinjau', false)
         ->assertSee("addEventListener('reset'", false)
         ->assertSee('cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', false)
         ->assertSee('cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js', false)
