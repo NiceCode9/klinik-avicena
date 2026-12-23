@@ -2,10 +2,13 @@
 
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\RujukanLab;
+use App\Models\Lab\Hasil;
 use App\Models\Master\Dokter;
+use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
+use App\Models\Registrasi\Antrean;
 use App\Models\Registrasi\Kunjungan;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\RujukanLabService;
@@ -103,6 +106,50 @@ test('rujukan lab via AJAX membalas JSON 201 dan tanpa item membalas 422', funct
             'asal' => 'erm',
         ])
         ->assertUnprocessable();
+});
+
+test('dokter dapat membatalkan rujukan yang masih menunggu lalu membuat rujukan baru', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+    $rujukan = app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+    $permintaan = $rujukan->permintaan()->firstOrFail();
+
+    $this->actingAs($user)->postJson(route('rujukan-lab.batalkan', $rujukan), ['alasan' => 'Salah pilih item'])
+        ->assertOk()
+        ->assertJsonPath('pesan', 'Rujukan dibatalkan.')
+        ->assertJsonPath('id', $rujukan->id);
+
+    expect($permintaan->fresh()->status)->toBe('batal')
+        ->and($permintaan->antrean_id === null || Antrean::find($permintaan->antrean_id)?->status === 'selesai')->toBeTrue();
+
+    $pengganti = app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+    expect($pengganti->id)->not->toBe($rujukan->id);
+});
+
+test('pembatalan ditolak bila permintaan sudah diproses, ada hasil, ada spesimen, atau sudah batal', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+    $layanan = app(RujukanLabService::class);
+
+    $diproses = $layanan->buat($pemeriksaan, [$lab->id], null, $user);
+    $diproses->permintaan()->firstOrFail()->update(['status' => 'diproses']);
+    $this->actingAs($user)->postJson(route('rujukan-lab.batalkan', $diproses), ['alasan' => 'x'])->assertStatus(422);
+
+    $sudahBatal = $layanan->buat($pemeriksaan, [$lab->id], null, $user);
+    $layanan->batalkan($sudahBatal, 'Uji batal', $user);
+    expect(fn () => $layanan->batalkan($sudahBatal, 'Lagi', $user))->toThrow(InvalidArgumentException::class);
+
+    $denganHasil = $layanan->buat($pemeriksaan, [$lab->id], null, $user);
+    $permintaan = $denganHasil->permintaan()->firstOrFail();
+    $detail = $permintaan->permintaanDetail()->firstOrFail();
+    $parameter = ParameterLab::create(['nama_parameter' => 'Uji Hasil']);
+    Hasil::create([
+        'permintaan_detail_id' => $detail->id,
+        'parameter_lab_id' => $parameter->id,
+        'nilai' => '1',
+        'diinput_oleh' => $user->id,
+    ]);
+    expect(fn () => $layanan->batalkan($denganHasil, 'Uji', $user))->toThrow(InvalidArgumentException::class);
 });
 
 test('rujukan baru ditolak bila pemeriksaan sudah terkunci', function () {

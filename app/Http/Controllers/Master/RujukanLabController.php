@@ -22,6 +22,7 @@ class RujukanLabController extends Controller implements HasMiddleware
         return [
             new Middleware('izin:erm.rujukan_lab,lihat', only: ['index', 'show', 'pratinjau']),
             new Middleware('izin:erm.rujukan_lab,tambah', only: ['create', 'store']),
+            new Middleware('izin:erm.rujukan_lab,ubah', only: ['batalkan']),
         ];
     }
 
@@ -76,6 +77,32 @@ class RujukanLabController extends Controller implements HasMiddleware
         }
 
         return redirect()->route('rujukan-lab.index')->with('sukses', 'Rujukan lab dibuat.');
+    }
+
+    public function batalkan(RujukanLab $rujukanLab, Request $request, RujukanLabService $layanan): RedirectResponse|JsonResponse
+    {
+        $request->validate(['alasan' => ['required', 'string', 'max:255']]);
+
+        $pemeriksaan = $rujukanLab->pemeriksaan;
+        if (! $pemeriksaan || ! $pemeriksaan->bolehDiubahOleh($request->user())) {
+            abort(403);
+        }
+
+        try {
+            $layanan->batalkan($rujukanLab, (string) $request->input('alasan'), $request->user());
+        } catch (\InvalidArgumentException $e) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return back()->withErrors(['rujukan' => $e->getMessage()])->withInput();
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['pesan' => 'Rujukan dibatalkan.', 'id' => $rujukanLab->id]);
+        }
+
+        return redirect()->route('rujukan-lab.show', $rujukanLab)->with('sukses', 'Rujukan dibatalkan.');
     }
 
     public function pratinjau(Pemeriksaan $pemeriksaan, Request $request): JsonResponse

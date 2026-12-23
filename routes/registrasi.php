@@ -66,6 +66,7 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::get('rujukan-lab/create', [RujukanLabController::class, 'create'])->name('rujukan-lab.create');
     Route::post('rujukan-lab', [RujukanLabController::class, 'store'])->name('rujukan-lab.store');
     Route::get('pemeriksaan/{pemeriksaan}/pratinjau-lab', [RujukanLabController::class, 'pratinjau'])->name('rujukan-lab.pratinjau');
+    Route::post('rujukan-lab/{rujukanLab}/batal', [RujukanLabController::class, 'batalkan'])->name('rujukan-lab.batalkan');
     Route::get('rujukan-lab/{rujukanLab}', [RujukanLabController::class, 'show'])->name('rujukan-lab.show');
 
     Route::get('lab-mandiri', [LabMandiriController::class, 'index'])->name('lab-mandiri.index');

@@ -96,4 +96,58 @@ class RujukanLabService
             return $rujukan->fresh();
         });
     }
+
+    public function batalkan(RujukanLab $rujukan, string $alasan, User $oleh): RujukanLab
+    {
+        $alasan = trim($alasan);
+        if ($alasan === '') {
+            throw new \InvalidArgumentException('Alasan pembatalan wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($rujukan, $alasan, $oleh) {
+            $terkunci = RujukanLab::whereKey($rujukan->id)->lockForUpdate()->firstOrFail();
+            $permintaan = $terkunci->permintaan()->latest('id')->first();
+
+            if ($permintaan === null) {
+                throw new \InvalidArgumentException('Rujukan ini tidak memiliki permintaan lab.');
+            }
+
+            $permintaanTerkunci = Permintaan::whereKey($permintaan->id)->lockForUpdate()->firstOrFail();
+
+            if ($permintaanTerkunci->status === 'batal') {
+                throw new \InvalidArgumentException('Rujukan ini sudah dibatalkan.');
+            }
+            if ($permintaanTerkunci->dikunci) {
+                throw new \InvalidArgumentException('Hasil pemeriksaan sudah dikunci sehingga rujukan tidak dapat dibatalkan.');
+            }
+            if ($permintaanTerkunci->status !== 'menunggu') {
+                throw new \InvalidArgumentException("Permintaan berstatus {$permintaanTerkunci->status} tidak dapat dibatalkan.");
+            }
+            if ($permintaanTerkunci->permintaanDetail()->whereHas('hasil')->exists()) {
+                throw new \InvalidArgumentException('Permintaan sudah memiliki hasil sehingga tidak dapat dibatalkan.');
+            }
+            if ($permintaanTerkunci->spesimen()->exists()
+                || $permintaanTerkunci->permintaanDetail()->whereNotNull('spesimen_id')->exists()) {
+                throw new \InvalidArgumentException('Permintaan sudah memiliki spesimen sehingga tidak dapat dibatalkan.');
+            }
+
+            $permintaanTerkunci->update(['status' => 'batal']);
+
+            if ($permintaanTerkunci->antrean_id !== null) {
+                Antrean::whereKey($permintaanTerkunci->antrean_id)->update([
+                    'status' => 'selesai',
+                    'waktu_selesai' => now(),
+                ]);
+            }
+
+            LogAktivitas::catat($oleh, 'batal_rujukan_lab', 'erm_rujukan_lab', $terkunci->id, ['alasan' => $alasan]);
+
+            $kunjungan = $terkunci->pemeriksaan->kunjungan;
+            if ($kunjungan !== null) {
+                $this->statusKunjungan->sinkron($kunjungan, $oleh);
+            }
+
+            return $terkunci->fresh();
+        });
+    }
 }
