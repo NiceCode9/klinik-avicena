@@ -15,6 +15,7 @@ use App\Models\Sys\HakAkses;
 use App\Models\Sys\Peran;
 use App\Models\User;
 use App\Services\Erm\PemeriksaanService;
+use App\Services\Erm\RujukanLabService;
 use App\Services\Registrasi\AntreanService;
 use App\Services\Registrasi\KunjunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -318,11 +319,34 @@ test('form SOAP menampilkan kop, judul poli, dan header kolom tabel', function (
         ->assertSee('id="toast-simpan"', false)
         ->assertSee('modal-rujukan-lab form', false)
         ->assertSee('form-resep-modal', false)
+        ->assertSee('data-preview="lab"', false)
+        ->assertSee('data-preview="resep"', false)
+        ->assertSee('id="modal-preview-kunjungan"', false)
         ->assertSee("addEventListener('reset'", false)
         ->assertSee('cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', false)
         ->assertSee('cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js', false)
         ->assertDontSee('app-wrapper')
         ->assertDontSee('Riwayat Kunjungan Pasien');
+});
+
+test('tombol preview lab tampil bila kunjungan sudah punya rujukan lab', function () {
+    [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+    Poli::factory()->create(['kode' => 'LAB', 'nama' => 'Poli Lab', 'aktif' => true]);
+    // izin rujukan diperlukan agar tombol + dan preview dirender
+    HakAkses::create([
+        'peran_id' => $user->peran_id,
+        'menu_id' => buatMenu('erm.rujukan_lab', 'rujukan-lab.index', 'Rujukan Lab')->id,
+        'bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => false, 'bisa_hapus' => false,
+    ]);
+    $lab = PemeriksaanLab::create(['kode' => 'PRV01', 'nama' => 'Darah Lengkap', 'kategori' => 'lab', 'tarif' => 25000, 'aktif' => true]);
+    app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+
+    $respons = $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))->assertOk();
+    $konten = $respons->getContent();
+    expect($konten)->toContain('data-preview="lab"')
+        ->and($konten)->not->toMatch('/d-none[^>]*data-preview="lab"/')
+        ->and($konten)->toMatch('/d-none[^>]*data-preview="radiologi"/');
 });
 
 test('blok tanda tangan dokter menampilkan barcode setelah simpan final', function () {

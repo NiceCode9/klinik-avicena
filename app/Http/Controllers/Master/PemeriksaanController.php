@@ -116,6 +116,10 @@ class PemeriksaanController extends Controller implements HasMiddleware
 
         $bolehUbah = $this->bolehUbah($pemeriksaan, $request->user());
 
+        $adaRujukan = fn (string $kategori): bool => $pemeriksaan->rujukanLab()
+            ->whereHas('rujukanLabDetail.pemeriksaanLab', fn ($q) => $q->where('kategori', $kategori))
+            ->exists();
+
         $data = [
             'pemeriksaan' => $pemeriksaan,
             'kunjungan' => $kunjungan,
@@ -125,6 +129,9 @@ class PemeriksaanController extends Controller implements HasMiddleware
             'riwayatRadiologi' => $this->riwayatPermintaan($pasien, 'radiologi'),
             'labList' => PemeriksaanLab::where('aktif', true)->orderBy('nama')->get()->groupBy('kategori'),
             'bolehUbah' => $bolehUbah,
+            'adaRujukanLab' => $adaRujukan('lab'),
+            'adaRujukanRadiologi' => $adaRujukan('radiologi'),
+            'adaResep' => $pemeriksaan->resep()->where('status', '!=', 'batal')->exists(),
         ];
 
         if ($bolehUbah) {
