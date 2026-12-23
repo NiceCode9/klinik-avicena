@@ -399,16 +399,17 @@ test('tombol tambah resep hilang setelah divalidasi dan modal terisi saat masih 
         'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
     ]], $user);
 
-    // masih diterbitkan: tombol + tampil dan nama obat ada di markup modal
+    // masih diterbitkan: tombol + tampil dan baris obat resep ada sebagai hidden input items[0]
     $konten = $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))->assertOk()->getContent();
     expect($konten)->toContain('+ No. Resep Elektronik')
-        ->and($konten)->toContain('Amoxicillin');
+        ->and($konten)->toContain('name="items[0][obat_id]" value="'.$obat->id.'"')
+        ->and($konten)->toContain('name="items[0][jumlah]" value="10"');
 
-    // sudah divalidasi: tombol + hilang, preview tetap tampil
+    // sudah divalidasi: tombol + hilang, preview tetap terlihat (bukan d-none)
     $resep->update(['status' => 'divalidasi']);
     $konten2 = $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))->assertOk()->getContent();
     expect($konten2)->not->toContain('+ No. Resep Elektronik')
-        ->and($konten2)->toContain('data-preview="resep"');
+        ->and($konten2)->not->toMatch('/d-none[^>]*data-preview="resep"/');
 });
 
 test('blok tanda tangan dokter menampilkan barcode setelah simpan final', function () {

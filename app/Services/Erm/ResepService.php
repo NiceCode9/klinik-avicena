@@ -20,6 +20,12 @@ use Illuminate\Support\Facades\DB;
 
 class ResepService
 {
+    /** Pesan tunggal untuk gerbang satu resep aktif per kunjungan. */
+    public static function pesanResepAktif(Resep $resepAktif): string
+    {
+        return "Kunjungan ini sudah memiliki resep aktif (NoResep {$resepAktif->no_resep}, status {$resepAktif->status}). Resep baru tidak dapat dibuat.";
+    }
+
     /** Label rute pemberian obat (kode FHIR/terminologi -> nama Indonesia). */
     public const RUTE = [
         'PO' => 'Oral',
@@ -59,7 +65,7 @@ class ResepService
                 ->latest('id')
                 ->first();
             if ($resepAktif !== null) {
-                throw new \InvalidArgumentException("Kunjungan ini sudah memiliki resep aktif (NoResep {$resepAktif->no_resep}, status {$resepAktif->status}). Resep baru tidak dapat dibuat.");
+                throw new \InvalidArgumentException(self::pesanResepAktif($resepAktif));
             }
 
             $tanggal = now()->format('Ymd');

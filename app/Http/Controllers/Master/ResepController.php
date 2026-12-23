@@ -67,7 +67,7 @@ class ResepController extends Controller implements HasMiddleware
             ->first();
 
         if ($aktif !== null && $aktif->status !== 'diterbitkan') {
-            $pesan = "Kunjungan ini sudah memiliki resep aktif (NoResep {$aktif->no_resep}, status {$aktif->status}). Resep baru tidak dapat dibuat.";
+            $pesan = ResepService::pesanResepAktif($aktif);
 
             if ($request->wantsJson()) {
                 return response()->json(['message' => $pesan], 422);
@@ -76,9 +76,17 @@ class ResepController extends Controller implements HasMiddleware
             return back()->withErrors(['resep' => $pesan])->withInput();
         }
 
-        $resep = $aktif !== null
-            ? $layanan->perbaruiDenganItem($aktif, $request->validated('items'), $request->user())
-            : $layanan->buatDenganItem($pemeriksaan, $request->validated('items'), $request->user());
+        try {
+            $resep = $aktif !== null
+                ? $layanan->perbaruiDenganItem($aktif, $request->validated('items'), $request->user())
+                : $layanan->buatDenganItem($pemeriksaan, $request->validated('items'), $request->user());
+        } catch (InvalidArgumentException $e) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return back()->withErrors(['resep' => $e->getMessage()])->withInput();
+        }
 
         if ($request->wantsJson()) {
             return response()->json(['pesan' => 'Resep dibuat.', 'id' => $resep->id], 201);
