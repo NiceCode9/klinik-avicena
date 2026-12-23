@@ -257,6 +257,9 @@
                                         @php
                                             $oldItems = old('items', []);
                                             $oldItems = is_array($oldItems) ? $oldItems : [];
+                                            if ($oldItems === [] && isset($resepAktif) && $resepAktif !== null && $resepAktif->status === 'diterbitkan') {
+                                                $oldItems = app(\App\Services\Erm\ResepService::class)->payloadRiwayat($resepAktif);
+                                            }
                                             $obatById = collect($obatList ?? [])->keyBy('id');
                                             $signaOld = function ($item) {
                                                 $bagian = [];

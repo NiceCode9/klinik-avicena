@@ -190,7 +190,9 @@
                                 @endizin
                                 @izin('erm.resep', 'tambah')
                                     <div class="d-flex align-items-center gap-2 mt-2">
-                                        <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-resep">+ No. Resep Elektronik</button>
+                                        @unless($resepSudahDivalidasi)
+                                            <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-resep">+ No. Resep Elektronik</button>
+                                        @endunless
                                         <button type="button" class="btn btn-sm btn-outline-secondary {{ $adaResep ? '' : 'd-none' }}" data-preview="resep" data-url="{{ route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]) }}">Preview</button>
                                     </div>
                                 @endizin

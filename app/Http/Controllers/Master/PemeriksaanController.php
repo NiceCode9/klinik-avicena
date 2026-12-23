@@ -116,6 +116,13 @@ class PemeriksaanController extends Controller implements HasMiddleware
 
         $bolehUbah = $this->bolehUbah($pemeriksaan, $request->user());
 
+        $resepAktif = $pemeriksaan->resep()
+            ->where('status', '!=', 'batal')
+            ->with(['resepItem.obat.satuan', 'resepItem.resepRacikanBahan'])
+            ->latest('id')
+            ->first();
+        $resepSudahDivalidasi = $resepAktif !== null && $resepAktif->status !== 'diterbitkan';
+
         $adaRujukan = fn (string $kategori): bool => $pemeriksaan->rujukanLab()
             ->whereHas('rujukanLabDetail.pemeriksaanLab', fn ($q) => $q->where('kategori', $kategori))
             ->exists();
@@ -131,7 +138,9 @@ class PemeriksaanController extends Controller implements HasMiddleware
             'bolehUbah' => $bolehUbah,
             'adaRujukanLab' => $adaRujukan('lab'),
             'adaRujukanRadiologi' => $adaRujukan('radiologi'),
-            'adaResep' => $pemeriksaan->resep()->where('status', '!=', 'batal')->exists(),
+            'adaResep' => $resepAktif !== null,
+            'resepAktif' => $resepAktif,
+            'resepSudahDivalidasi' => $resepSudahDivalidasi,
         ];
 
         if ($bolehUbah) {

@@ -380,6 +380,37 @@ test('tombol preview lab tampil bila kunjungan sudah punya rujukan lab', functio
         ->and($konten2)->not->toMatch('/d-none[^>]*data-preview="resep"/');
 });
 
+test('tombol tambah resep hilang setelah divalidasi dan modal terisi saat masih diterbitkan', function () {
+    [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
+    $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
+    HakAkses::firstOrCreate(
+        ['peran_id' => $user->peran_id, 'menu_id' => buatMenu('erm.resep', 'resep.index', 'E-Resep')->id],
+        ['bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => false, 'bisa_hapus' => false],
+    );
+    $kategori = KategoriObat::firstOrCreate(['nama' => 'Umum']);
+    $satuan = Satuan::firstOrCreate(['nama' => 'tablet']);
+    $obat = Obat::create([
+        'kode' => 'SATU01', 'nama' => 'Amoxicillin', 'kategori_obat_id' => $kategori->id,
+        'satuan_id' => $satuan->id, 'golongan' => 'keras', 'aktif' => true,
+    ]);
+    $resep = app(ResepService::class)->buatDenganItem($pemeriksaan, [[
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ]], $user);
+
+    // masih diterbitkan: tombol + tampil dan nama obat ada di markup modal
+    $konten = $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))->assertOk()->getContent();
+    expect($konten)->toContain('+ No. Resep Elektronik')
+        ->and($konten)->toContain('Amoxicillin');
+
+    // sudah divalidasi: tombol + hilang, preview tetap tampil
+    $resep->update(['status' => 'divalidasi']);
+    $konten2 = $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))->assertOk()->getContent();
+    expect($konten2)->not->toContain('+ No. Resep Elektronik')
+        ->and($konten2)->toContain('data-preview="resep"');
+});
+
 test('blok tanda tangan dokter menampilkan barcode setelah simpan final', function () {
     [$kunjungan, $antrean, $dokter, $user] = setupKunjunganUntukDokter();
     $pemeriksaan = app(PemeriksaanService::class)->mulai($antrean, $dokter, $user);
