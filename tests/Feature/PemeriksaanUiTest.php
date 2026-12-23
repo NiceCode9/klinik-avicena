@@ -279,6 +279,7 @@ test('dokter lain tidak bisa memulai pemeriksaan milik dokter terdaftar', functi
 
 test('index hanya menampilkan kunjungan milik dokter login semua status urut terbaru', function () {
     [$kunjunganA, , $dokterA, $userA] = setupKunjunganUntukDokter();
+    $userA->peran->update(['nama' => 'dokter']);
     $kunjunganA->update(['status' => 'farmasi', 'no_kunjungan' => 'KJ-AKTIF']);
     // kunjungan dokter lain pada poli yang sama (setup helper membuat poli INT unik per test)
     $dokterB = Dokter::factory()->create(['poli_id' => $kunjunganA->pemeriksaan->first()->poli_id]);
@@ -298,13 +299,52 @@ test('index hanya menampilkan kunjungan milik dokter login semua status urut ter
     $nama = $kunjunganA->pasien->nama_lengkap;
     $responsCari = $this->actingAs($userA)->get(route('pemeriksaan.index', ['cari' => $nama]))->assertOk();
     $responsCari->assertSee('KJ-AKTIF');
+
+    // kombinasi cari + tanggal yang tidak cocok tetap kosong (pencarian dalam batas tanggal)
+    $this->actingAs($userA)->get(route('pemeriksaan.index', ['cari' => $nama, 'tanggal' => $kemarin]))
+        ->assertOk()->assertDontSee('KJ-AKTIF');
+
+    // pencarian noreg parsial dan NRM parsial
+    $this->actingAs($userA)->get(route('pemeriksaan.index', ['cari' => 'KJ-AKTIF']))
+        ->assertOk()->assertSee('KJ-AKTIF');
+    $nrm = $kunjunganA->pasien->no_rekam_medis;
+    if ($nrm) {
+        $this->actingAs($userA)->get(route('pemeriksaan.index', ['cari' => $nrm]))
+            ->assertOk()->assertSee('KJ-AKTIF');
+    }
+
+    // tanggal mustahil jatuh ke hari ini, bukan daftar kosong
+    $this->actingAs($userA)->get(route('pemeriksaan.index', ['tanggal' => '2026-02-30']))
+        ->assertOk()->assertSee('KJ-AKTIF');
+});
+
+test('index mengurutkan dari yang terbaru di paling atas', function () {
+    [$kunjunganLama, , $dokter, $user] = setupKunjunganUntukDokter();
+    $user->peran->update(['nama' => 'dokter']);
+    $kunjunganLama->update(['no_kunjungan' => 'KJ-LAMA', 'waktu_datang' => today()->setTime(8, 0)]);
+    $kunjunganBaru = Kunjungan::factory()->create([
+        'pasien_id' => $kunjunganLama->pasien_id,
+        'no_kunjungan' => 'KJ-BARU',
+        'tanggal_kunjungan' => today(),
+        'waktu_datang' => today()->setTime(15, 30),
+        'status' => 'menunggu',
+    ]);
+    Pemeriksaan::factory()->create([
+        'kunjungan_id' => $kunjunganBaru->id,
+        'poli_id' => $kunjunganLama->pemeriksaan->first()->poli_id,
+        'dokter_id' => $dokter->id,
+    ]);
+
+    $this->actingAs($user)->get(route('pemeriksaan.index'))
+        ->assertOk()
+        ->assertSeeInOrder(['KJ-BARU', 'KJ-LAMA']);
 });
 
 test('index untuk dokter tanpa dokter_id kosong dan admin melihat semua', function () {
     [$kunjungan, , $dokter, $user] = setupKunjunganUntukDokter();
     $kunjungan->update(['no_kunjungan' => 'KJ-ADMINLIHAT']);
 
-    $peranDokterRusak = Peran::create(['nama' => 'dokter_rusak']);
+    $peranDokterRusak = Peran::create(['nama' => 'dokter']);
     $userRusak = User::factory()->create(['peran_id' => $peranDokterRusak->id, 'dokter_id' => null]);
     HakAkses::create([
         'peran_id' => $peranDokterRusak->id,

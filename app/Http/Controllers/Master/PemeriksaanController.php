@@ -36,17 +36,22 @@ class PemeriksaanController extends Controller implements HasMiddleware
     {
         $user = $request->user();
         $adalahAdmin = $user?->peran?->nama === 'admin';
-        $tanpaDokter = $user !== null && ! $adalahAdmin && $user->dokter_id === null;
+        $peranDokter = $user?->peran?->nama === 'dokter';
+        $tanpaDokter = $peranDokter && $user->dokter_id === null;
 
-        $tanggalMentah = trim((string) $request->query('tanggal', ''));
+        $tanggalMentah = $request->query('tanggal', '');
+        $tanggalMentah = is_string($tanggalMentah) ? trim($tanggalMentah) : '';
         $tanggalParsed = $tanggalMentah !== ''
             ? \DateTimeImmutable::createFromFormat('!Y-m-d', $tanggalMentah)
             : false;
-        $tanggal = $tanggalParsed !== false ? $tanggalMentah : today()->toDateString();
+        $tanggalValid = $tanggalParsed !== false
+            && $tanggalParsed->format('Y-m-d') === $tanggalMentah;
+        $tanggal = $tanggalValid ? $tanggalMentah : today()->toDateString();
 
-        $cari = trim((string) $request->query('cari', ''));
+        $cariMentah = $request->query('cari', '');
+        $cari = is_string($cariMentah) ? trim($cariMentah) : '';
 
-        $query = Kunjungan::with(['pasien', 'antrean', 'pemeriksaan.poli'])
+        $query = Kunjungan::with(['pasien', 'antrean', 'antrean.poli', 'pemeriksaan.poli'])
             ->whereDate('tanggal_kunjungan', $tanggal);
 
         if ($cari !== '') {
@@ -63,10 +68,10 @@ class PemeriksaanController extends Controller implements HasMiddleware
         if (! $adalahAdmin) {
             if ($tanpaDokter) {
                 $query->whereRaw('1 = 0');
-            } else {
-                $dokterId = $user?->dokter_id;
-                $query->whereHas('pemeriksaan', fn ($q) => $q->where('dokter_id', $dokterId));
+            } elseif ($peranDokter) {
+                $query->whereHas('pemeriksaan', fn ($q) => $q->where('dokter_id', $user->dokter_id));
             }
+            // peran lain (mis. perawat berizin lihat): tanpa filter dokter, seperti admin
         }
 
         $data = $query
