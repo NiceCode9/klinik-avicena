@@ -6,15 +6,19 @@ use App\Models\Lab\Permintaan;
 use App\Models\Lab\PermintaanDetail;
 use App\Models\Master\Dokter;
 use App\Models\Master\Icd10;
+use App\Models\Master\KategoriObat;
+use App\Models\Master\Obat;
 use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
+use App\Models\Master\Satuan;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\HakAkses;
 use App\Models\Sys\Peran;
 use App\Models\User;
 use App\Services\Erm\PemeriksaanService;
+use App\Services\Erm\ResepService;
 use App\Services\Erm\RujukanLabService;
 use App\Services\Registrasi\AntreanService;
 use App\Services\Registrasi\KunjunganService;
@@ -346,7 +350,34 @@ test('tombol preview lab tampil bila kunjungan sudah punya rujukan lab', functio
     $konten = $respons->getContent();
     expect($konten)->toContain('data-preview="lab"')
         ->and($konten)->not->toMatch('/d-none[^>]*data-preview="lab"/')
-        ->and($konten)->toMatch('/d-none[^>]*data-preview="radiologi"/');
+        ->and($konten)->toMatch('/d-none[^>]*data-preview="radiologi"/')
+        ->and($konten)->toMatch('/d-none[^>]*data-preview="resep"/');
+
+    // beri juga rujukan radiologi + resep non-batal pada kunjungan ini
+    Poli::factory()->create(['kode' => 'RAD', 'nama' => 'Poli Radiologi', 'aktif' => true]);
+    $rad = PemeriksaanLab::create(['kode' => 'PRV02', 'nama' => 'Rontgen Thorax', 'kategori' => 'radiologi', 'tarif' => 100000, 'aktif' => true]);
+    app(RujukanLabService::class)->buat($pemeriksaan, [$rad->id], null, $user);
+    HakAkses::firstOrCreate([
+        'peran_id' => $user->peran_id,
+        'menu_id' => buatMenu('erm.resep', 'resep.index', 'E-Resep')->id,
+    ], [
+        'bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => false, 'bisa_hapus' => false,
+    ]);
+    $kategori = KategoriObat::firstOrCreate(['nama' => 'Umum']);
+    $satuan = Satuan::firstOrCreate(['nama' => 'tablet']);
+    $obat = Obat::create([
+        'kode' => 'PRV03', 'nama' => 'Paracetamol', 'kategori_obat_id' => $kategori->id,
+        'satuan_id' => $satuan->id, 'golongan' => 'bebas', 'aktif' => true,
+    ]);
+    app(ResepService::class)->buatDenganItem($pemeriksaan, [[
+        'jenis' => 'reguler', 'obat_id' => $obat->id, 'jumlah' => 10,
+        'dosis' => 1, 'satuan_dosis' => 'tablet', 'frekuensi' => 3,
+        'periode' => 1, 'satuan_periode' => 'hari', 'kode_rute' => 'PO', 'lama_hari' => 5,
+    ]], $user);
+
+    $konten2 = $this->actingAs($user)->get(route('pemeriksaan.edit', $pemeriksaan))->assertOk()->getContent();
+    expect($konten2)->not->toMatch('/d-none[^>]*data-preview="radiologi"/')
+        ->and($konten2)->not->toMatch('/d-none[^>]*data-preview="resep"/');
 });
 
 test('blok tanda tangan dokter menampilkan barcode setelah simpan final', function () {

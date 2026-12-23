@@ -1,10 +1,12 @@
 <?php
 
+use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\RujukanLab;
 use App\Models\Master\Dokter;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
+use App\Models\Registrasi\Kunjungan;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\RujukanLabService;
 use App\Services\Registrasi\AntreanService;
@@ -109,15 +111,28 @@ test('pratinjau lab hanya menampilkan rujukan kunjungan ini sesuai kategori', fu
     $rad = PemeriksaanLab::where('kategori', 'radiologi')->firstOrFail();
     app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], 'Puasa dulu', $user);
 
-    $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=lab')
+    // kunjungan lain dengan lab + radiologi: tidak boleh ikut ter-preview di sini
+    $pemeriksaanLain = Pemeriksaan::factory()->create([
+        'kunjungan_id' => Kunjungan::factory()->create(['pasien_id' => $pemeriksaan->kunjungan->pasien_id])->id,
+        'poli_id' => $pemeriksaan->poli_id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+    ]);
+    app(RujukanLabService::class)->buat($pemeriksaanLain, [$lab->id, $rad->id], 'Kunjungan lain', $user);
+
+    $respons = $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=lab')
         ->assertOk()
         ->assertJsonPath('data.0.items.0.kode', $lab->kode)
         ->assertJsonPath('data.0.catatan', 'Puasa dulu')
-        ->assertDontSee($rad->kode);
+        ->assertDontSee($rad->kode)
+        ->assertDontSee('Kunjungan lain');
+    expect($respons->json('data'))->toHaveCount(1);
 
     $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=radiologi')
         ->assertOk()
         ->assertJsonPath('data', []);
+
+    $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=aneh')
+        ->assertUnprocessable();
 });
 
 test('pratinjau lab tanpa izin lihat ditolak', function () {

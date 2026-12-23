@@ -82,7 +82,7 @@ class RujukanLabController extends Controller implements HasMiddleware
     {
         $kategori = $request->query('kategori', 'lab');
         if (! in_array($kategori, ['lab', 'radiologi'], true)) {
-            $kategori = 'lab';
+            abort(422, 'Kategori pratinjau tidak valid.');
         }
 
         $data = $pemeriksaan->rujukanLab()

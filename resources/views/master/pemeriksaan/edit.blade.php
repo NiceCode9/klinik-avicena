@@ -465,7 +465,7 @@
                             });
                             const data = await res.json().catch(function () { return {}; });
                             if (!res.ok) {
-                                tampilkanToast(pesanGalat(data), false);
+                                tampilkanToast(data.message || 'Pratinjau gagal dimuat.', false);
                                 return;
                             }
                             renderPreview(kategori, data);
@@ -473,7 +473,7 @@
                                 bootstrap.Modal.getOrCreateInstance(modalPreviewEl).show();
                             }
                         } catch (err) {
-                            tampilkanToast('Penyimpanan gagal. Periksa kembali isian Anda.', false);
+                            tampilkanToast('Pratinjau gagal dimuat.', false);
                         }
                     });
                 });

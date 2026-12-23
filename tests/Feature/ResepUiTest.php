@@ -775,10 +775,39 @@ test('pratinjau resep hanya menampilkan resep pemeriksaan ini', function () {
     $obat = buatObatResepUi();
     $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
 
+    // kunjungan lain (pasien sama) punya resep lebih baru: tidak boleh ikut
+    $kunjunganLain = Kunjungan::factory()->create(['pasien_id' => $pemeriksaan->kunjungan->pasien_id]);
+    $pemeriksaanLain = Pemeriksaan::factory()->create([
+        'kunjungan_id' => $kunjunganLain->id,
+        'poli_id' => $pemeriksaan->poli_id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+    ]);
+    buatResepTerbitUntukUi($pemeriksaanLain, $obat, $user);
+
     $this->actingAs($user)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
         ->assertOk()
         ->assertJsonPath('no_resep', $resep->no_resep)
         ->assertJsonPath('items.0.nama_obat', 'Paracetamol');
+});
+
+test('pratinjau resep mengabaikan resep batal', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resepValid = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $resepBatal = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    $resepBatal->update(['status' => 'batal']);
+
+    // batal terbaru -> pratinjau mengembalikan resep valid yang lebih lama
+    $this->actingAs($user)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertOk()
+        ->assertJsonPath('no_resep', $resepValid->no_resep);
+
+    // hanya resep batal -> kosong
+    $resepValid->update(['status' => 'batal']);
+    $this->actingAs($user)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertOk()
+        ->assertJsonPath('no_resep', null)
+        ->assertJsonPath('items', []);
 });
 
 test('pratinjau resep kosong dan tanpa izin lihat', function () {
