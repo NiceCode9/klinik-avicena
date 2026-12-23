@@ -6,6 +6,7 @@ use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use App\Services\Erm\PemeriksaanService;
+use App\Services\Erm\RujukanLabService;
 use App\Services\Registrasi\AntreanService;
 use App\Services\Registrasi\KunjunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,6 +101,31 @@ test('rujukan lab via AJAX membalas JSON 201 dan tanpa item membalas 422', funct
             'asal' => 'erm',
         ])
         ->assertUnprocessable();
+});
+
+test('pratinjau lab hanya menampilkan rujukan kunjungan ini sesuai kategori', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+    $rad = PemeriksaanLab::where('kategori', 'radiologi')->firstOrFail();
+    app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], 'Puasa dulu', $user);
+
+    $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=lab')
+        ->assertOk()
+        ->assertJsonPath('data.0.items.0.kode', $lab->kode)
+        ->assertJsonPath('data.0.catatan', 'Puasa dulu')
+        ->assertDontSee($rad->kode);
+
+    $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan).'?kategori=radiologi')
+        ->assertOk()
+        ->assertJsonPath('data', []);
+});
+
+test('pratinjau lab tanpa izin lihat ditolak', function () {
+    [$pemeriksaan] = setupErmUntukRujukanUi();
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan']);
+
+    $this->actingAs($user)->getJson(route('rujukan-lab.pratinjau', $pemeriksaan))
+        ->assertForbidden();
 });
 
 test('pengguna tanpa izin rujukan lab tidak melihat tombol modal', function () {

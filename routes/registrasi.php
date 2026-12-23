@@ -51,7 +51,7 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::get('resep/create', [ResepController::class, 'create'])->name('resep.create');
     Route::post('resep', [ResepController::class, 'store'])->name('resep.store');
     Route::get('resep/riwayat', [ResepController::class, 'riwayat'])->name('resep.riwayat');
-Route::get('resep/obat', [ResepController::class, 'cariObat'])->name('resep.obat');
+    Route::get('resep/obat', [ResepController::class, 'cariObat'])->name('resep.obat');
     Route::get('resep/{resep}/edit', [ResepController::class, 'edit'])->name('resep.edit');
     Route::put('resep/{resep}', [ResepController::class, 'update'])->name('resep.update');
     Route::post('resep/{resep}/batalkan', [ResepController::class, 'batalkan'])->name('resep.batalkan');
@@ -64,6 +64,7 @@ Route::get('resep/obat', [ResepController::class, 'cariObat'])->name('resep.obat
     Route::get('rujukan-lab', [RujukanLabController::class, 'index'])->name('rujukan-lab.index');
     Route::get('rujukan-lab/create', [RujukanLabController::class, 'create'])->name('rujukan-lab.create');
     Route::post('rujukan-lab', [RujukanLabController::class, 'store'])->name('rujukan-lab.store');
+    Route::get('pemeriksaan/{pemeriksaan}/pratinjau-lab', [RujukanLabController::class, 'pratinjau'])->name('rujukan-lab.pratinjau');
     Route::get('rujukan-lab/{rujukanLab}', [RujukanLabController::class, 'show'])->name('rujukan-lab.show');
 
     Route::get('lab-mandiri', [LabMandiriController::class, 'index'])->name('lab-mandiri.index');

@@ -20,7 +20,7 @@ class RujukanLabController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('izin:erm.rujukan_lab,lihat', only: ['index', 'show']),
+            new Middleware('izin:erm.rujukan_lab,lihat', only: ['index', 'show', 'pratinjau']),
             new Middleware('izin:erm.rujukan_lab,tambah', only: ['create', 'store']),
         ];
     }
@@ -76,6 +76,37 @@ class RujukanLabController extends Controller implements HasMiddleware
         }
 
         return redirect()->route('rujukan-lab.index')->with('sukses', 'Rujukan lab dibuat.');
+    }
+
+    public function pratinjau(Pemeriksaan $pemeriksaan, Request $request): JsonResponse
+    {
+        $kategori = $request->query('kategori', 'lab');
+        if (! in_array($kategori, ['lab', 'radiologi'], true)) {
+            $kategori = 'lab';
+        }
+
+        $data = $pemeriksaan->rujukanLab()
+            ->with('rujukanLabDetail.pemeriksaanLab')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(function (RujukanLab $rujukan) use ($kategori) {
+                $items = $rujukan->rujukanLabDetail
+                    ->map(fn ($detail) => $detail->pemeriksaanLab)
+                    ->filter(fn ($lab) => $lab !== null && $lab->kategori === $kategori)
+                    ->map(fn ($lab) => ['kode' => $lab->kode, 'nama' => $lab->nama])
+                    ->values();
+
+                return [
+                    'id' => $rujukan->id,
+                    'tanggal' => $rujukan->created_at?->format('d-m-Y H:i'),
+                    'catatan' => $rujukan->catatan_klinis,
+                    'items' => $items,
+                ];
+            })
+            ->filter(fn (array $baris) => $baris['items']->isNotEmpty())
+            ->values();
+
+        return response()->json(['data' => $data]);
     }
 
     public function show(RujukanLab $rujukanLab): View
