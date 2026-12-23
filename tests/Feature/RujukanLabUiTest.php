@@ -105,6 +105,23 @@ test('rujukan lab via AJAX membalas JSON 201 dan tanpa item membalas 422', funct
         ->assertUnprocessable();
 });
 
+test('rujukan baru ditolak bila pemeriksaan sudah terkunci', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $pemeriksaan->update(['dikunci' => true, 'dikunci_pada' => now()]);
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+
+    expect(fn () => app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user))
+        ->toThrow(InvalidArgumentException::class, 'Pemeriksaan sudah dikunci');
+
+    $this->actingAs($user)->postJson(route('rujukan-lab.store'), [
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'pemeriksaan_lab_ids' => [$lab->id],
+        'asal' => 'erm',
+    ])->assertForbidden();
+
+    expect(RujukanLab::where('pemeriksaan_id', $pemeriksaan->id)->count())->toBe(0);
+});
+
 test('pratinjau lab hanya menampilkan rujukan kunjungan ini sesuai kategori', function () {
     [$pemeriksaan, $user] = setupErmUntukRujukanUi();
     $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();

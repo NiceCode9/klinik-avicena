@@ -28,7 +28,13 @@ class RujukanLabService
     public function buat(Pemeriksaan $pemeriksaan, array $pemeriksaanLabIds, ?string $catatan, User $oleh): RujukanLab
     {
         return DB::transaction(function () use ($pemeriksaan, $pemeriksaanLabIds, $catatan, $oleh) {
-            $kunjungan = $pemeriksaan->kunjungan;
+            $pemeriksaanTerkunci = Pemeriksaan::whereKey($pemeriksaan->id)->lockForUpdate()->firstOrFail();
+
+            if ($pemeriksaanTerkunci->dikunci) {
+                throw new \InvalidArgumentException('Pemeriksaan sudah dikunci karena tagihan lunas. Rujukan tidak dapat dibuat.');
+            }
+
+            $kunjungan = $pemeriksaanTerkunci->kunjungan;
 
             $rujukan = RujukanLab::create([
                 'pemeriksaan_id' => $pemeriksaan->id,
