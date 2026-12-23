@@ -770,6 +770,30 @@ test('e-resep via AJAX membalas JSON 201 dan tanpa item membalas 422', function 
         ->assertUnprocessable();
 });
 
+test('pratinjau resep hanya menampilkan resep pemeriksaan ini', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $resep = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    $this->actingAs($user)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertOk()
+        ->assertJsonPath('no_resep', $resep->no_resep)
+        ->assertJsonPath('items.0.nama_obat', 'Paracetamol');
+});
+
+test('pratinjau resep kosong dan tanpa izin lihat', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+
+    $this->actingAs($user)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertOk()
+        ->assertJsonPath('no_resep', null)
+        ->assertJsonPath('items', []);
+
+    $userTanpaIzin = penggunaDenganIzin(['dasbor']);
+    $this->actingAs($userTanpaIzin)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
+        ->assertForbidden();
+});
+
 test('cetak resep batal menampilkan tanda batal', function () {
     [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
     $obat = buatObatResepUi();

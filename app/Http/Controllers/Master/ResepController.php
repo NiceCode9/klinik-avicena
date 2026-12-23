@@ -23,7 +23,7 @@ class ResepController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('izin:erm.resep,lihat', only: ['index', 'show', 'cetak']),
+            new Middleware('izin:erm.resep,lihat', only: ['index', 'show', 'cetak', 'pratinjau']),
             new Middleware('izin:erm.resep,tambah', only: ['create', 'store', 'riwayat', 'cariObat']),
             new Middleware('izin:erm.resep,ubah', only: ['edit', 'update', 'batalkan']),
         ];
@@ -163,6 +163,24 @@ class ResepController extends Controller implements HasMiddleware
             'per_page' => $perPage,
             'last_page' => max(1, (int) ceil($total / $perPage)),
             'data' => $data,
+        ]);
+    }
+
+    public function pratinjau(Request $request, ResepService $layanan): JsonResponse
+    {
+        $pemeriksaan = Pemeriksaan::findOrFail($request->query('pemeriksaan_id'));
+
+        $resep = Resep::query()
+            ->where('pemeriksaan_id', $pemeriksaan->id)
+            ->where('status', '!=', 'batal')
+            ->with(['resepItem.obat.satuan', 'resepItem.resepRacikanBahan'])
+            ->latest('id')
+            ->first();
+
+        return response()->json([
+            'no_resep' => $resep?->no_resep,
+            'status' => $resep?->status,
+            'items' => $resep ? $layanan->payloadRiwayat($resep) : [],
         ]);
     }
 
