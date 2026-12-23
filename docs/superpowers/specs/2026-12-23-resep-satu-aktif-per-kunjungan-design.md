@@ -121,3 +121,17 @@ Jalankan test terkait, `vendor/bin/pint`, lalu full suite sebelum finish.
 - Apakah pencarian resep aktif dilakukan di controller atau service helper kecil,
   selama gerbang penolakan berada di `buatResep()`.
 - Wording baris tabel modal untuk resep existing mengikuti pola `old()` existing.
+
+## Catatan regresi test (setelah implementasi)
+
+Full suite setelah gerbang aktif menemukan **5 setup test existing** yang membuat dua resep
+aktif dalam satu pemeriksaan lewat jalur service — keadaan yang kini memang ilegal:
+
+- `RacikanServiceTest` — satu test membuat resep reguler divalidasi lalu resep racikan dalam pemeriksaan sama.
+- `ResepApotekServiceTest` — dua test membuat dua resep siap-serah dalam satu pemeriksaan untuk menguji sinkronisasi status kunjungan.
+- `ResepApotekUiTest` — satu test membuat dua resep untuk daftar index.
+- `ResepServiceTest` — satu test membuat resep kedua dari status diracik/diserahkan.
+
+Kelimanya harus disesuaikan ke keadaan yang sah (preseden penyesuaian terpisah yang sudah
+disetujui pengguna: buat resep batal langsung via factory, atau pecah pemeriksaan) — perilaku
+yang diuji oleh masing-masing test tidak berubah. Suite tidak hijau sampai ini dibereskan.
