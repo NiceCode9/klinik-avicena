@@ -794,8 +794,12 @@ test('pratinjau resep mengabaikan resep batal', function () {
     [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
     $obat = buatObatResepUi();
     $resepValid = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
-    $resepBatal = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
-    $resepBatal->update(['status' => 'batal']);
+    // resep batal dibuat langsung: service kini menolak resep kedua saat resep aktif ada
+    $resepBatal = Resep::factory()->create([
+        'pemeriksaan_id' => $pemeriksaan->id,
+        'dokter_id' => $pemeriksaan->dokter_id,
+        'status' => 'batal',
+    ]);
 
     // batal terbaru -> pratinjau mengembalikan resep valid yang lebih lama
     $this->actingAs($user)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
@@ -821,6 +825,26 @@ test('pratinjau resep kosong dan tanpa izin lihat', function () {
     $userTanpaIzin = penggunaDenganIzin(['dasbor']);
     $this->actingAs($userTanpaIzin)->getJson(route('resep.pratinjau', ['pemeriksaan_id' => $pemeriksaan->id]))
         ->assertForbidden();
+});
+
+test('resep kedua ditolak selama resep aktif masih ada dan diizinkan setelah dibatalkan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanUntukResepUi();
+    $obat = buatObatResepUi();
+    $pertama = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+
+    expect(fn () => buatResepTerbitUntukUi($pemeriksaan, $obat, $user))
+        ->toThrow(InvalidArgumentException::class, 'sudah memiliki resep aktif');
+    expect(Resep::where('pemeriksaan_id', $pemeriksaan->id)->count())->toBe(1);
+
+    // status divalidasi pun tetap menolak
+    $pertama->update(['status' => 'divalidasi']);
+    expect(fn () => buatResepTerbitUntukUi($pemeriksaan, $obat, $user))
+        ->toThrow(InvalidArgumentException::class);
+
+    // batal membuka pembuatan pengganti
+    $pertama->update(['status' => 'batal']);
+    $pengganti = buatResepTerbitUntukUi($pemeriksaan, $obat, $user);
+    expect($pengganti->id)->not->toBe($pertama->id);
 });
 
 test('cetak resep batal menampilkan tanda batal', function () {

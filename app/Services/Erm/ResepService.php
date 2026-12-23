@@ -54,6 +54,14 @@ class ResepService
                 throw new \InvalidArgumentException('Tagihan farmasi sudah dibayar sebagian. Resep tidak dapat dibuat sebelum pembayaran diselesaikan.');
             }
 
+            $resepAktif = Resep::where('pemeriksaan_id', $pemeriksaanTerkunci->id)
+                ->where('status', '!=', 'batal')
+                ->latest('id')
+                ->first();
+            if ($resepAktif !== null) {
+                throw new \InvalidArgumentException("Kunjungan ini sudah memiliki resep aktif (NoResep {$resepAktif->no_resep}, status {$resepAktif->status}). Resep baru tidak dapat dibuat.");
+            }
+
             $tanggal = now()->format('Ymd');
             $penghitung = Pengaturan::firstOrCreate(
                 ['kunci' => 'no_resep_terakhir'],
