@@ -55,7 +55,7 @@ L = lihat, T = tambah, U = ubah, H = hapus. Admin: semua menu penuh.
 |---|---|
 | resepsionis | dasbor L · pendaftaran.pasien LTU · pendaftaran.kunjungan LTU |
 | perawat | dasbor L · pendaftaran.pasien LTU · pendaftaran.kunjungan LTU · pendaftaran.ttv LTU |
-| dokter | dasbor L · pendaftaran.pasien L · erm.pemeriksaan LTU · erm.resep LTU · erm.rujukan_lab LT · lab.hasil L · master.icd10 L |
+| dokter | dasbor L · pendaftaran.pasien L · erm.pemeriksaan LTU · erm.resep LTU · erm.rujukan_lab LTU · lab.hasil L · master.icd10 L |
 | petugas_lab | dasbor L · pendaftaran.pasien LT · pendaftaran.lab_mandiri LT · lab.antrean LU · lab.hasil LTU · lab.spesimen LTU · lab.kasir LTU · lab.shift LTU · master.pemeriksaan_lab L |
 | apoteker | dasbor L · apotek.resep LU · apotek.penjualan LTU · apotek.stok L · apotek.penerimaan LTU · apotek.retur_supplier LTU · apotek.retur_pasien LTU · apotek.opname LTU · apotek.kasir LTU · apotek.shift LTU · apotek.setoran_dokter LTU · master.obat LTU · master.racikan LTU · master.supplier LTU · sistem.pengaturan L |
 | kasir | Tidak dipakai lagi (D37). |

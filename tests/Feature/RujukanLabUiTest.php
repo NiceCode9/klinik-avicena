@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\Billing\TagihanDetail;
 use App\Models\Erm\Pemeriksaan;
 use App\Models\Erm\RujukanLab;
 use App\Models\Lab\Hasil;
+use App\Models\Lab\Spesimen;
 use App\Models\Master\Dokter;
 use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
@@ -10,6 +12,10 @@ use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use App\Models\Registrasi\Antrean;
 use App\Models\Registrasi\Kunjungan;
+use App\Models\Sys\HakAkses;
+use App\Models\Sys\Peran;
+use App\Models\User;
+use App\Services\Billing\TagihanService;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\RujukanLabService;
 use App\Services\Registrasi\AntreanService;
@@ -150,6 +156,51 @@ test('pembatalan ditolak bila permintaan sudah diproses, ada hasil, ada spesimen
         'diinput_oleh' => $user->id,
     ]);
     expect(fn () => $layanan->batalkan($denganHasil, 'Uji', $user))->toThrow(InvalidArgumentException::class);
+
+    $denganSpesimen = $layanan->buat($pemeriksaan, [$lab->id], null, $user);
+    $permintaanSpesimen = $denganSpesimen->permintaan()->firstOrFail();
+    Spesimen::create([
+        'permintaan_id' => $permintaanSpesimen->id,
+        'kode_spesimen' => '119297000',
+        'nama_spesimen' => 'Blood specimen',
+        'status' => 'diambil',
+        'waktu_pengambilan' => now(),
+    ]);
+    expect(fn () => $layanan->batalkan($denganSpesimen, 'Uji', $user))->toThrow(InvalidArgumentException::class);
+});
+
+test('pembatalan oleh dokter lain dan tanpa izin ubah ditolak', function () {
+    [$pemeriksaan, $user, $dokter] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+    $rujukan = app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+
+    $dokterLain = Dokter::factory()->create();
+    $userLain = penggunaDenganIzin(['dasbor', 'erm.rujukan_lab'], ['dokter_id' => $dokterLain->id]);
+    $this->actingAs($userLain)->postJson(route('rujukan-lab.batalkan', $rujukan), ['alasan' => 'Uji'])
+        ->assertForbidden();
+
+    $peranLihatTambah = Peran::create(['nama' => 'dokter_lt']);
+    HakAkses::create([
+        'peran_id' => $peranLihatTambah->id,
+        'menu_id' => buatMenu('erm.rujukan_lab', 'rujukan-lab.index', 'Rujukan Lab')->id,
+        'bisa_lihat' => true, 'bisa_tambah' => true, 'bisa_ubah' => false, 'bisa_hapus' => false,
+    ]);
+    $userLt = User::factory()->create(['peran_id' => $peranLihatTambah->id, 'dokter_id' => $dokter->id]);
+    $this->actingAs($userLt)->postJson(route('rujukan-lab.batalkan', $rujukan), ['alasan' => 'Uji'])
+        ->assertForbidden();
+
+    expect($rujukan->permintaan()->firstOrFail()->fresh()->status)->toBe('menunggu');
+});
+
+test('permintaan batal tidak menyusun baris tagihan lab', function () {
+    [$pemeriksaan, $user] = setupErmUntukRujukanUi();
+    $lab = PemeriksaanLab::where('kategori', 'lab')->firstOrFail();
+    $rujukan = app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+    app(RujukanLabService::class)->batalkan($rujukan, 'Salah pilih', $user);
+
+    app(TagihanService::class)->susunLab($pemeriksaan->kunjungan);
+
+    expect(TagihanDetail::where('komponen', 'lab')->count())->toBe(0);
 });
 
 test('rujukan baru ditolak bila pemeriksaan sudah terkunci', function () {

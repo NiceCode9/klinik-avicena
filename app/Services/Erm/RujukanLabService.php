@@ -106,13 +106,16 @@ class RujukanLabService
 
         return DB::transaction(function () use ($rujukan, $alasan, $oleh) {
             $terkunci = RujukanLab::whereKey($rujukan->id)->lockForUpdate()->firstOrFail();
-            $permintaan = $terkunci->permintaan()->latest('id')->first();
+            $permintaanTerkunci = $terkunci->permintaan()->latest('id')->lockForUpdate()->first();
 
-            if ($permintaan === null) {
+            if ($permintaanTerkunci === null) {
                 throw new \InvalidArgumentException('Rujukan ini tidak memiliki permintaan lab.');
             }
 
-            $permintaanTerkunci = Permintaan::whereKey($permintaan->id)->lockForUpdate()->firstOrFail();
+            $pemeriksaanTerkunci = Pemeriksaan::whereKey($terkunci->pemeriksaan_id)->lockForUpdate()->firstOrFail();
+            if ($pemeriksaanTerkunci->dikunci) {
+                throw new \InvalidArgumentException('Pemeriksaan sudah dikunci karena tagihan lunas. Rujukan tidak dapat dibatalkan.');
+            }
 
             if ($permintaanTerkunci->status === 'batal') {
                 throw new \InvalidArgumentException('Rujukan ini sudah dibatalkan.');

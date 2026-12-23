@@ -39,7 +39,7 @@ class HakAksesAwalSeeder extends Seeder
                 'pendaftaran.antrean' => 'L',
                 'erm.pemeriksaan' => 'LTU',
                 'erm.resep' => 'LTU',
-                'erm.rujukan_lab' => 'LT',
+                'erm.rujukan_lab' => 'LTU',
                 'lab.hasil' => 'L',
                 'master.icd10' => 'L',
             ],
