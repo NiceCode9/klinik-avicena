@@ -256,96 +256,99 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <div class="modal-body">
-                    @if ($riwayatLab->isEmpty())
-                        <p class="text-muted mb-0">Belum ada riwayat lab.</p>
-                    @else
-                        <table class="table table-bordered table-hover align-middle mb-0">
-                            <thead class="table-light text-center">
-                                <tr>
-                                    <th>Tgl. Pemeriksaan</th>
-                                    <th>No. Lab</th>
-                                    <th>No. RM</th>
-                                    <th>Nama Pasien</th>
-                                    <th>Nama Dokter</th>
-                                    <th>Pemeriksaan</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($riwayatLab as $permintaan)
-                                    @php
-                                        $detailsLab = $permintaan->permintaanDetail
-                                            ->filter(fn ($detail) => $detail->pemeriksaanLab?->kategori === 'lab');
-                                        $pengirim = $permintaan->rujukanLab?->dokter
-                                            ?? $permintaan->rujukanLab?->pemeriksaan?->dokter;
-                                    @endphp
+                    <div data-panel-riwayat>
+                        @if ($riwayatLab->isEmpty())
+                            <p class="text-muted mb-0">Belum ada riwayat lab.</p>
+                        @else
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-light text-center">
                                     <tr>
-                                        <td class="text-center">{{ $permintaan->created_at?->format('d-m-Y') ?? '-' }}</td>
-                                        <td class="text-center">{{ $permintaan->no_permintaan }}</td>
-                                        <td class="text-center">{{ $permintaan->kunjungan?->pasien?->no_rekam_medis ?? '-' }}</td>
-                                        <td class="text-center">{{ $permintaan->kunjungan?->pasien?->nama_lengkap ?? '-' }}</td>
-                                        <td class="text-center">{{ $pengirim?->nama ?? '-' }}</td>
-                                        <td>{{ $detailsLab->map(fn ($detail) => $detail->pemeriksaanLab->nama)->implode(', ') }}</td>
-                                        <td class="text-center">
-                                            <button type="button" class="btn btn-sm btn-info text-white" data-bs-toggle="modal" data-bs-target="#modal-hasil-lab-{{ $permintaan->id }}">Hasil</button>
-                                        </td>
+                                        <th>Tgl. Pemeriksaan</th>
+                                        <th>No. Lab</th>
+                                        <th>No. RM</th>
+                                        <th>Nama Pasien</th>
+                                        <th>Nama Dokter</th>
+                                        <th>Pemeriksaan</th>
+                                        <th>Action</th>
                                     </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    @endif
+                                </thead>
+                                <tbody>
+                                    @foreach ($riwayatLab as $permintaan)
+                                        @php
+                                            $detailsLab = $permintaan->permintaanDetail
+                                                ->filter(fn ($detail) => $detail->pemeriksaanLab?->kategori === 'lab');
+                                            $pengirim = $permintaan->rujukanLab?->dokter
+                                                ?? $permintaan->rujukanLab?->pemeriksaan?->dokter;
+                                        @endphp
+                                        <tr>
+                                            <td class="text-center">{{ $permintaan->created_at?->format('d-m-Y') ?? '-' }}</td>
+                                            <td class="text-center">{{ $permintaan->no_permintaan }}</td>
+                                            <td class="text-center">{{ $permintaan->kunjungan?->pasien?->no_rekam_medis ?? '-' }}</td>
+                                            <td class="text-center">{{ $permintaan->kunjungan?->pasien?->nama_lengkap ?? '-' }}</td>
+                                            <td class="text-center">{{ $pengirim?->nama ?? '-' }}</td>
+                                            <td>{{ $detailsLab->map(fn ($detail) => $detail->pemeriksaanLab->nama)->implode(', ') }}</td>
+                                            <td class="text-center">
+                                                <button type="button" class="btn btn-sm btn-info text-white" data-hasil-target="panel-hasil-lab-{{ $permintaan->id }}">Hasil</button>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endif
+                    </div>
+
+                    @foreach ($riwayatLab as $permintaan)
+                        <div id="panel-hasil-lab-{{ $permintaan->id }}" class="d-none">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-panel-kembali>&larr; Kembali</button>
+                                <strong>Hasil Laboratorium — {{ $permintaan->no_permintaan }}</strong>
+                            </div>
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead class="table-light text-center">
+                                    <tr>
+                                        <th>Jenis Pemeriksaan</th>
+                                        <th>Hasil</th>
+                                        <th>Nilai Rujukan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($permintaan->permintaanDetail->filter(fn ($detail) => $detail->pemeriksaanLab?->kategori === 'lab') as $detail)
+                                        @foreach ($detail->pemeriksaanLab->parameterLab->groupBy(fn ($param) => $param->bidang ?: $detail->pemeriksaanLab->nama) as $bidang => $params)
+                                            <tr class="table-secondary text-center fw-bold">
+                                                <td colspan="3">{{ strtoupper($bidang) }}</td>
+                                            </tr>
+                                            @foreach ($params as $param)
+                                                @php
+                                                    $hasil = $detail->hasil->firstWhere('parameter_lab_id', $param->id);
+                                                    $abnormal = $hasil !== null && in_array($hasil->penanda, ['rendah', 'tinggi'], true);
+                                                    $formatRujukan = function ($nilai) {
+                                                        $teks = rtrim(rtrim((string) $nilai, '0'), '.');
+                                                        return $teks === '' || $teks === '-' ? '0' : $teks;
+                                                    };
+                                                    $nilaiRujukan = $hasil?->nilai_rujukan
+                                                        ?? (($param->nilai_rujukan_min !== null && $param->nilai_rujukan_max !== null)
+                                                            ? $formatRujukan($param->nilai_rujukan_min).' - '.$formatRujukan($param->nilai_rujukan_max).' '.($param->satuan ?? '')
+                                                            : '-');
+                                                    $selHasil = $hasil !== null && trim((string) ($hasil->nilai ?? '')) !== ''
+                                                        ? trim(($hasil->nilai ?? '').' '.($hasil->satuan ?? $param->satuan ?? ''))
+                                                        : '-';
+                                                @endphp
+                                                <tr>
+                                                    <td>{{ $param->nama_parameter }}</td>
+                                                    <td class="text-center @if ($abnormal) text-danger fw-bold @endif">{{ $selHasil }}</td>
+                                                    <td class="text-center">{{ $nilaiRujukan !== '' ? $nilaiRujukan : '-' }}</td>
+                                                </tr>
+                                            @endforeach
+                                        @endforeach
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endforeach
                 </div>
             </div>
         </div>
     </div>
-
-    @foreach ($riwayatLab as $permintaan)
-        <div class="modal fade" id="modal-hasil-lab-{{ $permintaan->id }}" tabindex="-1" aria-labelledby="modal-hasil-lab-{{ $permintaan->id }}-judul" aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-scrollable">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="modal-hasil-lab-{{ $permintaan->id }}-judul">Hasil Laboratorium</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-                    </div>
-                    <div class="modal-body">
-                        <table class="table table-bordered align-middle mb-0">
-                            <thead class="table-light text-center">
-                                <tr>
-                                    <th>Jenis Pemeriksaan</th>
-                                    <th>Hasil</th>
-                                    <th>Nilai Rujukan</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($permintaan->permintaanDetail->filter(fn ($detail) => $detail->pemeriksaanLab?->kategori === 'lab') as $detail)
-                                    @foreach ($detail->pemeriksaanLab->parameterLab->groupBy(fn ($param) => $param->bidang ?: $detail->pemeriksaanLab->nama) as $bidang => $params)
-                                        <tr class="table-secondary text-center fw-bold">
-                                            <td colspan="3">{{ strtoupper($bidang) }}</td>
-                                        </tr>
-                                        @foreach ($params as $param)
-                                            @php
-                                                $hasil = $detail->hasil->firstWhere('parameter_lab_id', $param->id);
-                                                $abnormal = $hasil !== null && in_array($hasil->penanda, ['rendah', 'tinggi'], true);
-                                                $nilaiRujukan = $hasil?->nilai_rujukan
-                                                    ?? (($param->nilai_rujukan_min !== null && $param->nilai_rujukan_max !== null)
-                                                        ? trim((string) $param->nilai_rujukan_min, '0').' - '.trim((string) $param->nilai_rujukan_max, '0').' '.($param->satuan ?? '')
-                                                        : '-');
-                                            @endphp
-                                            <tr>
-                                                <td>{{ $param->nama_parameter }}</td>
-                                                <td class="text-center @if ($abnormal) text-danger fw-bold @endif">{{ $hasil ? trim(($hasil->nilai ?? '').' '.($hasil->satuan ?? $param->satuan ?? '')) : '-' }}</td>
-                                                <td class="text-center">{{ $nilaiRujukan !== '' ? $nilaiRujukan : '-' }}</td>
-                                            </tr>
-                                        @endforeach
-                                    @endforeach
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    @endforeach
 
     <div class="modal fade" id="modal-riwayat-radiologi" tabindex="-1" aria-labelledby="modal-riwayat-radiologi-judul" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -592,6 +595,31 @@
                                 tombolBatal.textContent = tombolAsli;
                             }
                         });
+                    });
+                }
+
+                const modalRiwayat = document.getElementById('modal-riwayat-lab');
+                if (modalRiwayat) {
+                    const panelDaftar = modalRiwayat.querySelector('[data-panel-riwayat]');
+                    const semuaPanelHasil = modalRiwayat.querySelectorAll('[id^="panel-hasil-lab-"]');
+                    modalRiwayat.querySelectorAll('[data-hasil-target]').forEach(function (tombol) {
+                        tombol.addEventListener('click', function () {
+                            const panel = document.getElementById(tombol.dataset.hasilTarget);
+                            if (!panel) return;
+                            semuaPanelHasil.forEach(function (p) { p.classList.add('d-none'); });
+                            panel.classList.remove('d-none');
+                            if (panelDaftar) panelDaftar.classList.add('d-none');
+                        });
+                    });
+                    modalRiwayat.querySelectorAll('[data-panel-kembali]').forEach(function (tombol) {
+                        tombol.addEventListener('click', function () {
+                            semuaPanelHasil.forEach(function (p) { p.classList.add('d-none'); });
+                            if (panelDaftar) panelDaftar.classList.remove('d-none');
+                        });
+                    });
+                    modalRiwayat.addEventListener('hidden.bs.modal', function () {
+                        semuaPanelHasil.forEach(function (p) { p.classList.add('d-none'); });
+                        if (panelDaftar) panelDaftar.classList.remove('d-none');
                     });
                 }
 

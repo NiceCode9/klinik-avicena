@@ -249,6 +249,11 @@ test('riwayat lab menampilkan daftar dan hasil dengan dokter pengirim dan penand
     ]);
     $lab->parameterLab()->attach($paramRendah->id, ['urutan' => 1]);
     $lab->parameterLab()->attach($paramNormal->id, ['urutan' => 2]);
+    $paramTanpaHasil = ParameterLab::create([
+        'nama_parameter' => 'Tanpa Hasil', 'bidang' => 'HEMATOLOGI', 'satuan' => 'g/dL',
+        'nilai_rujukan_min' => 0.5, 'nilai_rujukan_max' => 1.5,
+    ]);
+    $lab->parameterLab()->attach($paramTanpaHasil->id, ['urutan' => 3]);
 
     $dokterLab = Dokter::factory()->create(['nama' => 'Dr. Lab Pengunci']);
     $kunjunganLama = Kunjungan::factory()->create(['pasien_id' => $pasien->id, 'tanggal_kunjungan' => today()->subDay()]);
@@ -283,11 +288,18 @@ test('riwayat lab menampilkan daftar dan hasil dengan dokter pengirim dan penand
         ->assertSee($dokter->nama)
         ->assertDontSee('Dr. Lab Pengunci')
         ->assertSee('HEMATOLOGI')
-        ->assertSee('id="modal-hasil-lab-'.$permintaan->id.'"', false);
+        ->assertSee('id="panel-hasil-lab-'.$permintaan->id.'"', false)
+        ->assertSee('data-hasil-target="panel-hasil-lab-'.$permintaan->id.'"', false)
+        ->assertSee('data-panel-kembali', false);
 
     $konten = $respons->getContent();
     expect($konten)->toMatch('/text-danger[^>]*>\s*39/')
-        ->and($konten)->toContain('13.5');
+        ->and($konten)->toContain('13.5')
+        ->and($konten)->not->toMatch('/text-danger[^>]*>\s*13\.5/')
+        // parameter tanpa hasil tetap ada barisnya dengan '-'
+        ->and($konten)->toMatch('/Tanpa Hasil<\/td>\s*<td class="text-center ?">-<\/td>/')
+        // fallback nilai rujukan memakai pembersih nol yang aman (0.5 bukan .5)
+        ->and($konten)->toContain('0.5 - 1.5 g/dL');
 });
 
 test('simpan final dari form ERM menyimpan cara pulang, TTV, tarif, dan diagnosis', function () {
