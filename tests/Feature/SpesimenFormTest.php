@@ -106,3 +106,31 @@ test('kode spesimen non-specimen ditolak saat simpan', function () {
         ])
         ->assertSessionHasErrors('kode_spesimen');
 });
+
+test('antrean lab membuka form catat spesimen dalam modal untuk permintaan baris', function () {
+    $permintaan = buatPermintaanSpesimenUji();
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'lab.antrean', 'lab.spesimen', 'satusehat.pemetaan']))
+        ->get(route('lab-antrean.index'))
+        ->assertOk()
+        ->assertSee('id="modal-spesimen"', false)
+        ->assertSee('data-bs-target="#modal-spesimen"', false)
+        ->assertSee('data-permintaan-id="'.$permintaan->id.'"', false)
+        ->assertSee('data-no-permintaan="LP-20261221-0001"', false)
+        ->assertSee('data-pasien="'.$permintaan->kunjungan->pasien->nama_lengkap.'"', false)
+        ->assertSee('name="permintaan_id" id="modal-spesimen-permintaan-id"', false)
+        ->assertSee('name="asal" value="antrean"', false)
+        ->assertSee('name="kode_spesimen" maxlength="30" disabled', false)
+        ->assertSee('name="nama_spesimen" maxlength="100" disabled', false);
+});
+
+test('simpan spesimen dari modal antrean kembali ke halaman antrean lab', function () {
+    $permintaan = buatPermintaanSpesimenUji();
+
+    $this->actingAs(penggunaDenganIzin(['dasbor', 'lab.spesimen']))
+        ->post(route('spesimen.store'), [
+            'permintaan_id' => $permintaan->id,
+            'asal' => 'antrean',
+        ])
+        ->assertRedirect(route('lab-antrean.index'));
+});

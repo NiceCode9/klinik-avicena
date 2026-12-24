@@ -16,6 +16,10 @@
         table.hasil { width: 100%; border-collapse: collapse; }
         table.hasil th, table.hasil td { border: 1px solid #000; padding: 4px 6px; font-size: 10pt; }
         table.hasil th { background: #f2f2f2; }
+        .penanda-normal { color: #198754; font-weight: 600; }
+        .penanda-rendah { color: #b45309; font-weight: 600; }
+        .penanda-tinggi, .penanda-kritis { color: #dc3545; font-weight: 600; }
+        .penanda-kritis { text-decoration: underline; }
         .footer { margin-top: 30px; width: 100%; }
         .footer td { width: 50%; text-align: center; vertical-align: top; }
         .ttd { height: 60px; }
@@ -77,15 +81,16 @@
                 @foreach ($detail->pemeriksaanLab->parameterLab as $param)
                     @php
                         $hasil = $detail->hasil->firstWhere('parameter_lab_id', $param->id);
+                        $kelasWarna = $hasil?->penanda ? 'penanda-'.$hasil->penanda : '';
                     @endphp
                     <tr>
                         <td>{{ $no++ }}</td>
                         <td>{{ $detail->pemeriksaanLab->nama }}</td>
                         <td>{{ $param->nama_parameter }}</td>
-                        <td>{{ $hasil?->nilai ?? '-' }}</td>
+                        <td class="{{ $kelasWarna }}">{{ $hasil?->nilai ?? '-' }}</td>
                         <td>{{ $hasil?->satuan ?? $param->satuan }}</td>
                         <td>{{ $hasil?->nilai_rujukan ?? ($param->nilai_rujukan_min.' - '.$param->nilai_rujukan_max) }}</td>
-                        <td>{{ $hasil?->penanda ?? '-' }}</td>
+                        <td class="{{ $kelasWarna }}">{{ $hasil?->penanda ?? '-' }}</td>
                     </tr>
                 @endforeach
             @endforeach

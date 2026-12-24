@@ -9,9 +9,12 @@ use App\Models\Master\Dokter;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use App\Services\Lab\LabMandiriService;
+use App\Services\Registrasi\Exceptions\NikTidakValidException;
+use App\Services\Registrasi\PendaftaranService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 
@@ -37,11 +40,33 @@ class LabMandiriController extends Controller implements HasMiddleware
         return view('pendaftaran.lab-mandiri.index', compact('permintaan'));
     }
 
-    public function create(): View
+    public function create(Request $request, PendaftaranService $pendaftaran): View
     {
+        $nik = trim((string) $request->query('nik', ''));
+        $pasien = null;
+        $tidakDitemukan = false;
+        $nikError = null;
+
+        if ($nik !== '') {
+            try {
+                $pasien = $pendaftaran->cariByNik($nik);
+            } catch (NikTidakValidException $e) {
+                $nikError = $e->getMessage();
+            }
+            if ($nikError === null && $pasien === null) {
+                $tidakDitemukan = true;
+            }
+        }
+
         $pemeriksaan = PemeriksaanLab::where('aktif', true)->orderBy('nama')->get();
 
-        return view('pendaftaran.lab-mandiri.create', compact('pemeriksaan'));
+        return view('pendaftaran.lab-mandiri.create', [
+            'nik' => $nik,
+            'pasien' => $pasien,
+            'tidakDitemukan' => $tidakDitemukan,
+            'nikError' => $nikError,
+            'pemeriksaan' => $pemeriksaan,
+        ]);
     }
 
     public function store(SimpanLabMandiriRequest $request): RedirectResponse

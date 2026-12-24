@@ -22,13 +22,31 @@ class LabAntreanController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $permintaan = Permintaan::with(['antrean', 'kunjungan.pasien', 'dokter', 'permintaanDetail.pemeriksaanLab'])
-            ->orderByDesc('created_at')
-            ->paginate(20);
+        $tanggal = trim((string) $request->query('tanggal', today()->toDateString()));
+        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $bagian) || ! checkdate((int) $bagian[2], (int) $bagian[3], (int) $bagian[1])) {
+            $tanggal = today()->toDateString();
+        }
+        $q = trim((string) $request->query('q', ''));
 
-        return view('lab.antrean.index', compact('permintaan'));
+        $permintaan = Permintaan::with(['antrean', 'kunjungan.pasien', 'dokter', 'permintaanDetail.pemeriksaanLab'])
+            ->whereHas('kunjungan', fn ($query) => $query->whereDate('tanggal_kunjungan', $tanggal))
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($query) use ($q) {
+                    $query->where('no_permintaan', 'like', "%{$q}%")
+                        ->orWhereHas('kunjungan', fn ($kunjungan) => $kunjungan
+                            ->where('no_kunjungan', 'like', "%{$q}%")
+                            ->orWhereHas('pasien', fn ($pasien) => $pasien
+                                ->where('no_rekam_medis', 'like', "%{$q}%")
+                                ->orWhere('nama_lengkap', 'like', "%{$q}%")));
+                });
+            })
+            ->orderByDesc('created_at')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('lab.antrean.index', compact('permintaan', 'tanggal', 'q'));
     }
 
     public function mulai(Permintaan $permintaan, Request $request, LabService $layanan): RedirectResponse

@@ -55,6 +55,7 @@ class SpesimenController extends Controller implements HasMiddleware
             'nama_spesimen' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:menunggu_diambil,diambil,diterima,ditolak'],
             'catatan' => ['nullable', 'string', 'max:255'],
+            'asal' => ['nullable', 'in:antrean'],
         ]);
 
         $permintaan = Permintaan::findOrFail((int) $data['permintaan_id']);
@@ -64,6 +65,10 @@ class SpesimenController extends Controller implements HasMiddleware
             $layanan->catat($permintaan, $data, $request->user());
         } catch (DataTerkunciException $e) {
             return back()->with('galat', $e->getMessage());
+        }
+
+        if (($data['asal'] ?? null) === 'antrean') {
+            return redirect()->route('lab-antrean.index')->with('sukses', 'Pengambilan spesimen dicatat.');
         }
 
         return redirect()->route('spesimen.index')->with('sukses', 'Pengambilan spesimen dicatat.');

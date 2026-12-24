@@ -39,6 +39,12 @@
                         @foreach ($detail->pemeriksaanLab->parameterLab as $param)
                             @php
                                 $hasil = $detail->hasil->firstWhere('parameter_lab_id', $param->id);
+                                $warna = match ($hasil?->penanda) {
+                                    'normal' => 'text-success',
+                                    'rendah' => 'text-warning',
+                                    'tinggi', 'kritis' => 'text-danger',
+                                    default => '',
+                                };
                             @endphp
                             <tr>
                                 <td>{{ $detail->pemeriksaanLab->nama }}</td>
@@ -47,12 +53,12 @@
                                     <input type="text"
                                            name="hasil[{{ $detail->id }}][{{ $param->id }}]"
                                            value="{{ old('hasil.'.$detail->id.'.'.$param->id, $hasil?->nilai) }}"
-                                           class="form-control form-control-sm"
+                                           class="form-control form-control-sm {{ $warna }}"
                                            @disabled(! $bolehInput)>
                                 </td>
                                 <td>{{ $param->satuan }}</td>
                                 <td>{{ $param->nilai_rujukan_min }} - {{ $param->nilai_rujukan_max }}</td>
-                                <td>{{ $hasil?->penanda }}</td>
+                                <td class="{{ $warna }} fw-semibold">{{ $hasil?->penanda }}</td>
                             </tr>
                         @endforeach
                     @endforeach
