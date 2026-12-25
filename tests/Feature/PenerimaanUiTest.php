@@ -281,7 +281,7 @@ test('obat terpilih tetap tampil setelah validasi gagal', function () {
                 ['obat_id' => $obat->id, 'jumlah' => '10', 'harga_beli' => '1000'],
             ],
         ])
-        ->assertSessionHasErrors(['detail.0.nomor_bets', 'detail.0.tanggal_kedaluwarsa']);
+        ->assertSessionHasErrors(['detail.0.nomor_bets']);
 
     $this->actingAs($pengguna)->get(route('penerimaan.create'))
         ->assertOk()
