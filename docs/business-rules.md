@@ -104,14 +104,22 @@ DB::transaction:
 Batch kedaluwarsa tidak pernah dikeluarkan; ditangani lewat retur supplier atau opname minus.
 
 ### 8.3 Obat masuk
-Satu faktur (`apt_penerimaan`: no faktur, supplier, tanggal, `ppn_persen` nullable) berisi detail (obat, **nomor bets, tanggal kedaluwarsa, jumlah, harga beli/HNA**). Setiap detail membuat `apt_stok_batch` + mutasi `penerimaan`. Unik `(supplier_id, no_faktur)`.
+Satu faktur (`apt_penerimaan`: no faktur, supplier, tanggal faktur, tanggal terima, `tanggal_jatuh_tempo` nullable, `no_po_sp` nullable, `ppn_persen` nullable) berisi detail (obat, **nomor bets, tanggal kedaluwarsa, jumlah, harga beli/HNA**, snapshot diskon). Setiap detail membuat `apt_stok_batch` + mutasi `penerimaan`. Supplier/obat nonaktif ditolak; baris duplikat `(obat, nomor bets, ED)` dalam satu faktur ditolak; `tanggal_terima >= tanggal_faktur`; jumlah maks. 3 desimal dan uang maks. 2 desimal divalidasi di server.
 
-`total` faktur dihitung server-side: `Σ(jumlah × harga_beli) × (1 + ppn_persen/100)`; `ppn_persen` kosong berarti `total = Σ(jumlah × harga_beli)`. Faktur yang sudah dibuat tidak diedit atau dihapus; koreksi lewat retur supplier atau opname.
+ED per baris punya tiga mode: tanggal spesifik; Bulan–Tahun (disimpan sebagai hari terakhir bulan itu); kosong (= `tanggal_faktur` + 5 tahun). Hasil normalisasi yang sudah lewat hari ini ditolak.
+
+Keunikan `(supplier_id, no_faktur)` hanya berlaku untuk faktur berstatus `aktif`, dicek service dalam kunci baris supplier (unique DB dihapus, D59).
+
+`total` faktur (= total tagihan ke supplier) dihitung server-side (D59): `line_gross` per baris dibulatkan half-up, dikurangi diskon item (% dari `line_gross` atau nominal Rupiah; snapshot `diskon_persen`/`diskon_rupiah` per detail) dan diskon faktur (% dari subtotal setelah diskon item atau nominal) menjadi DPP; `ppn_nominal = DPP × ppn_persen/100` (kosong = 0, HNA sudah termasuk PPN); `total = DPP + ppn_nominal + materai + koreksi`. Materai (≥ 0) dan koreksi (boleh negatif) berada di luar DPP. Diskon yang melebihi dasarnya atau total negatif ditolak. Diskon hanya mengurangi total yang dibayar ke supplier — HNA batch tetap gross, sehingga harga jual dan HPP tetap berbasis harga sebelum diskon.
+
+Faktur yang sudah dibuat tidak diedit atau dihapus. **Pembatalan terbatas** (D59) hanya bila semua batch masih utuh (`jumlah_sisa == jumlah_masuk`, tanpa referensi pengeluaran/penjualan umum/retur pasien/opname/retur supplier selain batal) dan tidak ada pembayaran aktif; alasan wajib; stok dibalik lewat mutasi `batal_penerimaan`; nomor faktur yang sama bisa diinput ulang setelahnya. Di luar itu koreksi lewat retur supplier atau opname.
+
+**Tagihan supplier.** Pembayaran dicatat di `apt_pembayaran_supplier` per faktur: boleh sebagian, tidak boleh melebihi sisa, tanggal bayar tidak di masa depan dan tidak mendahului `tanggal_faktur`, metode dari `mtr_metode_bayar`. Sisa = `total − Σ pembayaran aktif`; status diturunkan (`belum_bayar`/`sebagian`/`lunas`) dengan tanda lewat jatuh tempo bila `tanggal_jatuh_tempo` sudah lewat dan sisa > 0. Pembayaran tidak diedit; pembatalan memakai alasan dan barisnya berstatus `batal` (tidak dihitung ke sisa). Retur supplier **belum** mengurangi sisa tagihan pada tahap ini.
 
 Penerimaan **tidak menghitung harga jual** dan `apt_stok_batch` tidak menyimpan harga jual. Batch hanya menyimpan HNA; harga jual dibentuk saat obat keluar (§8.5/§8.6, D47). `ppn_persen` kosong berarti HNA sudah termasuk PPN. Mengubah margin tidak mengubah faktur, batch, atau transaksi lama.
 
 ### 8.4 Retur
-- **Ke supplier**: alasan `rusak | cacat | mendekati_kedaluwarsa | kedaluwarsa | lainnya`; melacak `penerimaan_id` (faktur asal); mengurangi batch (mutasi `retur_supplier`, negatif); tidak boleh melebihi `jumlah_sisa`.
+- **Ke supplier**: alasan `rusak | cacat | mendekati_kedaluwarsa | kedaluwarsa | lainnya`; melacak `penerimaan_id` (faktur asal); mengurangi batch (mutasi `retur_supplier`, negatif); tidak boleh melebihi `jumlah_sisa`. Faktur berstatus `batal` tidak dapat menjadi dasar retur baru.
 - **Dari pasien**: hanya jika `sys_pengaturan.retur_pasien_diizinkan = 1`; obat belum dibuka/rusak; stok kembali ke **batch asal** (mutasi `retur_pasien`, positif) dan tagihan disesuaikan. Perlu persetujuan (`disetujui_oleh`).
 
 ### 8.5 Racikan

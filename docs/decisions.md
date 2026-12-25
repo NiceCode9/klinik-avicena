@@ -62,6 +62,8 @@ Perbarui file ini setiap ada keputusan baru. Agen AI wajib memeriksanya sebelum 
 
 | D58 | `dosis` dan `satuan_dosis` pada item resep menjadi opsional (field tetap tampil, boleh kosong); frekuensi/periode/rute/lama tetap wajib. Database dan service sudah nullable sehingga tidak ada migration. | Keputusan pemilik 20 Des 2026 mengikuti pola e-resep SIMRS yang tidak memiliki field dosis terpisah; konsekuensinya payload SATUSEHAT kehilangan dosis terstruktur untuk item yang dikosongkan |
 
+| D59 | Tagihan supplier per faktur penerimaan: diskon item dan faktur (%/Rp) hanya mengurangi total yang dibayar ke supplier (HNA batch tetap gross); PPN dihitung dari DPP setelah diskon sesuai UU PPN (potongan yang dicantumkan dalam faktur mengurangi DPP); materai dan koreksi nominal berada di luar DPP. `tanggal_jatuh_tempo` disimpan per faktur. Pembayaran supplier boleh sebagian (`apt_pembayaran_supplier`) dengan status turunan dari sisa; retur supplier belum mengurangi sisa. Pembatalan faktur terbatas sebelum batch terpakai/dibayar dengan mutasi `batal_penerimaan` menggantikan edit faktur; keunikan nomor faktur hanya untuk faktur `aktif` (merevisi D46). Varian/kemasan obat diabaikan untuk saat ini. | Konfirmasi client 25 Des 2026 meniru kemampuan app lama; grup menu Pembelian dipisah dari Apotek & Farmasi dan dibangun satu per satu |
+
 ## Pertanyaan terbuka (tanyakan ke pemilik proyek sebelum implementasi final)
 | # | Pertanyaan | Default sementara |
 |---|---|---|
