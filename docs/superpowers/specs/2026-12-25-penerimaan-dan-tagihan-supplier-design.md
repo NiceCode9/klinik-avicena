@@ -29,7 +29,7 @@ Bukan tujuan tahap 1: varian/kemasan kecil-besar, workflow PO/pemesanan, QC/kara
 
 - Diskon hanya mengurangi total yang dibayar ke supplier. HNA batch tetap harga gross dari faktur; harga jual ke pasien dan HPP laporan tetap berbasis HNA gross (konsekuensi yang diterima dari keputusan client).
 - PPN mengikuti aturan resmi: potongan harga yang dicantumkan dalam faktur pajak mengurangi DPP (definisi harga jual UU PPN Pasal 1 angka 18; PPN = tarif × DPP Pasal 8A). PPN dihitung dari jumlah sesudah diskon.
-- Rumus total, semua bulatan half-up 2 desimal di nominal yang disimpan:
+- Rumus total, semua bulatan half-up 2 desimal di nominal yang disimpan. Titik bulat (keputusan builder, konsisten dengan pola subtotal per baris di penjualan umum): `line_gross` per baris dibulatkan dulu, `line_discount` per baris dibulatkan, `diskon_faktur_rupiah`, `ppn_nominal`, dan `total` dibulatkan. Contoh acuan hitung (dipakai sebagai oracle test; total sistem adalah sumber tagihan dan boleh selisih sen dari total cetak supplier):
   - `line_gross = jumlah × harga_beli`
   - `line_discount = diskon_persen ? line_gross × persen/100 : diskon_rupiah` (divalidasi ≤ line_gross)
   - `subtotal_gross = Σ line_gross`; `diskon_item = Σ line_discount`
@@ -37,6 +37,7 @@ Bukan tujuan tahap 1: varian/kemasan kecil-besar, workflow PO/pemesanan, QC/kara
   - `DPP = subtotal_gross − diskon_item − diskon_faktur`
   - `ppn_nominal = ppn_persen kosong ? 0 : DPP × ppn_persen/100` (ppn kosong berarti HNA sudah termasuk PPN, aturan lama tidak berubah)
   - `total = DPP + ppn_nominal + materai + koreksi`
+  - Contoh acuan: A 100 × Rp1.000 = Rp100.000, diskon item 10% = Rp10.000; B 10 × Rp50.000 = Rp500.000, diskon item Rp25.000; C 2,5 × Rp13,33 = Rp33,325 → Rp33,33, tanpa diskon. Subtotal gross Rp633.033,33; diskon item total Rp35.000; diskon faktur 5% × Rp598.033,33 = Rp29.901,67; DPP Rp568.131,66; PPN 11% = Rp62.494,48; materai Rp10.000; koreksi −Rp5.000; **total Rp635.626,14**.
 - Materai: input nominal Rupiah ≥ 0, default 0. Koreksi: input bertanda (boleh negatif), default 0, hanya masuk total — tidak masuk DPP dan tidak mengubah HNA. Total hasil akhir divalidasi ≥ 0.
 - Kolom snapshot disimpan di `apt_penerimaan`: `diskon_faktur_rupiah`, `materai`, `koreksi`, `ppn_nominal` (selain `total` yang sudah ada, kini berarti total tagihan). Di detail: `diskon_persen` (nullable, untuk tampilan) dan `diskon_rupiah`.
 
@@ -56,15 +57,16 @@ Bukan tujuan tahap 1: varian/kemasan kecil-besar, workflow PO/pemesanan, QC/kara
 ### Pembatalan penerimaan (pengganti Koreksi Faktur)
 
 - Faktur tersimpan tetap tidak bisa diedit (D46 dipertahankan). Field Koreksi pada input baru adalah satu-satunya penyesuaian nominal.
-- Pembatalan hanya bila: semua batch faktur masih utuh (`jumlah_sisa == jumlah_masuk` dan tidak direferensikan pengeluaran/penjualan/retur), dan tidak ada pembayaran sah ke faktur itu. Alasan wajib disimpan (`alasan_batal`, `dibatalkan_pada`, `dibatalkan_oleh`, `status` penerimaan `aktif|batal`).
+- Pembatalan hanya bila: semua batch faktur masih utuh — didefinisikan ketat (keputusan builder): `jumlah_sisa == jumlah_masuk` untuk setiap batch, tidak ada baris di `apt_pengeluaran_resep`, `apt_penjualan_umum_detail`, `apt_retur_pasien_detail`, maupun `apt_opname_detail` yang mereferensikan batch tersebut, tidak ada detail retur supplier berstatus selain `batal` untuk batch tersebut (retur draf belum memotong stok tetapi tetap memblokir, karena barisnya menggantung ke batch), dan tidak ada pembayaran sah ke faktur itu. Alasan wajib disimpan (`alasan_batal`, `dibatalkan_pada`, `dibatalkan_oleh`, `status` penerimaan `aktif|batal`).
 - Pembalikan stok memakai jenis mutasi baru `batal_penerimaan` terhadap batch tertentu (boleh walau batch sudah lewat kedaluwarsa, seperti retur supplier), di dalam satu transaksi dengan perubahan status.
 - Nomor faktur yang sama boleh diinput ulang setelah pembatalan: unique DB `(supplier_id, no_faktur)` diganti cek service di dalam kunci baris supplier (pola yang sudah ada) dengan hanya faktur berstatus aktif yang dihitung. Ini titik yang disengaja diubah dari skema lama dan wajib ada test konkurensi sekuensialnya.
 - Aksi pembatalan memakai izin `apotek.penerimaan,ubah` (kode menu tidak berubah; menu tetap `apotek.penerimaan`).
+- Penerimaan berstatus `batal` tidak boleh menjadi dasar retur supplier baru: `ReturSupplierService::simpan()`/`perbarui()` wajib ikut diubah menolak faktur batal (keputusan builder).
 
 ### Pembayaran per faktur
 
 - Tabel baru `apt_pembayaran_supplier`: `penerimaan_id`, `tanggal_bayar`, `jumlah_bayar`, `metode_bayar_id` (master yang sama dengan kasir pasien), `no_referensi` nullable, `catatan` nullable, `dibayar_oleh`, `status` (`aktif|batal`), `alasan_batal` nullable, timestamps.
-- Service `PembayaranSupplierService`: `bayar()` mengunci baris penerimaan, menolak faktur batal, menolak kelebihan bayar (jumlah > sisa), menolak tanggal masa depan, jumlah > 0. `batalkan()` hanya untuk yang aktif, alasan wajib, tidak menghapus baris.
+- Service `PembayaranSupplierService`: `bayar()` mengunci baris penerimaan, menolak faktur batal, menolak kelebihan bayar (jumlah > sisa), menolak tanggal masa depan, jumlah > 0. Batas tanggal (keputusan builder): `tanggal_bayar` tidak boleh mendahului `tanggal_faktur` faktur itu (pembayaran sebelum faktur terbit tidak masuk akal), tetapi boleh mendahului `tanggal_terima`. Sebaliknya `tanggal_jatuh_tempo` tidak dibatasi terhadap `tanggal_faktur`/`tanggal_terima` — faktur lama yang baru diterima dan sudah lewat tempo adalah kenyataan yang harus bisa dicatat dan langsung tampil Lewat Jatuh Tempo. `batalkan()` hanya untuk yang aktif, alasan wajib, tidak menghapus baris.
 - Sisa = `total − Σ pembayaran aktif`. Status turunan (tidak disimpan): Belum Bayar / Sebagian / Lunas; tanda Lewat Jatuh Tempo bila `tanggal_jatuh_tempo < hari ini` dan sisa > 0.
 - Pembayaran tidak bisa diedit. UI tahap 1 berada di halaman rincian Obat Masuk (form bayar + daftar pembayaran + tombol batalkan), izinnya memakai `apotek.penerimaan` (`tambah` untuk bayar, `ubah` untuk batalkan pembayaran) — belum dibuat kode menu baru.
 - Retur supplier tidak mengurangi sisa pada tahap ini (batasan sadar; nota kredit adalah pekerjaan lanjutan).
