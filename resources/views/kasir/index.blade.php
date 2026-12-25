@@ -76,7 +76,17 @@
 
         <div class="col-lg-8">
             <div class="card">
-                <div class="card-header">Tagihan Belum Dibayar</div>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Tagihan Belum Dibayar</span>
+                    @if (! empty($tampilkanPenjualanUmum))
+                        @izin('apotek.penjualan', 'tambah')
+                            <button type="button" class="btn btn-sm btn-primary ms-auto"
+                                data-bs-toggle="modal" data-bs-target="#modal-penjualan">
+                                <i class="bi bi-plus-lg"></i> Penjualan Umum
+                            </button>
+                        @endizin
+                    @endif
+                </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
@@ -128,4 +138,8 @@
             </div>
         </div>
     </div>
+
+    @if (! empty($tampilkanPenjualanUmum))
+        @include('kasir._modal-penjualan')
+    @endif
 @endsection

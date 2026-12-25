@@ -59,6 +59,9 @@ class KasirController extends Controller implements HasMiddleware
             'kodeMenu' => 'apotek.kasir',
             'judul' => 'Kasir Apotek',
             'tampilkanSetoran' => true,
+            'tampilkanPenjualanUmum' => true,
+            'pasienTerpilih' => null,
+            'obatTerpilih' => collect(),
         ]);
     }
 

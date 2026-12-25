@@ -50,12 +50,23 @@ class PenjualanUmumController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function store(SimpanPenjualanRequest $request, PenjualanUmumService $layanan): RedirectResponse
+    public function store(SimpanPenjualanRequest $request, PenjualanUmumService $layanan): RedirectResponse|JsonResponse
     {
         try {
             $penjualan = $layanan->simpan($request->validated(), $request->user());
         } catch (InvalidArgumentException|StokTidakCukupException $e) {
-            return back()->withErrors(['penjualan' => $e->getMessage()])->withInput();
+            return $request->expectsJson()
+                ? response()->json(['message' => $e->getMessage()], 422)
+                : back()->withErrors(['penjualan' => $e->getMessage()])->withInput();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Penjualan berhasil disimpan.',
+                'url_bayar' => $penjualan->tagihan
+                    ? route('apotek-kasir.bayar.form', $penjualan->tagihan)
+                    : route('apotek-kasir.index'),
+            ]);
         }
 
         return redirect()

@@ -175,3 +175,53 @@ test('jumlah lebih dari dua desimal ditolak tanpa memotong stok', function () {
 
     expect(PenjualanUmum::count())->toBe(0);
 });
+
+test('store json mengembalikan url bayar tagihan baru', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi();
+    buatBatchJualUi($obat, '10', '10000');
+
+    $response = $this->actingAs($apoteker)->postJson(route('penjualan-umum.store'), [
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '2']],
+    ]);
+
+    $penjualan = PenjualanUmum::firstOrFail();
+
+    $response->assertOk()
+        ->assertJson(['url_bayar' => route('apotek-kasir.bayar.form', $penjualan->tagihan)]);
+
+    expect($penjualan->tagihan->jenis)->toBe('farmasi')
+        ->and($penjualan->tagihan->status)->toBe('belum_bayar');
+});
+
+test('store json tidak valid dibalas 422 tanpa menyimpan', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi();
+    buatBatchJualUi($obat, '10', '10000');
+
+    $this->actingAs($apoteker)->postJson(route('penjualan-umum.store'), [
+        'nama_pembeli' => '   ',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '1']],
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('nama_pembeli');
+
+    expect(PenjualanUmum::count())->toBe(0);
+});
+
+test('store json stok kurang dibalas 422 dengan pesan', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.penjualan']);
+    $obat = buatObatJualUi();
+    buatBatchJualUi($obat, '1', '10000');
+
+    $response = $this->actingAs($apoteker)->postJson(route('penjualan-umum.store'), [
+        'nama_pembeli' => 'Budi',
+        'detail' => [['obat_id' => $obat->id, 'jumlah' => '5']],
+    ]);
+
+    $response->assertUnprocessable();
+    expect(Str::contains((string) $response->json('message'), 'tidak mencukupi'))->toBeTrue();
+
+    expect(PenjualanUmum::count())->toBe(0);
+});
