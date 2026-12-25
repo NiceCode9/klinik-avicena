@@ -322,6 +322,21 @@ test('tanggal terima sebelum tanggal faktur ditolak', function () {
     expect(Penerimaan::count())->toBe(0);
 });
 
+test('daftar penerimaan dapat dicari berdasarkan nomor faktur', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)], ['no_faktur' => 'F-CARI-111']));
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)], ['no_faktur' => 'F-LAIN-222']));
+
+    $this->actingAs($pengguna)
+        ->get(route('penerimaan.index', ['cari' => 'F-CARI']))
+        ->assertOk()
+        ->assertSee('F-CARI-111')
+        ->assertDontSee('F-LAIN-222');
+});
+
 test('jumlah dengan lebih dari tiga desimal ditolak', function () {
     $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
     $supplier = Supplier::create(['nama' => 'PT Farma']);

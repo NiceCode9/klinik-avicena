@@ -50,6 +50,8 @@ class PenerimaanService
 
             $siap = [];
             $kunciBaris = [];
+            $subtotalGross = '0.00';
+            $diskonItemTotal = '0.00';
 
             foreach ($data['detail'] as $baris) {
                 $obat = Obat::findOrFail((int) $baris['obat_id']);
@@ -66,7 +68,29 @@ class PenerimaanService
                 }
 
                 $kunciBaris[$kunci] = true;
-                $siap[] = ['obat' => $obat, 'ed' => $ed, 'baris' => $baris];
+
+                $lineGross = $this->bulat(bcmul((string) $baris['jumlah'], (string) $baris['harga_beli'], 6));
+                $diskonMode = (string) ($baris['diskon_mode'] ?? '');
+                $diskonRupiah = $this->nominalDiskon($diskonMode, $baris['diskon_value'] ?? null, $lineGross);
+
+                if (bccomp($diskonRupiah, $lineGross, 2) > 0) {
+                    throw new InvalidArgumentException("Diskon obat {$obat->nama} melebihi nilai baris.");
+                }
+
+                $diskonPersen = $diskonMode === 'persen' && isset($baris['diskon_value']) && $baris['diskon_value'] !== ''
+                    ? bcadd((string) $baris['diskon_value'], '0', 2)
+                    : null;
+
+                $subtotalGross = bcadd($subtotalGross, $lineGross, 2);
+                $diskonItemTotal = bcadd($diskonItemTotal, $diskonRupiah, 2);
+
+                $siap[] = [
+                    'obat' => $obat,
+                    'ed' => $ed,
+                    'baris' => $baris,
+                    'diskon_persen' => $diskonPersen,
+                    'diskon_rupiah' => $diskonRupiah,
+                ];
             }
 
             $penerimaan = Penerimaan::create([
@@ -76,11 +100,11 @@ class PenerimaanService
                 'tanggal_terima' => $data['tanggal_terima'],
                 'ppn_persen' => $ppn,
                 'catatan' => $data['catatan'] ?? null,
+                'tanggal_jatuh_tempo' => $data['tanggal_jatuh_tempo'] ?? null,
+                'no_po_sp' => $data['no_po_sp'] ?? null,
                 'penerima_id' => $oleh->id,
                 'total' => '0',
             ]);
-
-            $subtotal = '0';
 
             foreach ($siap as $item) {
                 $baris = $item['baris'];
@@ -93,22 +117,41 @@ class PenerimaanService
                     'tanggal_kedaluwarsa' => $item['ed'],
                     'jumlah' => $baris['jumlah'],
                     'harga_beli' => $baris['harga_beli'],
+                    'diskon_persen' => $item['diskon_persen'],
+                    'diskon_rupiah' => $item['diskon_rupiah'],
                 ]);
 
                 $this->stok->tambahBatch($detail, $oleh);
-
-                $subtotal = bcadd(
-                    $subtotal,
-                    bcmul((string) $baris['jumlah'], (string) $baris['harga_beli'], 2),
-                    2,
-                );
             }
 
-            $total = $ppn === null
-                ? $subtotal
-                : number_format(round((float) bcmul($subtotal, $this->faktor($ppn), 6), 2), 2, '.', '');
+            $dasarDiskonFaktur = bcsub($subtotalGross, $diskonItemTotal, 2);
+            $diskonFaktur = $this->nominalDiskon(
+                (string) ($data['diskon_faktur_mode'] ?? ''),
+                $data['diskon_faktur_value'] ?? null,
+                $dasarDiskonFaktur,
+            );
 
-            $penerimaan->update(['total' => $total]);
+            if (bccomp($diskonFaktur, $dasarDiskonFaktur, 2) > 0) {
+                throw new InvalidArgumentException('Diskon faktur melebihi sisa subtotal setelah diskon item.');
+            }
+
+            $dpp = bcsub($dasarDiskonFaktur, $diskonFaktur, 2);
+            $ppnNominal = $ppn === null ? '0.00' : $this->bulat(bcmul($dpp, bcdiv($ppn, '100', 6), 6));
+            $materai = $this->bulat((string) ($data['materai'] ?? '0'));
+            $koreksi = bcadd((string) ($data['koreksi'] ?? '0'), '0', 2);
+            $total = bcadd(bcadd(bcadd($dpp, $ppnNominal, 2), $materai, 2), $koreksi, 2);
+
+            if (bccomp($total, '0', 2) < 0) {
+                throw new InvalidArgumentException('Total faktur tidak boleh negatif. Periksa kembali diskon dan koreksi.');
+            }
+
+            $penerimaan->update([
+                'total' => $total,
+                'diskon_faktur_rupiah' => $diskonFaktur,
+                'materai' => $materai,
+                'koreksi' => $koreksi,
+                'ppn_nominal' => $ppnNominal,
+            ]);
 
             LogAktivitas::catat($oleh, 'terima_obat', 'apt_penerimaan', $penerimaan->id);
 
@@ -212,8 +255,25 @@ class PenerimaanService
         return $ed;
     }
 
-    private function faktor(string $persen): string
+    private function bulat(string $nilai): string
     {
-        return bcadd('1', bcdiv($persen, '100', 6), 6);
+        return bcadd($nilai, '0.005', 2);
+    }
+
+    private function nominalDiskon(string $mode, mixed $nilai, string $dasar): string
+    {
+        if ($mode === '' || $nilai === null || $nilai === '') {
+            return '0.00';
+        }
+
+        if ($mode === 'persen') {
+            return $this->bulat(bcmul($dasar, bcdiv((string) $nilai, '100', 6), 6));
+        }
+
+        if ($mode === 'rupiah') {
+            return $this->bulat((string) $nilai);
+        }
+
+        throw new InvalidArgumentException('Mode diskon tidak dikenal.');
     }
 }

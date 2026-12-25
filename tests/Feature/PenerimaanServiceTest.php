@@ -414,6 +414,79 @@ test('ED kosong tersimpan lima tahun dari tanggal faktur', function () {
     expect(StokBatch::sole()->tanggal_kedaluwarsa->toDateString())->toBe('2031-11-25');
 });
 
+test('total faktur memakai diskon, ppn dari DPP, materai, dan koreksi', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obatA = buatObatPenerimaan();
+    $obatB = buatObatPenerimaan();
+    $obatC = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obatA, '100', '1000', ['diskon_mode' => 'persen', 'diskon_value' => '10']),
+        barisPenerimaan($obatB, '10', '50000', ['diskon_mode' => 'rupiah', 'diskon_value' => '25000']),
+        barisPenerimaan($obatC, '2.5', '13.33'),
+    ], [
+        'ppn_persen' => '11',
+        'diskon_faktur_mode' => 'persen',
+        'diskon_faktur_value' => '5',
+        'materai' => '10000',
+        'koreksi' => '-5000',
+        'no_po_sp' => 'PO-7',
+        'tanggal_jatuh_tempo' => '2026-12-25',
+    ]), $oleh);
+
+    $detailA = $penerimaan->penerimaanDetail->firstWhere('obat_id', $obatA->id);
+    $detailB = $penerimaan->penerimaanDetail->firstWhere('obat_id', $obatB->id);
+
+    expect($penerimaan->total)->toBe('600827.64')
+        ->and($penerimaan->diskon_faktur_rupiah)->toBe('28251.67')
+        ->and($penerimaan->ppn_nominal)->toBe('59045.98')
+        ->and($penerimaan->materai)->toBe('10000.00')
+        ->and($penerimaan->koreksi)->toBe('-5000.00')
+        ->and($penerimaan->no_po_sp)->toBe('PO-7')
+        ->and($penerimaan->tanggal_jatuh_tempo->toDateString())->toBe('2026-12-25')
+        ->and($detailA->diskon_persen)->toBe('10.00')
+        ->and($detailA->diskon_rupiah)->toBe('10000.00')
+        ->and($detailB->diskon_persen)->toBeNull()
+        ->and($detailB->diskon_rupiah)->toBe('25000.00')
+        ->and(StokBatch::where('obat_id', $obatA->id)->sole()->harga_beli)->toBe('1000.00');
+});
+
+test('diskon item melebihi nilai baris ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000', ['diskon_mode' => 'rupiah', 'diskon_value' => '10001']),
+    ]), $oleh))->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});
+
+test('diskon faktur melebihi sisa subtotal ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ], ['diskon_faktur_mode' => 'rupiah', 'diskon_faktur_value' => '10001']), $oleh))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});
+
+test('total negatif akibat koreksi ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '1', '1000'),
+    ], ['koreksi' => '-5000']), $oleh))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});
+
 test('ED bulan tahun yang sudah lewat seluruhnya ditolak', function () {
     $supplier = Supplier::create(['nama' => 'PT Farma']);
     $obat = buatObatPenerimaan();

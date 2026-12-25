@@ -27,13 +27,23 @@ class PenerimaanController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $cari = trim((string) $request->query('cari', ''));
+
         return view('apotek.penerimaan.index', [
             'data' => Penerimaan::with(['supplier', 'penerima'])
+                ->when($cari !== '', function ($query) use ($cari) {
+                    $query->where(function ($query) use ($cari) {
+                        $query->where('apt_penerimaan.no_faktur', 'like', '%'.$cari.'%')
+                            ->orWhereHas('supplier', fn ($query) => $query->where('nama', 'like', '%'.$cari.'%'));
+                    });
+                })
                 ->latest('tanggal_terima')
                 ->latest('id')
-                ->paginate(20),
+                ->paginate(20)
+                ->withQueryString(),
+            'cari' => $cari,
         ]);
     }
 
