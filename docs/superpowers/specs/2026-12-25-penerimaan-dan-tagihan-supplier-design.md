@@ -93,6 +93,10 @@ Bukan tujuan tahap 1: varian/kemasan kecil-besar, workflow PO/pemesanan, QC/kara
 - Nama grup menu baru "Pembelian".
 - Batas maksimum nominal mengikuti lebar kolom DB; pesan validasi bahasa Indonesia mengalir dari FormRequest.
 
+## Data lama dan go-live
+
+Aplikasi masih dalam tahap pengembangan dan belum production; tahap 1 tidak menyentuh data lama. Baris `apt_penerimaan` lama tidak di-backfill: `tanggal_jatuh_tempo` kosong berarti tanpa jatuh tempo, dan tanpa baris pembayaran berarti tampil Belum Bayar — perilaku maju ini diterima apa adanya. Tidak ada tugas input pembayaran awal dalam tahap 1.
+
 ## Risiko yang diketahui
 
 - Menghapus unique DB faktur mengandalkan kunci baris supplier di service; bila jalur input faktur lain ditambahkan kelak tanpa kunci yang sama, perlindungan ganda hilang.
