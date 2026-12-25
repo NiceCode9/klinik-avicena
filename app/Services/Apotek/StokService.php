@@ -19,7 +19,7 @@ use InvalidArgumentException;
  */
 class StokService
 {
-    private const JENIS_KELUAR = ['resep', 'racikan', 'penjualan_umum', 'retur_supplier'];
+    private const JENIS_KELUAR = ['resep', 'racikan', 'penjualan_umum', 'retur_supplier', 'batal_penerimaan'];
 
     private const JENIS_KEMBALI = ['retur_pasien', 'retur_supplier'];
 

@@ -2,8 +2,15 @@
 
 namespace App\Services\Apotek;
 
+use App\Models\Apotek\OpnameDetail;
+use App\Models\Apotek\PembayaranSupplier;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\PenerimaanDetail;
+use App\Models\Apotek\PengeluaranResep;
+use App\Models\Apotek\PenjualanUmumDetail;
+use App\Models\Apotek\ReturPasienDetail;
+use App\Models\Apotek\ReturSupplierDetail;
+use App\Models\Apotek\StokBatch;
 use App\Models\Master\Obat;
 use App\Models\Master\Supplier;
 use App\Models\Sys\LogAktivitas;
@@ -30,7 +37,7 @@ class PenerimaanService
 
             Supplier::whereKey($supplierId)->lockForUpdate()->firstOrFail();
 
-            if (Penerimaan::where('supplier_id', $supplierId)->where('no_faktur', $noFaktur)->exists()) {
+            if (Penerimaan::where('supplier_id', $supplierId)->where('no_faktur', $noFaktur)->where('status', 'aktif')->exists()) {
                 throw new InvalidArgumentException("Faktur {$noFaktur} sudah pernah diterima dari supplier ini.");
             }
 
@@ -85,6 +92,77 @@ class PenerimaanService
 
             return $penerimaan->refresh();
         });
+    }
+
+    public function batalkan(Penerimaan $penerimaan, User $oleh, string $alasan): Penerimaan
+    {
+        $alasan = trim($alasan);
+
+        if ($alasan === '') {
+            throw new InvalidArgumentException('Alasan pembatalan wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($penerimaan, $oleh, $alasan) {
+            $terkunci = Penerimaan::whereKey($penerimaan->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->status !== 'aktif') {
+                throw new InvalidArgumentException("Faktur berstatus {$terkunci->status} tidak dapat dibatalkan.");
+            }
+
+            if (PembayaranSupplier::where('penerimaan_id', $terkunci->id)->where('status', 'aktif')->exists()) {
+                throw new InvalidArgumentException('Faktur sudah memiliki pembayaran supplier dan tidak dapat dibatalkan.');
+            }
+
+            $batch = StokBatch::with(['obat', 'penerimaanDetail'])
+                ->whereHas('penerimaanDetail', fn ($query) => $query->where('penerimaan_id', $terkunci->id))
+                ->orderBy('obat_id')
+                ->orderBy('tanggal_kedaluwarsa')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($batch as $baris) {
+                if (bccomp((string) $baris->jumlah_sisa, (string) $baris->jumlah_masuk, 3) !== 0) {
+                    throw new InvalidArgumentException("Batch {$baris->nomor_bets} sudah terpakai dan faktur tidak dapat dibatalkan.");
+                }
+
+                $terpakai = PengeluaranResep::where('stok_batch_id', $baris->id)->exists()
+                    || PenjualanUmumDetail::where('stok_batch_id', $baris->id)->exists()
+                    || ReturPasienDetail::where('stok_batch_id', $baris->id)->exists()
+                    || OpnameDetail::where('stok_batch_id', $baris->id)->exists()
+                    || ReturSupplierDetail::where('stok_batch_id', $baris->id)
+                        ->whereHas('retur', fn ($query) => $query->where('status', '!=', 'batal'))
+                        ->exists();
+
+                if ($terpakai) {
+                    throw new InvalidArgumentException("Batch {$baris->nomor_bets} sudah dipakai oleh transaksi lain dan faktur tidak dapat dibatalkan.");
+                }
+            }
+
+            foreach ($batch as $baris) {
+                $this->stok->kurangi(
+                    $baris->obat,
+                    (string) $baris->jumlah_masuk,
+                    'batal_penerimaan',
+                    $baris->penerimaanDetail,
+                    $oleh,
+                    $baris,
+                );
+            }
+
+            $terkunci->update([
+                'status' => 'batal',
+                'alasan_batal' => $alasan,
+                'dibatalkan_pada' => now(),
+                'dibatalkan_oleh' => $oleh->id,
+            ]);
+
+            LogAktivitas::catat($oleh, 'batal_penerimaan', 'apt_penerimaan', $terkunci->id, [
+                'alasan' => $alasan,
+            ]);
+
+            return $terkunci->refresh();
+        }, 3);
     }
 
     private function faktor(string $persen): string

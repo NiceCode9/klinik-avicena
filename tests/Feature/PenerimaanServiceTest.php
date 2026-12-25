@@ -11,6 +11,8 @@ use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
 use App\Models\User;
 use App\Services\Apotek\PenerimaanService;
+use App\Services\Apotek\ReturSupplierService;
+use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 
@@ -235,4 +237,96 @@ test('skema tagihan supplier tersimpan', function () {
         ->and($pembayaran->status)->toBe('aktif')
         ->and($pembayaran->metodeBayar->id)->toBe($metode->id)
         ->and($pembayaran->dibayarOleh->id)->toBe($oleh->id);
+});
+
+test('faktur utuh dapat dibatalkan dan stoknya dikembalikan nol', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+        barisPenerimaan($obat, '5', '1000'),
+    ]), $oleh);
+
+    $hasil = app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input harga');
+
+    expect($hasil->status)->toBe('batal')
+        ->and($hasil->alasan_batal)->toBe('Salah input harga')
+        ->and($hasil->dibatalkan_oleh)->toBe($oleh->id)
+        ->and($hasil->dibatalkan_pada)->not->toBeNull()
+        ->and(StokBatch::pluck('jumlah_sisa')->toArray())->toBe(['0.000', '0.000'])
+        ->and(MutasiStok::where('jenis_mutasi', 'batal_penerimaan')->count())->toBe(2)
+        ->and(MutasiStok::where('jenis_mutasi', 'batal_penerimaan')->where('jumlah', '>', 0)->count())->toBe(0);
+});
+
+test('pembatalan faktur yang batchnya sebagian terpakai ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ]), $oleh);
+
+    app(StokService::class)->kurangi(
+        $obat,
+        '4',
+        'penjualan_umum',
+        $penerimaan->penerimaanDetail->first(),
+        $oleh,
+    );
+
+    expect(fn () => app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(StokBatch::sole()->jumlah_sisa)->toBe('6.000')
+        ->and($penerimaan->refresh()->status)->toBe('aktif');
+});
+
+test('alasan pembatalan wajib diisi', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat),
+    ]), $oleh);
+
+    expect(fn () => app(PenerimaanService::class)->batalkan($penerimaan, $oleh, '  '))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+test('nomor faktur yang sama bisa diinput ulang setelah dibatalkan', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+    $data = dataPenerimaan($supplier, [barisPenerimaan($obat)], ['no_faktur' => 'F-ULANG-1']);
+
+    $pertama = app(PenerimaanService::class)->simpan($data, $oleh);
+    app(PenerimaanService::class)->batalkan($pertama, $oleh, 'Salah supplier');
+
+    $kedua = app(PenerimaanService::class)->simpan($data, $oleh);
+
+    expect($kedua->id)->not->toBe($pertama->id)
+        ->and(Penerimaan::where('status', 'aktif')->count())->toBe(1);
+});
+
+test('retur supplier baru atas faktur batal ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ]), $oleh);
+    $batchId = StokBatch::sole()->id;
+
+    app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input');
+
+    expect(fn () => app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => $batchId, 'jumlah' => '1']],
+    ], $oleh))->toThrow(InvalidArgumentException::class);
 });

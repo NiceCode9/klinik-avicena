@@ -24,6 +24,11 @@ class ReturSupplierService
     {
         return DB::transaction(function () use ($data, $oleh) {
             $penerimaan = Penerimaan::findOrFail($data['penerimaan_id']);
+
+            if ($penerimaan->status === 'batal') {
+                throw new InvalidArgumentException('Faktur asal berstatus batal dan tidak dapat diretur.');
+            }
+
             $baris = $this->barisValid($penerimaan, $data['detail']);
 
             $retur = ReturSupplier::create([
@@ -70,6 +75,11 @@ class ReturSupplierService
             }
 
             $penerimaan = Penerimaan::findOrFail($terkunci->penerimaan_id);
+
+            if ($penerimaan->status === 'batal') {
+                throw new InvalidArgumentException('Faktur asal berstatus batal dan tidak dapat diretur.');
+            }
+
             $baris = $this->barisValid($penerimaan, $data['detail']);
 
             $terkunci->update([
