@@ -38,7 +38,7 @@
                         @forelse ($data as $penerimaan)
                             <tr>
                                 <td>{{ $penerimaan->tanggal_terima->format('d-m-Y') }}</td>
-                                <td>{{ $penerimaan->no_faktur }}</td>
+                                <td>{{ $penerimaan->no_faktur }} @if ($penerimaan->status === 'batal') <span class="badge text-bg-danger ms-1">Batal</span> @endif</td>
                                 <td>{{ $penerimaan->supplier?->nama }}</td>
                                 <td class="text-end">{{ number_format($penerimaan->total, 0, ',', '.') }}</td>
                                 <td>{{ $penerimaan->penerima?->nama ?? '-' }}</td>

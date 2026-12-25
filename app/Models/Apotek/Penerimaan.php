@@ -79,7 +79,8 @@ class Penerimaan extends ModelDasar
 
     public function jatuhTempoLewat(): bool
     {
-        return $this->tanggal_jatuh_tempo !== null
+        return $this->status === 'aktif'
+            && $this->tanggal_jatuh_tempo !== null
             && $this->tanggal_jatuh_tempo->lt(today())
             && bccomp($this->sisaBayar(), '0', 2) > 0;
     }

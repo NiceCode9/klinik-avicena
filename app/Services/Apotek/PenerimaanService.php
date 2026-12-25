@@ -194,7 +194,9 @@ class PenerimaanService
                 $terpakai = PengeluaranResep::where('stok_batch_id', $baris->id)->exists()
                     || PenjualanUmumDetail::where('stok_batch_id', $baris->id)->exists()
                     || ReturPasienDetail::where('stok_batch_id', $baris->id)->exists()
-                    || OpnameDetail::where('stok_batch_id', $baris->id)->exists()
+                    || OpnameDetail::where('stok_batch_id', $baris->id)
+                        ->whereHas('opname', fn ($query) => $query->where('status', '!=', 'batal'))
+                        ->exists()
                     || ReturSupplierDetail::where('stok_batch_id', $baris->id)
                         ->whereHas('retur', fn ($query) => $query->where('status', '!=', 'batal'))
                         ->exists();
@@ -262,6 +264,14 @@ class PenerimaanService
 
     private function nominalDiskon(string $mode, mixed $nilai, string $dasar): string
     {
+        if (($mode === '' || $mode === null) && $nilai !== null && $nilai !== '') {
+            throw new InvalidArgumentException('Mode diskon wajib dipilih bila nilai diskon diisi.');
+        }
+
+        if (($mode === 'persen' || $mode === 'rupiah') && ($nilai === null || $nilai === '')) {
+            throw new InvalidArgumentException('Nilai diskon wajib diisi bila mode diskon dipilih.');
+        }
+
         if ($mode === '' || $nilai === null || $nilai === '') {
             return '0.00';
         }

@@ -10,6 +10,7 @@ use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
 use App\Models\User;
+use App\Services\Apotek\OpnameService;
 use App\Services\Apotek\PenerimaanService;
 use App\Services\Apotek\ReturSupplierService;
 use App\Services\Apotek\StokService;
@@ -483,6 +484,57 @@ test('total negatif akibat koreksi ditolak', function () {
     expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
         barisPenerimaan($obat, '1', '1000'),
     ], ['koreksi' => '-5000']), $oleh))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});
+
+test('opname batal tidak memblokir pembatalan faktur', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ]), $oleh);
+
+    $opname = app(OpnameService::class)->simpan(['tanggal' => today()->toDateString()], $oleh);
+    app(OpnameService::class)->batal($opname, $oleh);
+
+    $hasil = app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input');
+
+    expect($hasil->status)->toBe('batal');
+});
+
+test('nilai diskon tanpa mode ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000', ['diskon_value' => '1000']),
+    ]), $oleh))->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});
+
+test('mode diskon tanpa nilai ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000', ['diskon_mode' => 'persen']),
+    ]), $oleh))->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});
+
+test('nilai diskon faktur tanpa mode ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ], ['diskon_faktur_value' => '1000']), $oleh))
         ->toThrow(InvalidArgumentException::class)
         ->and(Penerimaan::count())->toBe(0);
 });

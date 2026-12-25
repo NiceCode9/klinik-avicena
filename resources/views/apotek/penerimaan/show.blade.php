@@ -67,9 +67,13 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <span>Tagihan Supplier</span>
             <span>
-                <span class="badge text-bg-{{ $penerimaan->statusBayar() === 'lunas' ? 'success' : ($penerimaan->statusBayar() === 'sebagian' ? 'warning' : 'secondary') }}">{{ $labelBayar }}</span>
-                @if ($penerimaan->jatuhTempoLewat())
-                    <span class="badge text-bg-danger">Lewat Jatuh Tempo</span>
+                @if ($penerimaan->status === 'batal')
+                    <span class="badge text-bg-danger">Batal</span>
+                @else
+                    <span class="badge text-bg-{{ $penerimaan->statusBayar() === 'lunas' ? 'success' : ($penerimaan->statusBayar() === 'sebagian' ? 'warning' : 'secondary') }}">{{ $labelBayar }}</span>
+                    @if ($penerimaan->jatuhTempoLewat())
+                        <span class="badge text-bg-danger">Lewat Jatuh Tempo</span>
+                    @endif
                 @endif
             </span>
         </div>
@@ -95,7 +99,7 @@
                 </div>
                 <div class="col-md-3">
                     <div class="text-muted small">Sisa Tagihan</div>
-                    <div class="fs-5">Rp {{ number_format((float) $sisaBayar, 2, ',', '.') }}</div>
+                    <div class="fs-5">Rp {{ number_format((float) ($penerimaan->status === 'batal' ? '0' : $sisaBayar), 2, ',', '.') }}</div>
                 </div>
             </div>
 

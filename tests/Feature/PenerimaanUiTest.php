@@ -472,6 +472,33 @@ test('rincian menampilkan ringkasan tagihan supplier', function () {
         ->assertSee('Belum Bayar');
 });
 
+test('faktur batal tampil berlabel Batal di rincian dan daftar', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)], [
+        'tanggal_jatuh_tempo' => today()->subDay()->toDateString(),
+    ]));
+    $penerimaan = Penerimaan::sole();
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.batal', $penerimaan), ['alasan' => 'Salah input'])
+        ->assertRedirect(route('penerimaan.show', $penerimaan));
+
+    $this->actingAs($pengguna)
+        ->get(route('penerimaan.show', $penerimaan))
+        ->assertOk()
+        ->assertSee('Batal')
+        ->assertDontSee('Belum Bayar')
+        ->assertDontSee('Lewat Jatuh Tempo');
+
+    $this->actingAs($pengguna)
+        ->get(route('penerimaan.index'))
+        ->assertOk()
+        ->assertSee('Batal');
+});
+
 test('jumlah dengan lebih dari tiga desimal ditolak', function () {
     $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
     $supplier = Supplier::create(['nama' => 'PT Farma']);
