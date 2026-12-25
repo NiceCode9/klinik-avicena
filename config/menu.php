@@ -35,13 +35,16 @@ return [
         ['kode' => 'apotek.resep',          'nama' => 'Validasi & Racik Resep', 'rute' => 'apotek-resep.index'],
         ['kode' => 'apotek.penjualan',      'nama' => 'Penjualan Umum',         'rute' => 'penjualan-umum.index'],
         ['kode' => 'apotek.stok',           'nama' => 'Stok Obat',              'rute' => 'stok.index'],
-        ['kode' => 'apotek.penerimaan',     'nama' => 'Obat Masuk',             'rute' => 'penerimaan.index'],
-        ['kode' => 'apotek.retur_supplier', 'nama' => 'Retur ke Supplier',      'rute' => 'retur-supplier.index'],
         ['kode' => 'apotek.retur_pasien',   'nama' => 'Retur dari Pasien',      'rute' => 'retur-pasien.index'],
         ['kode' => 'apotek.opname',         'nama' => 'Stock Opname',           'rute' => 'opname.index'],
         ['kode' => 'apotek.kasir',          'nama' => 'Kasir Apotek',           'rute' => 'apotek-kasir.index'],
         ['kode' => 'apotek.shift',          'nama' => 'Shift Kasir',            'rute' => 'apotek-shift.index'],
         ['kode' => 'apotek.setoran_dokter', 'nama' => 'Setoran Dokter',         'rute' => 'apotek-setoran-dokter.index'],
+    ]],
+
+    ['kode' => 'pembelian', 'nama' => 'Pembelian', 'ikon' => 'bi-cart3', 'anak' => [
+        ['kode' => 'apotek.penerimaan',     'nama' => 'Obat Masuk',             'rute' => 'penerimaan.index'],
+        ['kode' => 'apotek.retur_supplier', 'nama' => 'Retur ke Supplier',      'rute' => 'retur-supplier.index'],
     ]],
 
     ['kode' => 'laporan', 'nama' => 'Laporan', 'ikon' => 'bi-clipboard-data', 'anak' => [
