@@ -64,6 +64,7 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::get('opname/{opname}', [OpnameController::class, 'show'])->name('opname.show');
 
     Route::get('obat/cari', [PenerimaanController::class, 'cariObat'])->name('penerimaan.cari-obat');
+    Route::get('obat/list', [PenerimaanController::class, 'daftarObat'])->name('penerimaan.daftar-obat');
 
     Route::resource('obat-masuk', PenerimaanController::class)
         ->only(['index', 'create', 'store', 'show'])

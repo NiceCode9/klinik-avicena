@@ -6,10 +6,14 @@
 <tr>
     <td>
         <input type="hidden" name="detail[{{ $index }}][obat_id]" value="{{ $idObat }}" class="obat-id">
-        <input type="text" class="form-control form-control-sm cari-obat" autocomplete="off"
-            aria-label="Cari obat berdasarkan nama atau kode" placeholder="Ketik nama/kode obat"
-            value="{{ $obatTerpilih[$idObat] ?? '' }}">
-        <div class="list-group list-group-flush hasil-obat"></div>
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control cari-obat" readonly
+                aria-label="Obat terpilih" placeholder="Klik tombol cari untuk memilih obat"
+                value="{{ $obatTerpilih[$idObat] ?? '' }}">
+            <button type="button" class="btn btn-dark buka-list-obat" title="Cari obat">
+                <i class="bi bi-search"></i> Cari
+            </button>
+        </div>
     </td>
     <td>
         <input type="text" name="detail[{{ $index }}][nomor_bets]" maxlength="50"

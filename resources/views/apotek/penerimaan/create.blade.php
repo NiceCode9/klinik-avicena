@@ -126,6 +126,8 @@
             @include('apotek.penerimaan._baris', ['index' => '__INDEX__', 'baris' => []])
         </template>
     </form>
+
+    @include('apotek.penerimaan._modal-list-obat')
 @endsection
 
 @push('scripts')
@@ -133,68 +135,179 @@
         (function () {
             var tabel = document.querySelector('#tabel-detail tbody');
             var template = document.getElementById('template-detail');
-            var urlCari = @json(route('penerimaan.cari-obat'));
+            var modalEl = document.getElementById('modal-list-obat');
+            var LIST_URL = @json(route('penerimaan.daftar-obat'));
             var berikutnya = {{ max(array_keys($baris)) + 1 }};
 
-            function pasangPencarian(input) {
-                var sel = input.closest('td');
-                var hidden = sel.querySelector('.obat-id');
-                var hasil = sel.querySelector('.hasil-obat');
-                var timer = null;
+            var cacheListObat = {};
+            var targetBaris = null;
+            var targetHidden = null;
+            var targetTeks = null;
+            var listPage = 1;
+            var listPerPage = 10;
+            var listQ = '';
 
-                input.addEventListener('input', function () {
-                    hidden.value = '';
-                    clearTimeout(timer);
-                    var q = input.value.trim();
-                    if (q.length < 2) {
-                        hasil.innerHTML = '';
-                        return;
+            function instanceModal(el) {
+                return window.bootstrap && el ? bootstrap.Modal.getOrCreateInstance(el) : null;
+            }
+
+            function renderHalamanList(lastPage) {
+                var ul = document.getElementById('halaman-list-obat');
+                ul.innerHTML = '';
+
+                function buatItem(label, halaman, aktif, nonaktif) {
+                    var li = document.createElement('li');
+                    li.className = 'page-item' + (aktif ? ' active' : '') + (nonaktif ? ' disabled' : '');
+                    var tombol = document.createElement('button');
+                    tombol.type = 'button';
+                    tombol.className = 'page-link';
+                    tombol.textContent = label;
+                    tombol.dataset.halaman = halaman;
+                    li.appendChild(tombol);
+                    ul.appendChild(li);
+                }
+
+                buatItem('Previous', Math.max(1, listPage - 1), false, listPage <= 1);
+
+                var halamanSet = new Set([1, lastPage]);
+                for (var p = listPage - 2; p <= listPage + 2; p++) {
+                    if (p >= 1 && p <= lastPage) {
+                        halamanSet.add(p);
                     }
-                    timer = setTimeout(async function () {
-                        var res = await fetch(urlCari + '?q=' + encodeURIComponent(q), {
-                            headers: { Accept: 'application/json' },
-                        });
-                        if (!res.ok) return;
-                        var data = await res.json();
-                        hasil.innerHTML = '';
-                        data.forEach(function (item) {
-                            var tombol = document.createElement('button');
-                            tombol.type = 'button';
-                            tombol.className = 'list-group-item list-group-item-action py-1 small';
-                            tombol.textContent = item.kode + ' - ' + item.nama
-                                + (item.satuan ? ' (' + item.satuan.nama + ')' : '');
-                            tombol.addEventListener('click', function () {
-                                hidden.value = item.id;
-                                input.value = item.nama;
-                                hasil.innerHTML = '';
-                            });
-                            hasil.appendChild(tombol);
-                        });
-                    }, 300);
+                }
+
+                var sebelumnya = 0;
+                Array.from(halamanSet).sort(function (a, b) { return a - b; }).forEach(function (p) {
+                    if (p - sebelumnya > 1) {
+                        buatItem('...', listPage, false, true);
+                    }
+                    buatItem(String(p), p, p === listPage);
+                    sebelumnya = p;
                 });
 
-                input.addEventListener('blur', function () {
-                    setTimeout(function () { hasil.innerHTML = ''; }, 150);
-                });
+                buatItem('Next', Math.min(lastPage, listPage + 1), false, listPage >= lastPage);
             }
 
-            function siapkanBaris(scope) {
-                scope.querySelectorAll('.cari-obat').forEach(pasangPencarian);
+            async function muatListObat() {
+                var tbody = document.getElementById('daftar-list-obat');
+
+                try {
+                    var res = await fetch(LIST_URL + '?q=' + encodeURIComponent(listQ) + '&page=' + listPage + '&per_page=' + listPerPage, { headers: { Accept: 'application/json' } });
+                    if (!res.ok) {
+                        throw new Error('gagal');
+                    }
+                    var json = await res.json();
+                    tbody.innerHTML = '';
+
+                    if (json.data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Tidak ada obat yang cocok.</td></tr>';
+                    }
+
+                    json.data.forEach(function (row) {
+                        cacheListObat[row.id] = row;
+                        var tr = document.createElement('tr');
+                        [row.nama, row.jenis, row.zat_aktif, row.komposisi, row.stok_label].forEach(function (nilai) {
+                            var td = document.createElement('td');
+                            td.textContent = nilai ?? '';
+                            tr.appendChild(td);
+                        });
+                        var selAksi = document.createElement('td');
+                        var tombol = document.createElement('button');
+                        tombol.type = 'button';
+                        tombol.className = 'btn btn-sm btn-dark';
+                        tombol.title = 'Pilih obat ini';
+                        tombol.dataset.pilihObat = row.id;
+                        tombol.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5 6 12 13.5 4"/></svg>';
+                        selAksi.appendChild(tombol);
+                        tr.appendChild(selAksi);
+                        tbody.appendChild(tr);
+                    });
+
+                    var dari = json.total === 0 ? 0 : (listPage - 1) * listPerPage + 1;
+                    var sampai = Math.min(listPage * listPerPage, json.total);
+                    document.getElementById('info-list-obat').textContent = 'Showing ' + dari + ' to ' + sampai + ' of ' + json.total + ' entries';
+                    renderHalamanList(json.last_page);
+                } catch (e) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Daftar obat gagal dimuat.</td></tr>';
+                }
             }
 
-            siapkanBaris(tabel);
+            function pilihObat(row) {
+                cacheListObat[row.id] = row;
+                if (targetHidden) {
+                    targetHidden.value = row.id;
+                }
+                if (targetTeks) {
+                    targetTeks.value = row.nama;
+                }
+                instanceModal(modalEl)?.hide();
+                var bets = targetBaris?.querySelector('input[name*="[nomor_bets]"]');
+                bets?.focus();
+            }
+
+            modalEl?.addEventListener('shown.bs.modal', function () {
+                muatListObat();
+            });
+
+            var timerCari = null;
+            document.getElementById('list-cari')?.addEventListener('input', function (e) {
+                clearTimeout(timerCari);
+                timerCari = setTimeout(function () {
+                    listQ = e.target.value.trim();
+                    listPage = 1;
+                    muatListObat();
+                }, 300);
+            });
+
+            document.getElementById('list-tombol-cari')?.addEventListener('click', function () {
+                listQ = document.getElementById('list-cari').value.trim();
+                listPage = 1;
+                muatListObat();
+            });
+
+            document.getElementById('list-per-page')?.addEventListener('change', function (e) {
+                listPerPage = Number(e.target.value);
+                listPage = 1;
+                muatListObat();
+            });
+
+            document.getElementById('daftar-list-obat')?.addEventListener('click', function (e) {
+                var tombol = e.target.closest('[data-pilih-obat]');
+                if (tombol && cacheListObat[tombol.dataset.pilihObat]) {
+                    pilihObat(cacheListObat[tombol.dataset.pilihObat]);
+                }
+            });
+
+            document.getElementById('halaman-list-obat')?.addEventListener('click', function (e) {
+                var tombol = e.target.closest('[data-halaman]');
+                if (tombol && !tombol.parentElement.classList.contains('disabled')) {
+                    listPage = Number(tombol.dataset.halaman);
+                    muatListObat();
+                }
+            });
 
             document.getElementById('tambah-detail').addEventListener('click', function () {
                 var baris = template.content.cloneNode(true);
                 baris.querySelectorAll('input, select').forEach(function (input) {
                     input.name = input.name.replace('__INDEX__', berikutnya);
                 });
-                siapkanBaris(baris);
                 tabel.appendChild(baris);
                 berikutnya++;
             });
 
             tabel.addEventListener('click', function (event) {
+                var buka = event.target.closest('.buka-list-obat');
+                if (buka) {
+                    targetBaris = buka.closest('tr');
+                    targetHidden = targetBaris.querySelector('.obat-id');
+                    targetTeks = targetBaris.querySelector('.cari-obat');
+                    listQ = '';
+                    document.getElementById('list-cari').value = '';
+                    listPage = 1;
+                    instanceModal(modalEl)?.show();
+                    return;
+                }
+
                 var tombol = event.target.closest('.hapus-detail');
                 if (tombol) {
                     tombol.closest('tr').remove();

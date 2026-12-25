@@ -216,6 +216,41 @@ test('pencarian obat butuh izin tambah', function () {
         ->assertForbidden();
 });
 
+test('daftar obat penerimaan mencari zat aktif dan berpaginasi', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $satuan = Satuan::create(['nama' => 'Tablet']);
+    $paracetamol = obatCariUi('Paracetamol 500mg', 'OBT-PARA', $satuan);
+    $paracetamol->update(['zat_aktif' => 'Parasetamol']);
+
+    foreach (range(1, 10) as $i) {
+        obatCariUi(sprintf('Obat Tambahan %02d', $i), sprintf('OBT-TAM-%02d', $i), $satuan);
+    }
+
+    $this->actingAs($pengguna)
+        ->getJson(route('penerimaan.daftar-obat', ['q' => 'parasetamol']))
+        ->assertOk()
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.id', $paracetamol->id)
+        ->assertJsonPath('data.0.zat_aktif', 'Parasetamol')
+        ->assertJsonPath('data.0.jenis', 'Bebas')
+        ->assertJsonPath('data.0.stok_label', '0 Tablet');
+
+    $this->actingAs($pengguna)
+        ->getJson(route('penerimaan.daftar-obat', ['per_page' => 10, 'page' => 2]))
+        ->assertOk()
+        ->assertJsonPath('total', 11)
+        ->assertJsonPath('last_page', 2)
+        ->assertJsonCount(1, 'data');
+});
+
+test('daftar obat penerimaan butuh izin tambah', function () {
+    $pengguna = penggunaHanyaLihat('apotek.penerimaan');
+
+    $this->actingAs($pengguna)
+        ->getJson(route('penerimaan.daftar-obat'))
+        ->assertForbidden();
+});
+
 test('form obat masuk tidak memuat seluruh master obat', function () {
     $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
     $satuan = Satuan::create(['nama' => 'Tablet']);
@@ -224,7 +259,7 @@ test('form obat masuk tidak memuat seluruh master obat', function () {
 
     $this->actingAs($pengguna)->get(route('penerimaan.create'))
         ->assertOk()
-        ->assertSee('Ketik nama/kode obat')
+        ->assertSee('Klik tombol cari untuk memilih obat')
         ->assertDontSee('Paracetamol 500mg')
         ->assertDontSee('Amoxicillin 500mg');
 });
