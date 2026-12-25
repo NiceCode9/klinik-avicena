@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Apotek\PembayaranSupplier;
 use App\Models\Apotek\Penerimaan;
+use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
@@ -335,6 +337,54 @@ test('daftar penerimaan dapat dicari berdasarkan nomor faktur', function () {
         ->assertOk()
         ->assertSee('F-CARI-111')
         ->assertDontSee('F-LAIN-222');
+});
+
+test('pengguna berizin dapat mencatat dan membatalkan pembayaran supplier lewat form', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+    $metode = MetodeBayar::create(['nama' => 'Transfer Bank', 'aktif' => true]);
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)]));
+    $penerimaan = Penerimaan::sole();
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.bayar', $penerimaan), [
+            'tanggal_bayar' => today()->toDateString(),
+            'jumlah_bayar' => '5000',
+            'metode_bayar_id' => $metode->id,
+        ])
+        ->assertRedirect(route('penerimaan.show', $penerimaan));
+
+    expect(PembayaranSupplier::count())->toBe(1);
+
+    $pembayaran = PembayaranSupplier::sole();
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.pembayaran.batal', [$penerimaan, $pembayaran]), ['alasan' => 'Salah jumlah'])
+        ->assertRedirect(route('penerimaan.show', $penerimaan));
+
+    expect($pembayaran->refresh()->status)->toBe('batal');
+});
+
+test('pengguna hanya lihat tidak dapat mencatat pembayaran supplier', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+    $metode = MetodeBayar::create(['nama' => 'Transfer Bank', 'aktif' => true]);
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)]));
+    $penerimaan = Penerimaan::sole();
+
+    $this->actingAs(penggunaHanyaLihat('apotek.penerimaan'))
+        ->post(route('penerimaan.bayar', $penerimaan), [
+            'tanggal_bayar' => today()->toDateString(),
+            'jumlah_bayar' => '1000',
+            'metode_bayar_id' => $metode->id,
+        ])
+        ->assertForbidden();
+
+    expect(PembayaranSupplier::count())->toBe(0);
 });
 
 test('jumlah dengan lebih dari tiga desimal ditolak', function () {

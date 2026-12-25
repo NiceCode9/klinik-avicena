@@ -56,4 +56,31 @@ class Penerimaan extends ModelDasar
     {
         return $this->hasMany(PembayaranSupplier::class, 'penerimaan_id');
     }
+
+    public function sisaBayar(): string
+    {
+        $terbayar = $this->pembayaranSupplier()->where('status', 'aktif')->sum('jumlah_bayar') ?: '0';
+
+        return bcsub((string) $this->total, (string) $terbayar, 2);
+    }
+
+    public function statusBayar(): string
+    {
+        if (bccomp($this->sisaBayar(), '0', 2) === 0 && bccomp((string) $this->total, '0', 2) > 0) {
+            return 'lunas';
+        }
+
+        if ($this->pembayaranSupplier()->where('status', 'aktif')->exists()) {
+            return 'sebagian';
+        }
+
+        return 'belum_bayar';
+    }
+
+    public function jatuhTempoLewat(): bool
+    {
+        return $this->tanggal_jatuh_tempo !== null
+            && $this->tanggal_jatuh_tempo->lt(today())
+            && bccomp($this->sisaBayar(), '0', 2) > 0;
+    }
 }
