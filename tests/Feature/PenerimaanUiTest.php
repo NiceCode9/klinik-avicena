@@ -305,3 +305,32 @@ test('faktur tidak dapat dihapus', function () {
 
     expect(Penerimaan::count())->toBe(1);
 });
+
+test('tanggal terima sebelum tanggal faktur ditolak', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+    $data = dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)], [
+        'tanggal_faktur' => '2026-11-26',
+        'tanggal_terima' => '2026-11-25',
+    ]);
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.store'), $data)
+        ->assertSessionHasErrors('tanggal_terima');
+
+    expect(Penerimaan::count())->toBe(0);
+});
+
+test('jumlah dengan lebih dari tiga desimal ditolak', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+    $baris = barisPenerimaanUi($obat, ['jumlah' => '1.2345']);
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [$baris]))
+        ->assertSessionHasErrors('detail.0.jumlah');
+
+    expect(Penerimaan::count())->toBe(0);
+});

@@ -45,7 +45,7 @@ class PenerimaanController extends Controller implements HasMiddleware
             : collect();
 
         return view('apotek.penerimaan.create', [
-            'supplier' => Supplier::orderBy('nama')->get(),
+            'supplier' => Supplier::where('aktif', true)->orderBy('nama')->get(),
             'obatTerpilih' => Obat::whereIn('id', $idObat)->pluck('nama', 'id'),
         ]);
     }

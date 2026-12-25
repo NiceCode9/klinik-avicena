@@ -35,7 +35,11 @@ class PenerimaanService
             $supplierId = (int) $data['supplier_id'];
             $noFaktur = (string) $data['no_faktur'];
 
-            Supplier::whereKey($supplierId)->lockForUpdate()->firstOrFail();
+            $supplier = Supplier::whereKey($supplierId)->lockForUpdate()->firstOrFail();
+
+            if (! $supplier->aktif) {
+                throw new InvalidArgumentException("Supplier {$supplier->nama} tidak aktif dan tidak dapat menerima obat masuk.");
+            }
 
             if (Penerimaan::where('supplier_id', $supplierId)->where('no_faktur', $noFaktur)->where('status', 'aktif')->exists()) {
                 throw new InvalidArgumentException("Faktur {$noFaktur} sudah pernah diterima dari supplier ini.");
@@ -43,6 +47,27 @@ class PenerimaanService
 
             $ppn = $data['ppn_persen'] ?? null;
             $ppn = ($ppn === null || $ppn === '') ? null : (string) $ppn;
+
+            $siap = [];
+            $kunciBaris = [];
+
+            foreach ($data['detail'] as $baris) {
+                $obat = Obat::findOrFail((int) $baris['obat_id']);
+
+                if (! $obat->aktif) {
+                    throw new InvalidArgumentException("Obat {$obat->nama} tidak aktif dan tidak dapat diterima.");
+                }
+
+                $ed = $this->normalisasiEd($baris, (string) $data['tanggal_faktur'], $obat);
+                $kunci = $obat->id.'|'.trim((string) $baris['nomor_bets']).'|'.$ed;
+
+                if (isset($kunciBaris[$kunci])) {
+                    throw new InvalidArgumentException("Baris obat {$obat->nama} nomor bets {$baris['nomor_bets']} dengan kedaluwarsa {$ed} muncul lebih dari sekali dalam satu faktur.");
+                }
+
+                $kunciBaris[$kunci] = true;
+                $siap[] = ['obat' => $obat, 'ed' => $ed, 'baris' => $baris];
+            }
 
             $penerimaan = Penerimaan::create([
                 'no_faktur' => $noFaktur,
@@ -57,18 +82,15 @@ class PenerimaanService
 
             $subtotal = '0';
 
-            foreach ($data['detail'] as $baris) {
-                $obat = Obat::findOrFail((int) $baris['obat_id']);
-
-                if (Carbon::parse($baris['tanggal_kedaluwarsa'])->lt(today())) {
-                    throw new InvalidArgumentException("Tanggal kedaluwarsa {$obat->nama} tidak boleh di masa lalu.");
-                }
+            foreach ($siap as $item) {
+                $baris = $item['baris'];
+                $obat = $item['obat'];
 
                 $detail = PenerimaanDetail::create([
                     'penerimaan_id' => $penerimaan->id,
                     'obat_id' => $obat->id,
                     'nomor_bets' => $baris['nomor_bets'],
-                    'tanggal_kedaluwarsa' => $baris['tanggal_kedaluwarsa'],
+                    'tanggal_kedaluwarsa' => $item['ed'],
                     'jumlah' => $baris['jumlah'],
                     'harga_beli' => $baris['harga_beli'],
                 ]);
@@ -163,6 +185,31 @@ class PenerimaanService
 
             return $terkunci->refresh();
         }, 3);
+    }
+
+    /**
+     * @param  array<string, mixed>  $baris
+     */
+    private function normalisasiEd(array $baris, string $tanggalFaktur, Obat $obat): string
+    {
+        $mode = (string) ($baris['ed_mode'] ?? 'spesifik');
+
+        $ed = match ($mode) {
+            'bulan_tahun' => Carbon::create((int) $baris['ed_tahun'], (int) $baris['ed_bulan'], 1)->endOfMonth()->toDateString(),
+            'kosong' => Carbon::parse($tanggalFaktur)->addYears(5)->toDateString(),
+            'spesifik' => (string) ($baris['tanggal_kedaluwarsa'] ?? ''),
+            default => throw new InvalidArgumentException('Mode kedaluwarsa tidak dikenal.'),
+        };
+
+        if ($ed === '') {
+            throw new InvalidArgumentException("Tanggal kedaluwarsa {$obat->nama} wajib diisi.");
+        }
+
+        if (Carbon::parse($ed)->lt(today())) {
+            throw new InvalidArgumentException("Tanggal kedaluwarsa {$obat->nama} tidak boleh di masa lalu.");
+        }
+
+        return $ed;
     }
 
     private function faktor(string $persen): string

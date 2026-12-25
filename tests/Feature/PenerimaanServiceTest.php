@@ -330,3 +330,97 @@ test('retur supplier baru atas faktur batal ditolak', function () {
         'detail' => [['stok_batch_id' => $batchId, 'jumlah' => '1']],
     ], $oleh))->toThrow(InvalidArgumentException::class);
 });
+
+test('obat nonaktif ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan(ganti: ['aktif' => false]);
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat),
+    ]), $oleh))->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0)
+        ->and(StokBatch::count())->toBe(0);
+});
+
+test('supplier nonaktif ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma', 'aktif' => false]);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat),
+    ]), $oleh))->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});
+
+test('baris duplikat obat bets dan ED dalam satu faktur ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+    $sama = [
+        'nomor_bets' => 'B-DUP-1',
+        'tanggal_kedaluwarsa' => today()->addYear()->toDateString(),
+    ];
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, ganti: $sama),
+        barisPenerimaan($obat, ganti: $sama),
+    ]), $oleh))->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0)
+        ->and(StokBatch::count())->toBe(0);
+});
+
+test('ED mode bulan tahun tersimpan sebagai akhir bulan', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, ganti: ['ed_mode' => 'bulan_tahun', 'ed_bulan' => 2, 'ed_tahun' => 2028]),
+    ]), $oleh);
+
+    expect($penerimaan->penerimaanDetail->first()->tanggal_kedaluwarsa->toDateString())->toBe('2028-02-29')
+        ->and(StokBatch::sole()->tanggal_kedaluwarsa->toDateString())->toBe('2028-02-29');
+});
+
+test('ED bulan tahun bulan berjalan diterima', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, ganti: [
+            'ed_mode' => 'bulan_tahun',
+            'ed_bulan' => (int) now()->format('n'),
+            'ed_tahun' => (int) now()->format('Y'),
+        ]),
+    ]), $oleh);
+
+    expect(StokBatch::sole()->tanggal_kedaluwarsa->toDateString())->toBe(now()->endOfMonth()->toDateString());
+});
+
+test('ED kosong tersimpan lima tahun dari tanggal faktur', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $data = dataPenerimaan($supplier, [
+        barisPenerimaan($obat, ganti: ['ed_mode' => 'kosong']),
+    ], ['tanggal_faktur' => '2026-11-25', 'tanggal_terima' => '2026-11-26']);
+
+    app(PenerimaanService::class)->simpan($data, $oleh);
+
+    expect(StokBatch::sole()->tanggal_kedaluwarsa->toDateString())->toBe('2031-11-25');
+});
+
+test('ED bulan tahun yang sudah lewat seluruhnya ditolak', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, ganti: ['ed_mode' => 'bulan_tahun', 'ed_bulan' => 1, 'ed_tahun' => 2020]),
+    ]), $oleh))->toThrow(InvalidArgumentException::class)
+        ->and(Penerimaan::count())->toBe(0);
+});

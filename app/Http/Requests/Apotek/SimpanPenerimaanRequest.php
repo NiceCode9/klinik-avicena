@@ -20,15 +20,18 @@ class SimpanPenerimaanRequest extends FormRequest
             'no_faktur' => ['required', 'string', 'max:50'],
             'supplier_id' => ['required', 'integer', 'exists:mtr_supplier,id'],
             'tanggal_faktur' => ['required', 'date'],
-            'tanggal_terima' => ['required', 'date'],
-            'ppn_persen' => ['nullable', 'numeric', 'between:0,100'],
+            'tanggal_terima' => ['required', 'date', 'after_or_equal:tanggal_faktur'],
+            'ppn_persen' => ['nullable', 'numeric', 'between:0,100', 'regex:/^\d+(\.\d{1,2})?$/'],
             'catatan' => ['nullable', 'string', 'max:255'],
             'detail' => ['required', 'array', 'min:1'],
             'detail.*.obat_id' => ['required', 'integer', 'exists:mtr_obat,id'],
             'detail.*.nomor_bets' => ['required', 'string', 'max:50'],
-            'detail.*.tanggal_kedaluwarsa' => ['required', 'date'],
-            'detail.*.jumlah' => ['required', 'numeric', 'gt:0'],
-            'detail.*.harga_beli' => ['required', 'numeric', 'min:0'],
+            'detail.*.ed_mode' => ['nullable', 'in:spesifik,bulan_tahun,kosong'],
+            'detail.*.tanggal_kedaluwarsa' => ['nullable', 'date'],
+            'detail.*.ed_bulan' => ['nullable', 'integer', 'between:1,12'],
+            'detail.*.ed_tahun' => ['nullable', 'integer', 'digits:4'],
+            'detail.*.jumlah' => ['required', 'numeric', 'regex:/^\d+(\.\d{1,3})?$/', 'gt:0', 'max:999999999.999'],
+            'detail.*.harga_beli' => ['required', 'numeric', 'regex:/^\d+(\.\d{1,2})?$/', 'min:0', 'max:9999999999999.99'],
         ];
     }
 }
