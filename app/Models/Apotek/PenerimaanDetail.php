@@ -17,6 +17,8 @@ class PenerimaanDetail extends ModelDasar
             'tanggal_kedaluwarsa' => 'date',
             'jumlah' => 'decimal:3',
             'harga_beli' => 'decimal:2',
+            'diskon_persen' => 'decimal:2',
+            'diskon_rupiah' => 'decimal:2',
         ];
     }
 

@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\Apotek\MutasiStok;
+use App\Models\Apotek\PembayaranSupplier;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\PenerimaanDetail;
 use App\Models\Apotek\StokBatch;
+use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
@@ -177,4 +179,60 @@ test('penerimaan tidak menyimpan harga jual di batch', function () {
 
     expect(Schema::hasColumn('apt_stok_batch', 'harga_jual'))->toBeFalse()
         ->and(StokBatch::where('obat_id', $obat->id)->count())->toBe(1);
+});
+
+test('skema tagihan supplier tersimpan', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+    $metode = MetodeBayar::create(['nama' => 'Transfer Bank', 'aktif' => true]);
+
+    $penerimaan = Penerimaan::create([
+        'no_faktur' => 'F-TAGIHAN-1',
+        'supplier_id' => $supplier->id,
+        'tanggal_faktur' => '2026-11-25',
+        'tanggal_terima' => '2026-11-26',
+        'tanggal_jatuh_tempo' => '2026-12-25',
+        'no_po_sp' => 'PO-001',
+        'total' => '600827.64',
+        'diskon_faktur_rupiah' => '28251.67',
+        'materai' => '10000',
+        'koreksi' => '-5000',
+        'ppn_nominal' => '59045.98',
+        'penerima_id' => $oleh->id,
+    ]);
+
+    $detail = PenerimaanDetail::create([
+        'penerimaan_id' => $penerimaan->id,
+        'obat_id' => $obat->id,
+        'nomor_bets' => 'B-1',
+        'tanggal_kedaluwarsa' => '2028-01-31',
+        'jumlah' => '100',
+        'harga_beli' => '1000',
+        'diskon_persen' => '10.00',
+        'diskon_rupiah' => '10000',
+    ]);
+
+    $pembayaran = PembayaranSupplier::create([
+        'penerimaan_id' => $penerimaan->id,
+        'tanggal_bayar' => '2026-12-01',
+        'jumlah_bayar' => '100000',
+        'metode_bayar_id' => $metode->id,
+        'no_referensi' => 'TRX-1',
+        'dibayar_oleh' => $oleh->id,
+    ]);
+
+    expect($penerimaan->refresh()->tanggal_jatuh_tempo?->toDateString())->toBe('2026-12-25')
+        ->and($penerimaan->status)->toBe('aktif')
+        ->and($penerimaan->no_po_sp)->toBe('PO-001')
+        ->and($penerimaan->diskon_faktur_rupiah)->toBe('28251.67')
+        ->and($penerimaan->materai)->toBe('10000.00')
+        ->and($penerimaan->koreksi)->toBe('-5000.00')
+        ->and($penerimaan->ppn_nominal)->toBe('59045.98')
+        ->and($detail->refresh()->diskon_persen)->toBe('10.00')
+        ->and($detail->diskon_rupiah)->toBe('10000.00')
+        ->and($penerimaan->pembayaranSupplier)->toHaveCount(1)
+        ->and($pembayaran->status)->toBe('aktif')
+        ->and($pembayaran->metodeBayar->id)->toBe($metode->id)
+        ->and($pembayaran->dibayarOleh->id)->toBe($oleh->id);
 });
