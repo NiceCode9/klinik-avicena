@@ -84,6 +84,61 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
+                    <div class="col-md-2">
+                        <label for="no_po_sp" class="form-label">No. PO / SP</label>
+                        <input type="text" id="no_po_sp" name="no_po_sp" maxlength="50"
+                            class="form-control @error('no_po_sp') is-invalid @enderror" value="{{ old('no_po_sp') }}">
+                        @error('no_po_sp')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="col-md-2">
+                        <label for="tanggal_jatuh_tempo" class="form-label">Jatuh Tempo</label>
+                        <input type="date" id="tanggal_jatuh_tempo" name="tanggal_jatuh_tempo"
+                            class="form-control @error('tanggal_jatuh_tempo') is-invalid @enderror"
+                            value="{{ old('tanggal_jatuh_tempo') }}">
+                        @error('tanggal_jatuh_tempo')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="col-md-2">
+                        <label for="jatuh-tempo-hari" class="form-label">Jatuh Tempo (Hari)</label>
+                        <input type="number" min="0" id="jatuh-tempo-hari" class="form-control" placeholder="dari Tgl Faktur">
+                        <div class="form-text">Mengisi tanggal jatuh tempo otomatis.</div>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="diskon_faktur_mode" class="form-label">Diskon Faktur</label>
+                        <select id="diskon_faktur_mode" name="diskon_faktur_mode" class="form-select">
+                            <option value="" @selected(old('diskon_faktur_mode') === null || old('diskon_faktur_mode') === '')>Tanpa Diskon</option>
+                            <option value="persen" @selected(old('diskon_faktur_mode') === 'persen')>%</option>
+                            <option value="rupiah" @selected(old('diskon_faktur_mode') === 'rupiah')>Rupiah</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="diskon_faktur_value" class="form-label">Nilai Diskon Faktur</label>
+                        <input type="number" step="0.01" min="0" id="diskon_faktur_value" name="diskon_faktur_value"
+                            class="form-control @error('diskon_faktur_value') is-invalid @enderror" value="{{ old('diskon_faktur_value') }}">
+                        @error('diskon_faktur_value')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="col-md-2">
+                        <label for="materai" class="form-label">Materai (Rp)</label>
+                        <input type="number" step="0.01" min="0" id="materai" name="materai"
+                            class="form-control @error('materai') is-invalid @enderror" value="{{ old('materai') }}">
+                        @error('materai')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="col-md-2">
+                        <label for="koreksi" class="form-label">Koreksi (Rp)</label>
+                        <input type="number" step="0.01" id="koreksi" name="koreksi"
+                            class="form-control @error('koreksi') is-invalid @enderror" value="{{ old('koreksi') }}">
+                        @error('koreksi')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">Boleh negatif; menambah/mengurangi total tagihan.</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -97,9 +152,10 @@
                             <tr>
                                 <th>Obat</th>
                                 <th style="width:130px">No. Bets</th>
-                                <th style="width:160px">Kedaluwarsa</th>
+                                <th style="width:220px">Kedaluwarsa</th>
                                 <th style="width:110px">Jumlah</th>
                                 <th style="width:150px">HNA</th>
+                                <th style="width:190px">Diskon</th>
                                 <th style="width:50px"></th>
                             </tr>
                         </thead>
@@ -294,6 +350,51 @@
                 tabel.appendChild(baris);
                 berikutnya++;
             });
+
+            function terapkanModeEd(selectEl) {
+                var tr = selectEl.closest('tr');
+                if (!tr) {
+                    return;
+                }
+
+                var spesifik = tr.querySelector('.ed-spesifik');
+                var bulanan = tr.querySelector('.ed-bulanan');
+
+                if (spesifik) {
+                    spesifik.style.display = selectEl.value === 'spesifik' ? '' : 'none';
+                }
+
+                if (bulanan) {
+                    bulanan.style.display = selectEl.value === 'bulan_tahun' ? 'flex' : 'none';
+                }
+            }
+
+            tabel.addEventListener('change', function (event) {
+                if (event.target.classList.contains('ed-mode')) {
+                    terapkanModeEd(event.target);
+                }
+            });
+
+            tabel.querySelectorAll('.ed-mode').forEach(terapkanModeEd);
+
+            function hitungJatuhTempo() {
+                var hari = parseInt(document.getElementById('jatuh-tempo-hari').value, 10);
+                var tgl = document.getElementById('tanggal_faktur').value;
+
+                if (!hari || !tgl) {
+                    return;
+                }
+
+                var d = new Date(tgl + 'T00:00:00');
+                d.setDate(d.getDate() + hari);
+
+                var pad = function (n) { return String(n).padStart(2, '0'); };
+                document.getElementById('tanggal_jatuh_tempo').value =
+                    d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+            }
+
+            document.getElementById('jatuh-tempo-hari').addEventListener('change', hitungJatuhTempo);
+            document.getElementById('tanggal_faktur').addEventListener('change', hitungJatuhTempo);
 
             tabel.addEventListener('click', function (event) {
                 var buka = event.target.closest('.buka-list-obat');

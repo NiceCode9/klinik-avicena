@@ -387,6 +387,91 @@ test('pengguna hanya lihat tidak dapat mencatat pembayaran supplier', function (
     expect(PembayaranSupplier::count())->toBe(0);
 });
 
+test('faktur dengan field tagihan lengkap tersimpan lewat form', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+    $baris = barisPenerimaanUi($obat, [
+        'ed_mode' => 'bulan_tahun',
+        'ed_bulan' => '2',
+        'ed_tahun' => '2028',
+        'diskon_mode' => 'persen',
+        'diskon_value' => '10',
+    ]);
+
+    $this->actingAs($pengguna)
+        ->get(route('penerimaan.create'))
+        ->assertOk()
+        ->assertSee('Jatuh Tempo')
+        ->assertSee('Materai')
+        ->assertSee('Diskon');
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [$baris], [
+            'no_po_sp' => 'PO-9',
+            'tanggal_jatuh_tempo' => '2027-01-31',
+            'diskon_faktur_mode' => 'rupiah',
+            'diskon_faktur_value' => '1000',
+            'materai' => '10000',
+            'koreksi' => '-500',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $penerimaan = Penerimaan::sole();
+
+    expect($penerimaan->total)->toBe('17500.00')
+        ->and($penerimaan->no_po_sp)->toBe('PO-9')
+        ->and($penerimaan->tanggal_jatuh_tempo->toDateString())->toBe('2027-01-31')
+        ->and($penerimaan->diskon_faktur_rupiah)->toBe('1000.00')
+        ->and($penerimaan->penerimaanDetail->first()->tanggal_kedaluwarsa->toDateString())->toBe('2028-02-29')
+        ->and($penerimaan->penerimaanDetail->first()->diskon_rupiah)->toBe('1000.00');
+});
+
+test('diskon item melebihi baris tampil sebagai error form', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+    $baris = barisPenerimaanUi($obat, ['diskon_mode' => 'rupiah', 'diskon_value' => '999999']);
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [$baris]))
+        ->assertSessionHasErrors('penerimaan');
+
+    expect(Penerimaan::count())->toBe(0);
+});
+
+test('pengguna hanya lihat tidak dapat membatalkan penerimaan', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)]));
+    $penerimaan = Penerimaan::sole();
+
+    $this->actingAs(penggunaHanyaLihat('apotek.penerimaan'))
+        ->post(route('penerimaan.batal', $penerimaan), ['alasan' => 'Salah input'])
+        ->assertForbidden();
+
+    expect($penerimaan->refresh()->status)->toBe('aktif');
+});
+
+test('rincian menampilkan ringkasan tagihan supplier', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)], [
+        'tanggal_jatuh_tempo' => today()->addDays(30)->toDateString(),
+    ]));
+
+    $this->actingAs($pengguna)
+        ->get(route('penerimaan.show', Penerimaan::sole()))
+        ->assertOk()
+        ->assertSee('Sisa Tagihan')
+        ->assertSee(today()->addDays(30)->format('d-m-Y'))
+        ->assertSee('Belum Bayar');
+});
+
 test('jumlah dengan lebih dari tiga desimal ditolak', function () {
     $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
     $supplier = Supplier::create(['nama' => 'PT Farma']);

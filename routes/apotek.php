@@ -64,6 +64,7 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::post('opname/{opname}', [OpnameController::class, 'update'])->name('opname.update');
     Route::get('opname/{opname}', [OpnameController::class, 'show'])->name('opname.show');
 
+    Route::post('obat-masuk/{penerimaan}/batal', [PenerimaanController::class, 'batalkan'])->name('penerimaan.batal');
     Route::post('obat-masuk/{penerimaan}/bayar', [PembayaranSupplierController::class, 'store'])->name('penerimaan.bayar');
     Route::post('obat-masuk/{penerimaan}/pembayaran/{pembayaran}/batal', [PembayaranSupplierController::class, 'batalkan'])->name('penerimaan.pembayaran.batal');
 

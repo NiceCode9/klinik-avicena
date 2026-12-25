@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Apotek;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Apotek\BatalkanPenerimaanRequest;
 use App\Http\Requests\Apotek\SimpanPenerimaanRequest;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\StokBatch;
+use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
 use App\Models\Master\Supplier;
 use App\Services\Apotek\PenerimaanService;
@@ -24,6 +26,7 @@ class PenerimaanController extends Controller implements HasMiddleware
         return [
             new Middleware('izin:apotek.penerimaan,lihat', only: ['index', 'show']),
             new Middleware('izin:apotek.penerimaan,tambah', only: ['create', 'store', 'cariObat', 'daftarObat']),
+            new Middleware('izin:apotek.penerimaan,ubah', only: ['batalkan']),
         ];
     }
 
@@ -154,8 +157,26 @@ class PenerimaanController extends Controller implements HasMiddleware
             'supplier',
             'penerima',
             'penerimaanDetail.obat',
+            'pembayaranSupplier.metodeBayar',
+            'pembayaranSupplier.dibayarOleh',
         ]);
 
-        return view('apotek.penerimaan.show', compact('penerimaan'));
+        return view('apotek.penerimaan.show', [
+            'penerimaan' => $penerimaan,
+            'metodeBayar' => MetodeBayar::where('aktif', true)->orderBy('nama')->get(),
+        ]);
+    }
+
+    public function batalkan(BatalkanPenerimaanRequest $request, Penerimaan $penerimaan, PenerimaanService $layanan): RedirectResponse
+    {
+        try {
+            $layanan->batalkan($penerimaan, $request->user(), (string) $request->validated('alasan'));
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['penerimaan' => $e->getMessage()])->withInput();
+        }
+
+        return redirect()
+            ->route('penerimaan.show', $penerimaan)
+            ->with('sukses', 'Penerimaan berhasil dibatalkan.');
     }
 }
