@@ -37,7 +37,7 @@ Bukan tujuan tahap 1: varian/kemasan kecil-besar, workflow PO/pemesanan, QC/kara
   - `DPP = subtotal_gross − diskon_item − diskon_faktur`
   - `ppn_nominal = ppn_persen kosong ? 0 : DPP × ppn_persen/100` (ppn kosong berarti HNA sudah termasuk PPN, aturan lama tidak berubah)
   - `total = DPP + ppn_nominal + materai + koreksi`
-  - Contoh acuan: A 100 × Rp1.000 = Rp100.000, diskon item 10% = Rp10.000; B 10 × Rp50.000 = Rp500.000, diskon item Rp25.000; C 2,5 × Rp13,33 = Rp33,325 → Rp33,33, tanpa diskon. Subtotal gross Rp633.033,33; diskon item total Rp35.000; diskon faktur 5% × Rp598.033,33 = Rp29.901,67; DPP Rp568.131,66; PPN 11% = Rp62.494,48; materai Rp10.000; koreksi −Rp5.000; **total Rp635.626,14**.
+  - Contoh acuan: A 100 × Rp1.000 = Rp100.000, diskon item 10% = Rp10.000; B 10 × Rp50.000 = Rp500.000, diskon item Rp25.000; C 2,5 × Rp13,33 = Rp33,325 → Rp33,33, tanpa diskon. Subtotal gross Rp600.033,33; diskon item total Rp35.000; diskon faktur 5% × Rp565.033,33 = Rp28.251,67; DPP Rp536.781,66; PPN 11% = Rp59.045,98; materai Rp10.000; koreksi −Rp5.000; **total Rp600.827,64**.
 - Materai: input nominal Rupiah ≥ 0, default 0. Koreksi: input bertanda (boleh negatif), default 0, hanya masuk total — tidak masuk DPP dan tidak mengubah HNA. Total hasil akhir divalidasi ≥ 0.
 - Kolom snapshot disimpan di `apt_penerimaan`: `diskon_faktur_rupiah`, `materai`, `koreksi`, `ppn_nominal` (selain `total` yang sudah ada, kini berarti total tagihan). Di detail: `diskon_persen` (nullable, untuk tampilan) dan `diskon_rupiah`.
 
