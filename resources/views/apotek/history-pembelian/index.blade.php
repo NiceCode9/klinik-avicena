@@ -90,18 +90,22 @@
                                 <td>{{ $penerimaan->tanggal_jatuh_tempo?->format('d-m-Y') ?? '-' }}</td>
                                 <td class="text-end">{{ number_format((float) $penerimaan->sisa_bayar, 2, ',', '.') }}</td>
                                 <td>
-                                    @switch($penerimaan->status_bayar)
-                                        @case('sebagian')
-                                            <span class="badge text-bg-warning">Sebagian</span>
-                                            @break
-                                        @case('lunas')
-                                            <span class="badge text-bg-success">Lunas</span>
-                                            @break
-                                        @default
-                                            <span class="badge text-bg-secondary">Belum Bayar</span>
-                                    @endswitch
-                                    @if ($penerimaan->lewat_jatuh_tempo)
-                                        <span class="badge text-bg-danger">Lewat Jatuh Tempo</span>
+                                    @if ($penerimaan->status === 'batal')
+                                        <span class="text-muted">-</span>
+                                    @else
+                                        @switch($penerimaan->status_bayar)
+                                            @case('sebagian')
+                                                <span class="badge text-bg-warning">Sebagian</span>
+                                                @break
+                                            @case('lunas')
+                                                <span class="badge text-bg-success">Lunas</span>
+                                                @break
+                                            @default
+                                                <span class="badge text-bg-secondary">Belum Bayar</span>
+                                        @endswitch
+                                        @if ($penerimaan->lewat_jatuh_tempo)
+                                            <span class="badge text-bg-danger">Lewat Jatuh Tempo</span>
+                                        @endif
                                     @endif
                                 </td>
                                 <td class="text-end">

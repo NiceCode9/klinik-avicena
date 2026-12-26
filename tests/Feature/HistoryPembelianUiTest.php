@@ -78,6 +78,41 @@ test('saringan status pembayaran lunas menyembunyikan faktur belum bayar', funct
     expect($belum->exists)->toBeTrue();
 });
 
+test('faktur batal tidak menampilkan label status bayar menyesatkan', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.history_pembelian']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $penerimaan = buatFakturHistoryUi($supplier, $pengguna, 'F-HIST-BATAL');
+
+    app(PenerimaanService::class)->batalkan($penerimaan, $pengguna, 'Salah input');
+
+    $response = $this->actingAs($pengguna)->get(route('history-pembelian.index'));
+
+    $response->assertOk()->assertSee('Batal');
+    expect(substr_count($response->getContent(), 'Belum Bayar'))->toBe(1);
+});
+
+test('pagination dua puluh per halaman pada saringan semua', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.history_pembelian']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+
+    foreach (range(1, 21) as $i) {
+        buatFakturHistoryUi($supplier, $pengguna, sprintf('F-PAGE-%02d', $i));
+    }
+
+    $this->actingAs($pengguna)
+        ->get(route('history-pembelian.index'))
+        ->assertOk()
+        ->assertSee('F-PAGE-21')
+        ->assertSee('F-PAGE-02')
+        ->assertDontSee('F-PAGE-01');
+
+    $this->actingAs($pengguna)
+        ->get(route('history-pembelian.index', ['page' => 2]))
+        ->assertOk()
+        ->assertSee('F-PAGE-01')
+        ->assertDontSee('F-PAGE-21');
+});
+
 test('pengguna tanpa izin history mendapat 403', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor']))
         ->get(route('history-pembelian.index'))

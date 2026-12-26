@@ -57,11 +57,27 @@ class Penerimaan extends ModelDasar
         return $this->hasMany(PembayaranSupplier::class, 'penerimaan_id');
     }
 
+    private ?string $sisaBayarCache = null;
+
+    private ?string $kreditReturCache = null;
+
+    public function refresh()
+    {
+        $this->sisaBayarCache = null;
+        $this->kreditReturCache = null;
+
+        return parent::refresh();
+    }
+
     public function sisaBayar(): string
     {
+        if ($this->sisaBayarCache !== null) {
+            return $this->sisaBayarCache;
+        }
+
         $terbayar = $this->pembayaranSupplier()->where('status', 'aktif')->sum('jumlah_bayar') ?: '0';
 
-        return bcsub(bcsub((string) $this->total, (string) $terbayar, 2), $this->kreditRetur(), 2);
+        return $this->sisaBayarCache = bcsub(bcsub((string) $this->total, (string) $terbayar, 2), $this->kreditRetur(), 2);
     }
 
     public function statusBayar(): string
@@ -80,7 +96,7 @@ class Penerimaan extends ModelDasar
     /** Total kredit dari retur yang sudah diterima supplier (D59 lanjutan). */
     public function kreditRetur(): string
     {
-        return $this->hitungKredit(null);
+        return $this->kreditReturCache ??= $this->hitungKredit(null);
     }
 
     /** Bagian kredit yang disumbangkan satu retur, dengan cap agregat yang sama. */

@@ -68,7 +68,14 @@ test('saring berdasarkan nomor faktur, supplier, dan supplier terhapus', functio
 
     $supplierA->delete();
 
-    expect(daftarHistory(['supplier_id' => $supplierA->id]))->toBe(['F-HIST-1']);
+    expect(daftarHistory(['supplier_id' => $supplierA->id]))->toBe(['F-HIST-1'])
+        ->and(app(HistoryPembelianService::class)->daftar([
+            'cari' => null,
+            'supplier_id' => $supplierA->id,
+            'dari' => null,
+            'sampai' => null,
+            'status_pembayaran' => 'semua',
+        ])->first()->supplier?->nama)->toBe($supplierA->nama);
 });
 
 test('rentang tanggal faktur inklusif dan urutan terbaru dulu', function () {

@@ -30,16 +30,21 @@ class HistoryPembelianController extends Controller implements HasMiddleware
             'status_pembayaran' => $request->validated('status_pembayaran') ?? 'semua',
         ];
 
-        $semua = $layanan->daftar($filter);
-        $halaman = max(1, (int) $request->query('page', 1));
+        if ($filter['status_pembayaran'] === 'semua') {
+            $data = $layanan->queryDasar($filter)->paginate(20);
+            $data->setCollection($layanan->tempelAtribut($data->getCollection()));
+        } else {
+            $semua = $layanan->daftar($filter);
+            $halaman = max(1, (int) $request->query('page', 1));
 
-        $data = new LengthAwarePaginator(
-            $semua->slice(($halaman - 1) * 20, 20)->values(),
-            $semua->count(),
-            20,
-            $halaman,
-            ['path' => $request->url()],
-        );
+            $data = new LengthAwarePaginator(
+                $semua->slice(($halaman - 1) * 20, 20)->values(),
+                $semua->count(),
+                20,
+                $halaman,
+                ['path' => $request->url()],
+            );
+        }
 
         return view('apotek.history-pembelian.index', [
             'data' => $data->withQueryString(),
