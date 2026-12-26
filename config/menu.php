@@ -45,6 +45,7 @@ return [
     ['kode' => 'pembelian', 'nama' => 'Pembelian', 'ikon' => 'bi-cart3', 'anak' => [
         ['kode' => 'apotek.penerimaan',     'nama' => 'Obat Masuk',             'rute' => 'penerimaan.index'],
         ['kode' => 'apotek.history_pembelian', 'nama' => 'History Pembelian',   'rute' => 'history-pembelian.index'],
+        ['kode' => 'apotek.jatuh_tempo',    'nama' => 'Jatuh Tempo',       'rute' => 'jatuh-tempo.index'],
         ['kode' => 'apotek.retur_supplier', 'nama' => 'Retur ke Supplier',      'rute' => 'retur-supplier.index'],
     ]],
 
