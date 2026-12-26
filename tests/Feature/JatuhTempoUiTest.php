@@ -80,6 +80,17 @@ test('tampilan sudah dilunasi menampilkan tulisan sudah dilunasi', function () {
         ->assertSee('Sudah Dilunasi');
 });
 
+test('faktur lewat tempo menampilkan badge Lewat Jatuh Tempo di kolom status', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.jatuh_tempo']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    buatFakturTempoUi($supplier, $pengguna, 'F-TEMPO-LEWAT', today()->subDay()->toDateString());
+
+    $this->actingAs($pengguna)
+        ->get(route('jatuh-tempo.index'))
+        ->assertOk()
+        ->assertSee('Lewat Jatuh Tempo');
+});
+
 test('pengguna tanpa izin jatuh tempo mendapat 403', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor']))
         ->get(route('jatuh-tempo.index'))

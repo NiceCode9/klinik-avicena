@@ -89,6 +89,9 @@
                                         @default
                                             <span class="badge text-bg-secondary">Belum Bayar</span>
                                     @endswitch
+                                    @if ($penerimaan->lewat_jatuh_tempo)
+                                        <span class="badge text-bg-danger">Lewat Jatuh Tempo</span>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="badge text-bg-{{ $penerimaan->kelas_pemberitahuan }}">{{ $penerimaan->pemberitahuan }}</span>
