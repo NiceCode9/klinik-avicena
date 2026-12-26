@@ -74,6 +74,12 @@
                     <div class="text-muted small">Petugas</div>
                     <div class="fw-semibold">{{ $retur->petugas?->nama ?? '-' }}</div>
                 </div>
+                @if ($retur->status === 'diterima_supplier')
+                    <div class="col-md-4">
+                        <div class="text-muted small">Kredit Tagihan</div>
+                        <div class="fw-semibold">Rp {{ number_format((float) $retur->totalKredit(), 2, ',', '.') }}</div>
+                    </div>
+                @endif
                 @if ($retur->catatan)
                     <div class="col-md-8">
                         <div class="text-muted small">Catatan</div>

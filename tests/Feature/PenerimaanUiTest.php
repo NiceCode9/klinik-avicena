@@ -2,12 +2,14 @@
 
 use App\Models\Apotek\PembayaranSupplier;
 use App\Models\Apotek\Penerimaan;
+use App\Models\Apotek\StokBatch;
 use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
 use App\Models\Sys\Peran;
 use App\Models\User;
+use App\Services\Apotek\ReturSupplierService;
 use Database\Seeders\DataAwalSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -524,6 +526,31 @@ test('form bayar sembunyi saat tagihan lunas dan batal pembayaran terlarang bagi
         ->get(route('penerimaan.show', $penerimaan))
         ->assertOk()
         ->assertDontSee('Catat Pembayaran');
+});
+
+test('rincian faktur menampilkan kredit retur supplier', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)]));
+    $penerimaan = Penerimaan::sole();
+    $batch = StokBatch::sole();
+
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '10']],
+    ], $pengguna);
+    app(ReturSupplierService::class)->kirim($retur, $pengguna);
+    app(ReturSupplierService::class)->terima($retur, $pengguna);
+
+    $this->actingAs($pengguna)
+        ->get(route('penerimaan.show', $penerimaan))
+        ->assertOk()
+        ->assertSee('Kredit Retur Supplier')
+        ->assertSee('10.000,00');
 });
 
 test('jumlah dengan lebih dari tiga desimal ditolak', function () {

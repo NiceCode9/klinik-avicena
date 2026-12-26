@@ -60,6 +60,28 @@ function buatBatchReturUi(Penerimaan $penerimaan, Obat $obat, string $jumlah, ?s
     return app(StokService::class)->tambahBatch($detail);
 }
 
+test('rincian retur diterima menampilkan kredit tagihan', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
+    $penerimaan = buatPenerimaanReturUi();
+    $obat = buatObatReturUi();
+    $batch = buatBatchReturUi($penerimaan, $obat, '10');
+
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '4']],
+    ], $apoteker);
+    app(ReturSupplierService::class)->kirim($retur, $apoteker);
+    app(ReturSupplierService::class)->terima($retur, $apoteker);
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-supplier.show', $retur))
+        ->assertOk()
+        ->assertSee('Kredit Tagihan')
+        ->assertSee('40.000,00');
+});
+
 test('daftar faktur pada form retur hanya memuat faktur aktif', function () {
     $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
     $aktif = buatPenerimaanReturUi();

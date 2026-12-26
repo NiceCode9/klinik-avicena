@@ -20,7 +20,7 @@
 
     @php
         $sisaBayar = $penerimaan->sisaBayar();
-        $terbayar = bcsub((string) $penerimaan->total, $sisaBayar, 2);
+        $terbayar = bcadd((string) $penerimaan->pembayaranSupplier->where('status', 'aktif')->sum('jumlah_bayar'), '0', 2);
         $labelBayar = ['belum_bayar' => 'Belum Bayar', 'sebagian' => 'Sebagian', 'lunas' => 'Lunas'][$penerimaan->statusBayar()] ?? '-';
     @endphp
 
@@ -85,17 +85,21 @@
             @endif
 
             <div class="row g-3">
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <div class="text-muted small">Jatuh Tempo</div>
                     <div>{{ $penerimaan->tanggal_jatuh_tempo?->format('d-m-Y') ?? '-' }}</div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <div class="text-muted small">Total Tagihan</div>
                     <div>Rp {{ number_format((float) $penerimaan->total, 2, ',', '.') }}</div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <div class="text-muted small">Terbayar</div>
                     <div>Rp {{ number_format((float) $terbayar, 2, ',', '.') }}</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Kredit Retur Supplier</div>
+                    <div>Rp {{ number_format((float) $penerimaan->kreditRetur(), 2, ',', '.') }}</div>
                 </div>
                 <div class="col-md-3">
                     <div class="text-muted small">Sisa Tagihan</div>
