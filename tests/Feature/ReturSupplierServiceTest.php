@@ -71,6 +71,24 @@ function dataRetur(Penerimaan $penerimaan, array $detail, array $ganti = []): ar
     ];
 }
 
+test('kirim retur atas faktur batal ditolak', function () {
+    $user = User::factory()->create();
+    $penerimaan = buatPenerimaanRetur();
+    $obat = buatObatRetur();
+    $batch = buatBatchRetur($penerimaan, $obat, '10');
+
+    $retur = app(ReturSupplierService::class)->simpan(dataRetur($penerimaan, [
+        ['stok_batch_id' => $batch->id, 'jumlah' => '3'],
+    ]), $user);
+
+    $penerimaan->update(['status' => 'batal']);
+
+    expect(fn () => app(ReturSupplierService::class)->kirim($retur, $user))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($retur->refresh()->status)->toBe('draf')
+        ->and((float) $batch->fresh()->jumlah_sisa)->toBe(10.0);
+});
+
 test('simpan membuat draf tanpa memotong stok dan mencatat nomor serta detail', function () {
     $user = User::factory()->create();
     $penerimaan = buatPenerimaanRetur();

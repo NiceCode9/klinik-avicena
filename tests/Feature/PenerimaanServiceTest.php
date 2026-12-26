@@ -4,6 +4,8 @@ use App\Models\Apotek\MutasiStok;
 use App\Models\Apotek\PembayaranSupplier;
 use App\Models\Apotek\Penerimaan;
 use App\Models\Apotek\PenerimaanDetail;
+use App\Models\Apotek\ReturPasien;
+use App\Models\Apotek\ReturPasienDetail;
 use App\Models\Apotek\StokBatch;
 use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
@@ -537,6 +539,84 @@ test('nilai diskon faktur tanpa mode ditolak', function () {
     ], ['diskon_faktur_value' => '1000']), $oleh))
         ->toThrow(InvalidArgumentException::class)
         ->and(Penerimaan::count())->toBe(0);
+});
+
+test('ED mode bulan tahun tanpa bulan dan tahun ditolak dengan pesan wajib diisi', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    expect(fn () => app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, ganti: ['ed_mode' => 'bulan_tahun']),
+    ]), $oleh))->toThrow(InvalidArgumentException::class, 'wajib diisi')
+        ->and(Penerimaan::count())->toBe(0);
+});
+
+test('opname final memblokir pembatalan faktur', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ]), $oleh);
+
+    $opname = app(OpnameService::class)->simpan(['tanggal' => today()->toDateString()], $oleh);
+    app(OpnameService::class)->finalkan($opname, $oleh);
+
+    expect(fn () => app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($penerimaan->refresh()->status)->toBe('aktif');
+});
+
+test('retur supplier draf memblokir pembatalan faktur', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ]), $oleh);
+
+    app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => StokBatch::sole()->id, 'jumlah' => '2']],
+    ], $oleh);
+
+    expect(fn () => app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(StokBatch::sole()->jumlah_sisa)->toBe('10.000')
+        ->and($penerimaan->refresh()->status)->toBe('aktif');
+});
+
+test('referensi retur pasien memblokir pembatalan faktur walau sisa penuh', function () {
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatPenerimaan();
+    $oleh = User::factory()->create();
+
+    $penerimaan = app(PenerimaanService::class)->simpan(dataPenerimaan($supplier, [
+        barisPenerimaan($obat, '10', '1000'),
+    ]), $oleh);
+    $batch = StokBatch::sole();
+
+    $retur = ReturPasien::create([
+        'no_retur' => 'RP-UJI-1',
+        'alasan' => 'Obat dikembalikan utuh',
+        'tanggal' => today()->toDateString(),
+    ]);
+    ReturPasienDetail::create([
+        'retur_id' => $retur->id,
+        'obat_id' => $obat->id,
+        'stok_batch_id' => $batch->id,
+        'jumlah' => '2',
+        'nilai_kembali' => '2000',
+    ]);
+
+    expect(fn () => app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($batch->fresh()->jumlah_sisa)->toBe('10.000');
 });
 
 test('ED bulan tahun yang sudah lewat seluruhnya ditolak', function () {

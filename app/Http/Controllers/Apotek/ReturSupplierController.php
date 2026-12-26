@@ -59,6 +59,7 @@ class ReturSupplierController extends Controller implements HasMiddleware
         }
 
         $daftarPenerimaan = Penerimaan::with(['supplier' => fn ($query) => $query->withTrashed()])
+            ->where('status', 'aktif')
             ->when($q !== '', fn ($query) => $query->where(function ($b) use ($q) {
                 $b->where('no_faktur', 'like', '%'.$q.'%')
                     ->orWhereHas('supplier', fn ($s) => $s->withTrashed()->where('nama', 'like', '%'.$q.'%'));

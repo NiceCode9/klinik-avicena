@@ -60,6 +60,19 @@ function buatBatchReturUi(Penerimaan $penerimaan, Obat $obat, string $jumlah, ?s
     return app(StokService::class)->tambahBatch($detail);
 }
 
+test('daftar faktur pada form retur hanya memuat faktur aktif', function () {
+    $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
+    $aktif = buatPenerimaanReturUi();
+    $batal = buatPenerimaanReturUi();
+    $batal->update(['status' => 'batal']);
+
+    $this->actingAs($apoteker)
+        ->get(route('retur-supplier.create'))
+        ->assertOk()
+        ->assertSee($aktif->no_faktur)
+        ->assertDontSee($batal->no_faktur);
+});
+
 test('apoteker dapat membuka daftar, form, dan memilih faktur', function () {
     $apoteker = penggunaDenganIzin(['dasbor', 'apotek.retur_supplier']);
     $penerimaan = buatPenerimaanReturUi();

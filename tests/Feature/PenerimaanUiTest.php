@@ -499,6 +499,33 @@ test('faktur batal tampil berlabel Batal di rincian dan daftar', function () {
         ->assertSee('Batal');
 });
 
+test('form bayar sembunyi saat tagihan lunas dan batal pembayaran terlarang bagi hanya lihat', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $obat = buatObatUi();
+    $metode = MetodeBayar::create(['nama' => 'Transfer Bank', 'aktif' => true]);
+
+    $this->actingAs($pengguna)->post(route('penerimaan.store'), dataPenerimaanUi($supplier, [barisPenerimaanUi($obat)]));
+    $penerimaan = Penerimaan::sole();
+
+    $this->actingAs($pengguna)
+        ->post(route('penerimaan.bayar', $penerimaan), [
+            'tanggal_bayar' => today()->toDateString(),
+            'jumlah_bayar' => '10000',
+            'metode_bayar_id' => $metode->id,
+        ]);
+    $pembayaran = PembayaranSupplier::sole();
+
+    $this->actingAs(penggunaHanyaLihat('apotek.penerimaan'))
+        ->post(route('penerimaan.pembayaran.batal', [$penerimaan, $pembayaran]), ['alasan' => 'Salah'])
+        ->assertForbidden();
+
+    $this->actingAs($pengguna)
+        ->get(route('penerimaan.show', $penerimaan))
+        ->assertOk()
+        ->assertDontSee('Catat Pembayaran');
+});
+
 test('jumlah dengan lebih dari tiga desimal ditolak', function () {
     $pengguna = penggunaDenganIzin(['dasbor', 'apotek.penerimaan']);
     $supplier = Supplier::create(['nama' => 'PT Farma']);

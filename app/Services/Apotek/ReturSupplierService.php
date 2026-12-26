@@ -23,7 +23,7 @@ class ReturSupplierService
     public function simpan(array $data, User $oleh): ReturSupplier
     {
         return DB::transaction(function () use ($data, $oleh) {
-            $penerimaan = Penerimaan::findOrFail($data['penerimaan_id']);
+            $penerimaan = Penerimaan::whereKey($data['penerimaan_id'])->lockForUpdate()->firstOrFail();
 
             if ($penerimaan->status === 'batal') {
                 throw new InvalidArgumentException('Faktur asal berstatus batal dan tidak dapat diretur.');
@@ -74,7 +74,7 @@ class ReturSupplierService
                 throw new InvalidArgumentException('Faktur asal retur tidak dapat diubah.');
             }
 
-            $penerimaan = Penerimaan::findOrFail($terkunci->penerimaan_id);
+            $penerimaan = Penerimaan::whereKey($terkunci->penerimaan_id)->lockForUpdate()->firstOrFail();
 
             if ($penerimaan->status === 'batal') {
                 throw new InvalidArgumentException('Faktur asal berstatus batal dan tidak dapat diretur.');
@@ -111,6 +111,12 @@ class ReturSupplierService
         return DB::transaction(function () use ($retur, $oleh) {
             $terkunci = ReturSupplier::whereKey($retur->id)->lockForUpdate()->firstOrFail();
             $this->pastikanStatus($terkunci, 'draf', 'dikirim');
+
+            $penerimaan = Penerimaan::whereKey($terkunci->penerimaan_id)->lockForUpdate()->firstOrFail();
+
+            if ($penerimaan->status === 'batal') {
+                throw new InvalidArgumentException('Faktur asal berstatus batal dan retur tidak dapat dikirim.');
+            }
 
             $detail = $terkunci->returSupplierDetail()->with('stokBatch.obat')->get();
 

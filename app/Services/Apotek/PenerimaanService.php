@@ -240,7 +240,7 @@ class PenerimaanService
         $mode = (string) ($baris['ed_mode'] ?? 'spesifik');
 
         $ed = match ($mode) {
-            'bulan_tahun' => Carbon::create((int) $baris['ed_tahun'], (int) $baris['ed_bulan'], 1)->endOfMonth()->toDateString(),
+            'bulan_tahun' => $this->edAkhirBulan($baris, $obat),
             'kosong' => Carbon::parse($tanggalFaktur)->addYears(5)->toDateString(),
             'spesifik' => (string) ($baris['tanggal_kedaluwarsa'] ?? ''),
             default => throw new InvalidArgumentException('Mode kedaluwarsa tidak dikenal.'),
@@ -255,6 +255,25 @@ class PenerimaanService
         }
 
         return $ed;
+    }
+
+    /**
+     * @param  array<string, mixed>  $baris
+     */
+    private function edAkhirBulan(array $baris, Obat $obat): string
+    {
+        $bulan = $baris['ed_bulan'] ?? null;
+        $tahun = $baris['ed_tahun'] ?? null;
+
+        if ($bulan === null || $bulan === '' || $tahun === null || $tahun === '') {
+            throw new InvalidArgumentException("Bulan dan tahun kedaluwarsa obat {$obat->nama} wajib diisi.");
+        }
+
+        if ((int) $bulan < 1 || (int) $bulan > 12) {
+            throw new InvalidArgumentException("Bulan kedaluwarsa obat {$obat->nama} tidak valid.");
+        }
+
+        return Carbon::create((int) $tahun, (int) $bulan, 1)->endOfMonth()->toDateString();
     }
 
     private function bulat(string $nilai): string

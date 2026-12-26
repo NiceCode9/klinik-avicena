@@ -381,7 +381,7 @@
                 var hari = parseInt(document.getElementById('jatuh-tempo-hari').value, 10);
                 var tgl = document.getElementById('tanggal_faktur').value;
 
-                if (!hari || !tgl) {
+                if (isNaN(hari) || !tgl) {
                     return;
                 }
 

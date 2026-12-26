@@ -57,7 +57,7 @@
                 </div>
                 <div class="col-md-4">
                     <div class="text-muted small">Total</div>
-                    <div class="fs-5">Rp {{ number_format($penerimaan->total, 0, ',', '.') }}</div>
+                    <div class="fs-5">Rp {{ number_format((float) $penerimaan->total, 2, ',', '.') }}</div>
                 </div>
             </div>
         </div>
@@ -104,6 +104,7 @@
             </div>
 
             @if ($penerimaan->status === 'aktif')
+                @if (bccomp($sisaBayar, '0', 2) > 0)
                 @izin('apotek.penerimaan', 'tambah')
                     <form method="post" action="{{ route('penerimaan.bayar', $penerimaan) }}" class="border-top mt-3 pt-3">
                         @csrf
@@ -139,6 +140,7 @@
                         </div>
                     </form>
                 @endizin
+                @endif
 
                 @if ($penerimaan->pembayaranSupplier->isNotEmpty())
                     <div class="table-responsive mt-3">
