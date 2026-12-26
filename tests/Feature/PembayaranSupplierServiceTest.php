@@ -2,6 +2,8 @@
 
 use App\Models\Apotek\PembayaranSupplier;
 use App\Models\Apotek\Penerimaan;
+use App\Models\Apotek\ReturSupplier;
+use App\Models\Apotek\StokBatch;
 use App\Models\Master\MetodeBayar;
 use App\Models\Master\Obat;
 use App\Models\Master\Satuan;
@@ -9,6 +11,7 @@ use App\Models\Master\Supplier;
 use App\Models\User;
 use App\Services\Apotek\PembayaranSupplierService;
 use App\Services\Apotek\PenerimaanService;
+use App\Services\Apotek\ReturSupplierService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -133,6 +136,149 @@ test('faktur lewat jatuh tempo terdeteksi sampai lunas', function () {
 
     expect($penerimaan->refresh()->jatuhTempoLewat())->toBeFalse()
         ->and($penerimaan->statusBayar())->toBe('lunas');
+});
+
+function buatFakturDiskonKredit(): array
+{
+    $supplier = Supplier::create(['nama' => 'PT Farma']);
+    $satuan = Satuan::create(['nama' => 'Tablet '.fake()->unique()->numerify('###')]);
+    $buatObat = fn () => Obat::create([
+        'kode' => 'OBT-'.fake()->unique()->numerify('#####'),
+        'nama' => 'Obat '.fake()->unique()->numerify('#####'),
+        'satuan_id' => $satuan->id,
+        'golongan' => 'bebas',
+    ]);
+    $obatA = $buatObat();
+    $obatB = $buatObat();
+    $oleh = User::factory()->create();
+    $metode = MetodeBayar::create(['nama' => 'Transfer Bank', 'aktif' => true]);
+
+    $penerimaan = app(PenerimaanService::class)->simpan([
+        'no_faktur' => 'F-KREDIT-1',
+        'supplier_id' => $supplier->id,
+        'tanggal_faktur' => '2026-11-25',
+        'tanggal_terima' => '2026-11-26',
+        'ppn_persen' => '11',
+        'diskon_faktur_mode' => 'persen',
+        'diskon_faktur_value' => '5',
+        'detail' => [
+            [
+                'obat_id' => $obatA->id,
+                'nomor_bets' => 'B-A',
+                'tanggal_kedaluwarsa' => today()->addYear()->toDateString(),
+                'jumlah' => '100',
+                'harga_beli' => '1000',
+                'diskon_mode' => 'persen',
+                'diskon_value' => '10',
+            ],
+            [
+                'obat_id' => $obatB->id,
+                'nomor_bets' => 'B-B',
+                'tanggal_kedaluwarsa' => today()->addYear()->toDateString(),
+                'jumlah' => '10',
+                'harga_beli' => '50000',
+                'diskon_mode' => 'rupiah',
+                'diskon_value' => '25000',
+            ],
+        ],
+    ], $oleh);
+
+    $batchA = StokBatch::where('obat_id', $obatA->id)->sole();
+    $batchB = StokBatch::where('obat_id', $obatB->id)->sole();
+
+    return [$penerimaan, $oleh, $metode, $batchA, $batchB];
+}
+
+function buatReturSupplier(Penerimaan $penerimaan, array $detail, User $oleh, bool $sampaiDiterima = true): ReturSupplier
+{
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => $detail,
+    ], $oleh);
+
+    app(ReturSupplierService::class)->kirim($retur, $oleh);
+
+    if ($sampaiDiterima) {
+        app(ReturSupplierService::class)->terima($retur, $oleh);
+    }
+
+    return $retur->refresh();
+}
+
+test('kredit retur parsial mengurangi sisa hanya setelah diterima supplier', function () {
+    [$penerimaan, $oleh, $metode, $batchA] = buatFakturDiskonKredit();
+
+    expect($penerimaan->total)->toBe('595792.50');
+
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $penerimaan->id,
+        'alasan' => 'rusak',
+        'tanggal' => today()->toDateString(),
+        'detail' => [['stok_batch_id' => $batchA->id, 'jumlah' => '10']],
+    ], $oleh);
+    app(ReturSupplierService::class)->kirim($retur, $oleh);
+
+    expect($penerimaan->refresh()->kreditRetur())->toBe('0.00')
+        ->and($penerimaan->sisaBayar())->toBe('595792.50');
+
+    app(ReturSupplierService::class)->terima($retur, $oleh);
+
+    expect($penerimaan->refresh()->kreditRetur())->toBe('9490.50')
+        ->and($penerimaan->sisaBayar())->toBe('586302.00')
+        ->and($penerimaan->statusBayar())->toBe('sebagian')
+        ->and($retur->refresh()->totalKredit())->toBe('9490.50');
+});
+
+test('retur yang dibatalkan dari dikirim tidak mengurangi sisa', function () {
+    [$penerimaan, $oleh, $metode, $batchA] = buatFakturDiskonKredit();
+
+    $retur = buatReturSupplier($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '10'],
+    ], $oleh, sampaiDiterima: false);
+
+    app(ReturSupplierService::class)->batal($retur, $oleh);
+
+    expect($penerimaan->refresh()->kreditRetur())->toBe('0.00')
+        ->and($penerimaan->sisaBayar())->toBe('595792.50');
+});
+
+test('retur semua diterima melunasi tagihan tanpa pembayaran', function () {
+    [$penerimaan, $oleh, $metode, $batchA, $batchB] = buatFakturDiskonKredit();
+
+    buatReturSupplier($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '100'],
+        ['stok_batch_id' => $batchB->id, 'jumlah' => '10'],
+    ], $oleh);
+
+    expect($penerimaan->refresh()->kreditRetur())->toBe('595792.50')
+        ->and($penerimaan->sisaBayar())->toBe('0.00')
+        ->and($penerimaan->statusBayar())->toBe('lunas');
+});
+
+test('kredit melebihi sisa menghasilkan sisa negatif dan pembayaran baru ditolak', function () {
+    [$penerimaan, $oleh, $metode, $batchA, $batchB] = buatFakturDiskonKredit();
+
+    app(PembayaranSupplierService::class)->bayar(
+        $penerimaan,
+        dataBayarSupplier($metode, ['jumlah_bayar' => '595792.50']),
+        $oleh,
+    );
+
+    buatReturSupplier($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '100'],
+        ['stok_batch_id' => $batchB->id, 'jumlah' => '10'],
+    ], $oleh);
+
+    expect($penerimaan->refresh()->sisaBayar())->toBe('-595792.50')
+        ->and($penerimaan->statusBayar())->toBe('lunas');
+
+    expect(fn () => app(PembayaranSupplierService::class)->bayar(
+        $penerimaan,
+        dataBayarSupplier($metode, ['jumlah_bayar' => '1']),
+        $oleh,
+    ))->toThrow(InvalidArgumentException::class);
 });
 
 test('faktur ber-pembayaran aktif tidak dapat dibatalkan', function () {

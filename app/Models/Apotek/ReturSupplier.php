@@ -38,4 +38,19 @@ class ReturSupplier extends ModelDasar
     {
         return $this->hasMany(ReturSupplierDetail::class, 'retur_id');
     }
+
+    public function totalKredit(): string
+    {
+        if ($this->status !== 'diterima_supplier' || $this->penerimaan === null) {
+            return '0.00';
+        }
+
+        $total = '0.00';
+
+        foreach ($this->returSupplierDetail()->with('stokBatch.penerimaanDetail')->get() as $detail) {
+            $total = bcadd($total, $this->penerimaan->kreditBaris($detail), 2);
+        }
+
+        return $total;
+    }
 }
