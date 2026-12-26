@@ -80,6 +80,17 @@ class Penerimaan extends ModelDasar
     /** Total kredit dari retur yang sudah diterima supplier (D59 lanjutan). */
     public function kreditRetur(): string
     {
+        return $this->hitungKredit(null);
+    }
+
+    /** Bagian kredit yang disumbangkan satu retur, dengan cap agregat yang sama. */
+    public function kreditReturUntuk(int $returId): string
+    {
+        return $this->hitungKredit($returId);
+    }
+
+    private function hitungKredit(?int $hanyaReturId): string
+    {
         $totalNet = $this->totalNetDetail();
         $terpakai = [];
         $kredit = '0.00';
@@ -95,7 +106,9 @@ class Penerimaan extends ModelDasar
                 $line = $detail->stokBatch?->penerimaanDetail;
 
                 if ($line === null) {
-                    $kredit = bcadd($kredit, $this->kreditBaris($detail), 2);
+                    if ($hanyaReturId === null || $item->id === $hanyaReturId) {
+                        $kredit = bcadd($kredit, $this->kreditBaris($detail), 2);
+                    }
 
                     continue;
                 }
@@ -114,7 +127,10 @@ class Penerimaan extends ModelDasar
                 }
 
                 $terpakai[$line->id] = bcadd($sudahTerpakai, $portionNet, 2);
-                $kredit = bcadd($kredit, $this->kreditDariPorsiNet($portionNet, $totalNet), 2);
+
+                if ($hanyaReturId === null || $item->id === $hanyaReturId) {
+                    $kredit = bcadd($kredit, $this->kreditDariPorsiNet($portionNet, $totalNet), 2);
+                }
             }
         }
 

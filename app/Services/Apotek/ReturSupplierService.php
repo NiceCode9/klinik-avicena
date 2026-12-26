@@ -155,6 +155,12 @@ class ReturSupplierService
             $terkunci = ReturSupplier::whereKey($retur->id)->lockForUpdate()->firstOrFail();
             $this->pastikanStatus($terkunci, 'dikirim', 'diterima supplier');
 
+            $penerimaan = Penerimaan::whereKey($terkunci->penerimaan_id)->lockForUpdate()->firstOrFail();
+
+            if ($penerimaan->status === 'batal') {
+                throw new InvalidArgumentException('Faktur asal berstatus batal dan retur tidak dapat diterima.');
+            }
+
             $terkunci->update(['status' => 'diterima_supplier']);
 
             LogAktivitas::catat($oleh, 'terima_retur_supplier', 'apt_retur_supplier', $terkunci->id, [

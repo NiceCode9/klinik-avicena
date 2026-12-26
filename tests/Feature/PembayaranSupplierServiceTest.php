@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Apotek\PembayaranSupplierService;
 use App\Services\Apotek\PenerimaanService;
 use App\Services\Apotek\ReturSupplierService;
+use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -289,4 +290,38 @@ test('faktur ber-pembayaran aktif tidak dapat dibatalkan', function () {
     expect(fn () => app(PenerimaanService::class)->batalkan($penerimaan, $oleh, 'Salah input'))
         ->toThrow(InvalidArgumentException::class)
         ->and(Penerimaan::sole()->status)->toBe('aktif');
+});
+
+test('retur ulang setelah stok kembali tidak mengkredit melebihi nilai baris', function () {
+    [$penerimaan, $oleh, $metode, $batchA] = buatFakturDiskonKredit();
+
+    $retur1 = buatReturSupplier($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '100'],
+    ], $oleh);
+
+    expect($penerimaan->refresh()->kreditRetur())->toBe('94905.00');
+
+    app(StokService::class)->kembalikan($batchA, '100', 'retur_supplier', $retur1, $oleh);
+
+    $retur2 = buatReturSupplier($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '100'],
+    ], $oleh);
+
+    expect($penerimaan->refresh()->kreditRetur())->toBe('94905.00')
+        ->and($retur2->refresh()->totalKredit())->toBe('0.00')
+        ->and($retur1->refresh()->totalKredit())->toBe('94905.00');
+});
+
+test('terima retur atas faktur batal ditolak', function () {
+    [$penerimaan, $oleh, $metode, $batchA] = buatFakturDiskonKredit();
+
+    $retur = buatReturSupplier($penerimaan, [
+        ['stok_batch_id' => $batchA->id, 'jumlah' => '10'],
+    ], $oleh, sampaiDiterima: false);
+
+    $penerimaan->update(['status' => 'batal']);
+
+    expect(fn () => app(ReturSupplierService::class)->terima($retur, $oleh))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($retur->refresh()->status)->toBe('dikirim');
 });

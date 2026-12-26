@@ -45,12 +45,6 @@ class ReturSupplier extends ModelDasar
             return '0.00';
         }
 
-        $total = '0.00';
-
-        foreach ($this->returSupplierDetail()->with('stokBatch.penerimaanDetail')->get() as $detail) {
-            $total = bcadd($total, $this->penerimaan->kreditBaris($detail), 2);
-        }
-
-        return $total;
+        return $this->penerimaan->kreditReturUntuk($this->id);
     }
 }
