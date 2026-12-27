@@ -64,6 +64,7 @@ class HakAksesAwalSeeder extends Seeder
                 'apotek.penerimaan' => 'LTU',
                 'apotek.history_pembelian' => 'L',
                 'apotek.jatuh_tempo' => 'L',
+                'apotek.kartu_stok' => 'L',
                 'apotek.retur_supplier' => 'LTU',
                 'apotek.retur_pasien' => 'LTU',
                 'apotek.opname' => 'LTU',

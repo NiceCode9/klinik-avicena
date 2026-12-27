@@ -46,6 +46,7 @@ return [
         ['kode' => 'apotek.penerimaan',     'nama' => 'Obat Masuk',             'rute' => 'penerimaan.index'],
         ['kode' => 'apotek.history_pembelian', 'nama' => 'History Pembelian',   'rute' => 'history-pembelian.index'],
         ['kode' => 'apotek.jatuh_tempo',    'nama' => 'Jatuh Tempo',       'rute' => 'jatuh-tempo.index'],
+        ['kode' => 'apotek.kartu_stok',     'nama' => 'Kartu Stock',       'rute' => 'kartu-stok.index'],
         ['kode' => 'apotek.retur_supplier', 'nama' => 'Retur ke Supplier',      'rute' => 'retur-supplier.index'],
     ]],
 
