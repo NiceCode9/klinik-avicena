@@ -98,6 +98,7 @@
                                 <th>Tanggal</th>
                                 <th>Batch</th>
                                 <th>Mutasi</th>
+                                <th>Keterangan</th>
                                 <th>Petugas</th>
                                 <th class="text-end">Masuk</th>
                                 <th class="text-end">Keluar</th>
@@ -115,6 +116,7 @@
                                         @endif
                                     </td>
                                     <td>{{ $labelMutasi[$mutasi->jenis_mutasi] ?? $mutasi->jenis_mutasi }}</td>
+                                    <td>{{ $mutasi->keterangan }}</td>
                                     <td>{{ $mutasi->pembuat?->nama ?? '-' }}</td>
                                     <td class="text-end">{{ bccomp((string) $mutasi->jumlah, '0', 3) > 0 ? $fmt($mutasi->jumlah) : '' }}</td>
                                     <td class="text-end">{{ bccomp((string) $mutasi->jumlah, '0', 3) < 0 ? $fmt(bcsub('0', (string) $mutasi->jumlah, 3)) : '' }}</td>
@@ -122,7 +124,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted py-3">Tidak ada mutasi pada periode ini.</td>
+                                    <td colspan="8" class="text-center text-muted py-3">Tidak ada mutasi pada periode ini.</td>
                                 </tr>
                             @endforelse
                         </tbody>
