@@ -36,8 +36,6 @@ class KartuStokService
             ->orderBy('id')
             ->get();
 
-        $peta = $this->petaReferensi($mutasi);
-
         $totalMasuk = '0.000';
         $totalKeluar = '0.000';
 
@@ -45,7 +43,6 @@ class KartuStokService
             $jumlah = bcadd((string) $item->jumlah, '0', 3);
             $saldo = bcadd($saldo, $jumlah, 3);
             $item->setAttribute('saldo_berjalan', $saldo);
-            $item->setAttribute('keterangan', $this->keteranganUntuk($item, $peta));
 
             if (bccomp($jumlah, '0', 3) > 0) {
                 $totalMasuk = bcadd($totalMasuk, $jumlah, 3);
@@ -54,6 +51,8 @@ class KartuStokService
             }
         }
 
+        $this->tempelKeterangan($mutasi);
+
         return [
             'saldo_awal' => $saldoAwal,
             'mutasi' => $mutasi,
@@ -61,6 +60,23 @@ class KartuStokService
             'total_keluar' => $totalKeluar,
             'saldo_akhir' => $saldo,
         ];
+    }
+
+    /**
+     * Tempel atribut keterangan dokumen sumber pada setiap mutasi (dipakai Kartu Stock dan daftar Mutasi global).
+     *
+     * @param  Collection<int, MutasiStok>  $mutasi
+     * @return Collection<int, MutasiStok>
+     */
+    public function tempelKeterangan(Collection $mutasi): Collection
+    {
+        $peta = $this->petaReferensi($mutasi);
+
+        foreach ($mutasi as $item) {
+            $item->setAttribute('keterangan', $this->keteranganUntuk($item, $peta));
+        }
+
+        return $mutasi;
     }
 
     /**

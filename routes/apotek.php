@@ -4,6 +4,7 @@ use App\Http\Controllers\Apotek\HistoryPembelianController;
 use App\Http\Controllers\Apotek\JatuhTempoController;
 use App\Http\Controllers\Apotek\KartuStokController;
 use App\Http\Controllers\Apotek\KasirController;
+use App\Http\Controllers\Apotek\MutasiController;
 use App\Http\Controllers\Apotek\OpnameController;
 use App\Http\Controllers\Apotek\PembayaranSupplierController;
 use App\Http\Controllers\Apotek\PenerimaanController;
@@ -70,6 +71,7 @@ Route::middleware('auth')->prefix('apotek')->group(function () {
     Route::get('history-pembelian', [HistoryPembelianController::class, 'index'])->name('history-pembelian.index');
     Route::get('jatuh-tempo', [JatuhTempoController::class, 'index'])->name('jatuh-tempo.index');
     Route::get('kartu-stok', [KartuStokController::class, 'index'])->name('kartu-stok.index');
+    Route::get('mutasi-penyesuaian', [MutasiController::class, 'index'])->name('mutasi-penyesuaian.index');
     Route::post('obat-masuk/{penerimaan}/batal', [PenerimaanController::class, 'batalkan'])->name('penerimaan.batal');
     Route::post('obat-masuk/{penerimaan}/bayar', [PembayaranSupplierController::class, 'store'])->name('penerimaan.bayar');
     Route::post('obat-masuk/{penerimaan}/pembayaran/{pembayaran}/batal', [PembayaranSupplierController::class, 'batalkan'])->name('penerimaan.pembayaran.batal');
