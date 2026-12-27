@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers\Apotek;
+
+use App\Http\Controllers\Controller;
+use App\Models\Master\Obat;
+use App\Services\Apotek\KartuStokService;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\View\View;
+
+class KartuStokController extends Controller implements HasMiddleware
+{
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('izin:apotek.kartu_stok,lihat', only: ['index']),
+        ];
+    }
+
+    public function index(Request $request, KartuStokService $layanan): View
+    {
+        $validated = $request->validate([
+            'obat_id' => ['nullable', 'integer', 'exists:mtr_obat,id'],
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+        ]);
+
+        $dari = $validated['dari'] ?? now()->startOfMonth()->toDateString();
+        $sampai = $validated['sampai'] ?? today()->toDateString();
+        $obat = ! empty($validated['obat_id'] ?? null)
+            ? Obat::findOrFail((int) $validated['obat_id'])
+            : null;
+
+        return view('apotek.kartu-stok.index', [
+            'daftarObat' => Obat::orderBy('nama')->get(),
+            'obat' => $obat,
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'kartu' => $obat ? $layanan->kartu($obat, $dari, $sampai) : null,
+        ]);
+    }
+}
