@@ -6,12 +6,16 @@
 @section('content')
     <style>
         @media print {
-            .app-header, .app-sidebar, .app-footer, .no-print {
+            .app-header, .app-sidebar, .app-footer, .app-content-header, .no-print {
                 display: none !important;
             }
 
             .card {
                 border: 0 !important;
+            }
+
+            .table-responsive {
+                overflow: visible !important;
             }
         }
     </style>

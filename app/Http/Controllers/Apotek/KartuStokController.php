@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -24,7 +25,7 @@ class KartuStokController extends Controller implements HasMiddleware
     public function index(Request $request, KartuStokService $layanan): View
     {
         $validated = $request->validate([
-            'obat_id' => ['nullable', 'integer', 'exists:mtr_obat,id'],
+            'obat_id' => ['nullable', 'integer', Rule::exists('mtr_obat', 'id')->whereNull('deleted_at')],
             'dari' => ['nullable', 'date'],
             'sampai' => ['nullable', 'date'],
         ]);

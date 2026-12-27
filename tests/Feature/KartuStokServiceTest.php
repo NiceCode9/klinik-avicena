@@ -73,6 +73,46 @@ test('saldo berjalan mengikuti urutan kronologis lintas mutasi', function () {
         ->and($kartu['saldo_akhir'])->toBe('75.000');
 });
 
+test('saldo berjalan lintas dua batch mengikuti urutan kronologis', function () {
+    $user = User::factory()->create();
+    $obat = buatObatKartu();
+    $batch1 = buatBatchKartu($obat, '100');
+    $batch2 = buatBatchKartu($obat, '50');
+
+    app(StokService::class)->kurangi($obat, '30', 'penjualan_umum', $batch1->penerimaanDetail, $user);
+
+    $kartu = app(KartuStokService::class)->kartu(
+        $obat,
+        today()->toDateString(),
+        today()->toDateString(),
+    );
+
+    expect($kartu['mutasi']->map(fn ($m) => $m->saldo_berjalan)->all())->toBe(['100.000', '150.000', '120.000'])
+        ->and($kartu['total_masuk'])->toBe('150.000')
+        ->and($kartu['total_keluar'])->toBe('30.000')
+        ->and($kartu['saldo_akhir'])->toBe('120.000');
+});
+
+test('mutasi setelah sampai tidak masuk baris maupun total periode', function () {
+    $user = User::factory()->create();
+    $obat = buatObatKartu();
+    $batch = buatBatchKartu($obat, '100');
+
+    MutasiStok::where('stok_batch_id', $batch->id)
+        ->update(['created_at' => now()->addDay()]);
+
+    $kartu = app(KartuStokService::class)->kartu(
+        $obat,
+        today()->toDateString(),
+        today()->toDateString(),
+    );
+
+    expect($kartu['saldo_awal'])->toBe('0.000')
+        ->and($kartu['mutasi']->count())->toBe(0)
+        ->and($kartu['total_masuk'])->toBe('0.000')
+        ->and($kartu['saldo_akhir'])->toBe('0.000');
+});
+
 test('saldo awal memuat mutasi sebelum periode dan mutasi lama tidak masuk baris', function () {
     $user = User::factory()->create();
     $obat = buatObatKartu();

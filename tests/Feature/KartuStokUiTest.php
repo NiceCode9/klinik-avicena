@@ -90,6 +90,53 @@ test('periode terbalik setelah default diterapkan ditolak', function () {
         ->assertSessionHasErrors('sampai');
 });
 
+test('kartu obat nonaktif tetap dapat dibuka', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.kartu_stok']);
+    $obat = buatObatKartuUi(aktif: false);
+    buatMutasiKartuUi($obat);
+
+    $this->actingAs($pengguna)
+        ->get(route('kartu-stok.index', [
+            'obat_id' => $obat->id,
+            'dari' => today()->toDateString(),
+            'sampai' => today()->toDateString(),
+        ]))
+        ->assertOk()
+        ->assertSee('Saldo Awal Periode')
+        ->assertSee('Obat Masuk');
+});
+
+test('tanpa obat terpilih halaman hanya menampilkan pemilih tanpa tabel kartu', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.kartu_stok']);
+    buatObatKartuUi();
+
+    $this->actingAs($pengguna)
+        ->get(route('kartu-stok.index'))
+        ->assertOk()
+        ->assertDontSee('Saldo Awal Periode');
+});
+
+test('obat terhapus lewat URL langsung ditolak validasi bukan 404', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.kartu_stok']);
+    $obat = buatObatKartuUi();
+    $id = $obat->id;
+    $obat->delete();
+
+    $this->actingAs($pengguna)
+        ->get(route('kartu-stok.index', ['obat_id' => $id]))
+        ->assertSessionHasErrors('obat_id');
+});
+
+test('css cetak menyembunyikan header konten dan mengembalikan overflow tabel', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.kartu_stok']);
+
+    $this->actingAs($pengguna)
+        ->get(route('kartu-stok.index'))
+        ->assertOk()
+        ->assertSee('.app-content-header', false)
+        ->assertSee('overflow: visible', false);
+});
+
 test('pengguna tanpa izin kartu stok mendapat 403', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor']))
         ->get(route('kartu-stok.index'))
