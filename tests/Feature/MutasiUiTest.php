@@ -71,6 +71,21 @@ test('jalan pintas opname sembunyi tanpa izin lihat opname', function () {
         ->assertDontSee('Penyesuaian stok via Stock Opname');
 });
 
+test('saringan cari lewat query string menyembunyikan baris tak cocok', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.mutasi_penyesuaian']);
+    buatMutasiUi($pengguna);
+
+    $this->actingAs($pengguna)
+        ->get(route('mutasi-penyesuaian.index', ['cari' => 'Mutasi Ui']))
+        ->assertOk()
+        ->assertSee('Obat Mutasi Ui');
+
+    $this->actingAs($pengguna)
+        ->get(route('mutasi-penyesuaian.index', ['cari' => 'TidakAdaObatIni']))
+        ->assertOk()
+        ->assertDontSee('Obat Mutasi Ui');
+});
+
 test('pengguna tanpa izin mutasi mendapat 403', function () {
     $this->actingAs(penggunaDenganIzin(['dasbor']))
         ->get(route('mutasi-penyesuaian.index'))

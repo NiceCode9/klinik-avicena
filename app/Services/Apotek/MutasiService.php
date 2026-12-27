@@ -18,11 +18,15 @@ class MutasiService
         $awal = Carbon::parse($filter['dari'])->startOfDay();
         $akhir = Carbon::parse($filter['sampai'])->endOfDay();
 
-        $data = MutasiStok::with(['obat', 'stokBatch.penerimaanDetail.penerimaan.supplier', 'pembuat'])
+        $data = MutasiStok::with([
+            'obat' => fn ($query) => $query->withTrashed(),
+            'stokBatch.penerimaanDetail.penerimaan.supplier',
+            'pembuat' => fn ($query) => $query->withTrashed(),
+        ])
             ->whereBetween('created_at', [$awal, $akhir])
             ->when(! empty($filter['cari'] ?? null), fn ($query) => $query->whereHas(
                 'obat',
-                fn ($query) => $query->where('nama', 'like', '%'.$filter['cari'].'%'),
+                fn ($query) => $query->withTrashed()->where('nama', 'like', '%'.$filter['cari'].'%'),
             ))
             ->when(! empty($filter['jenis_mutasi'] ?? null), fn ($query) => $query->where('jenis_mutasi', $filter['jenis_mutasi']))
             ->when(! empty($filter['petugas_id'] ?? null), fn ($query) => $query->where('dibuat_oleh', (int) $filter['petugas_id']))

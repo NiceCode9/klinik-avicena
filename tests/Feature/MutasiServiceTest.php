@@ -139,11 +139,99 @@ test('saring petugas dan keterangan penerimaan serta penjualan sama dengan kartu
     $perJenis = collect($semua)->keyBy('jenis_mutasi');
 
     expect($perJenis['penerimaan']->keterangan)->toBe('Supplier Mutasi')
-        ->and(collect($semua)->contains(fn ($m) => str_contains($m->keterangan, 'PJ-UJI-1')))->toBeTrue()
-        ->and(collect($semua)->contains(fn ($m) => str_contains($m->keterangan, 'Pembeli Umum')))->toBeTrue();
+        ->and(collect($semua)->firstWhere('referensi_id', $penjualan->id)->keterangan)
+        ->toBe('PJ-UJI-1 | '.today()->format('d-m-Y').' | Pembeli Umum');
 
     $olehB = daftarMutasi(['petugas_id' => $userB->id]);
 
     expect($olehB)->not->toBeEmpty()
         ->and(collect($olehB)->every(fn ($m) => (int) $m->dibuat_oleh === $userB->id))->toBeTrue();
+});
+
+test('obat dan petugas terhapus tetap tampil bernama dan bisa disaring', function () {
+    $user = User::factory()->create(['nama' => 'Petugas Terhapus']);
+    $obat = buatObatMutasi('ObatMutasiAlpha');
+    buatBatchMutasi($obat, '10');
+
+    $batchId = MutasiStok::sole()->stok_batch_id;
+    app(StokService::class)->kurangi($obat, '2', 'penjualan_umum', \App\Models\Apotek\StokBatch::find($batchId)->penerimaanDetail, $user);
+
+    $obat->delete();
+    $user->delete();
+
+    $hasil = daftarMutasi(['cari' => 'Alpha', 'petugas_id' => $user->id]);
+
+    expect($hasil)->not->toBeEmpty()
+        ->and($hasil[0]->obat?->nama)->toBe('ObatMutasiAlpha')
+        ->and(collect($hasil)->contains(fn ($m) => $m->pembuat?->nama === 'Petugas Terhapus'))->toBeTrue();
+});
+
+test('batas rentang inklusif pada awal dan akhir hari dan total paginator benar', function () {
+    $user = User::factory()->create();
+    $obat = buatObatMutasi('ObatMutasiAlpha');
+    $batch = buatBatchMutasi($obat, '100');
+
+    $buatBaris = function (string $waktu) use ($batch, $obat, $user) {
+        $m = MutasiStok::create([
+            'stok_batch_id' => $batch->id,
+            'obat_id' => $obat->id,
+            'jenis_mutasi' => 'penjualan_umum',
+            'jumlah' => '-1',
+            'saldo_setelah' => '99.000',
+            'referensi_tipe' => 'apt_penjualan_umum',
+            'referensi_id' => 999,
+            'dibuat_oleh' => $user->id,
+        ]);
+        $m->forceFill(['created_at' => $waktu])->saveQuietly();
+
+        return $m;
+    };
+
+    $buatBaris(today()->startOfDay()->toDateTimeString());
+    $buatBaris(today()->endOfDay()->toDateTimeString());
+    $buatBaris(today()->addDay()->startOfDay()->toDateTimeString());
+
+    $paginator = app(MutasiService::class)->daftar([
+        'dari' => today()->toDateString(),
+        'sampai' => today()->toDateString(),
+        'cari' => null,
+        'jenis_mutasi' => null,
+        'petugas_id' => null,
+    ]);
+
+    // Baris penerimaan hari ini + dua baris batas = 3; baris besok terecualikan.
+    expect($paginator->total())->toBe(3)
+        ->and($paginator->perPage())->toBe(25);
+});
+
+test('pagination dua puluh lima per halaman dengan urutan id menurun', function () {
+    $user = User::factory()->create();
+    $obat = buatObatMutasi('ObatMutasiAlpha');
+    $batch = buatBatchMutasi($obat, '100');
+
+    for ($i = 0; $i < 25; $i++) {
+        MutasiStok::create([
+            'stok_batch_id' => $batch->id,
+            'obat_id' => $obat->id,
+            'jenis_mutasi' => 'penjualan_umum',
+            'jumlah' => '-1',
+            'saldo_setelah' => '99.000',
+            'referensi_tipe' => 'apt_penjualan_umum',
+            'referensi_id' => 999,
+            'dibuat_oleh' => $user->id,
+        ]);
+    }
+
+    $paginator = app(MutasiService::class)->daftar([
+        'dari' => now()->startOfMonth()->toDateString(),
+        'sampai' => today()->toDateString(),
+        'cari' => null,
+        'jenis_mutasi' => null,
+        'petugas_id' => null,
+    ]);
+
+    expect($paginator->total())->toBe(26)
+        ->and($paginator->perPage())->toBe(25)
+        ->and($paginator->items())->toHaveCount(25)
+        ->and($paginator->items()[0]->id)->toBeGreaterThan($paginator->items()[24]->id);
 });
