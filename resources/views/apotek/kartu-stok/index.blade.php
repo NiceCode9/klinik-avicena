@@ -22,17 +22,7 @@
 
     @php
         $fmt = fn ($nilai) => rtrim(rtrim(number_format((float) $nilai, 3, ',', '.'), '0'), ',') ?: '0';
-        $labelMutasi = [
-            'penerimaan' => 'Obat Masuk',
-            'resep' => 'Pengeluaran Resep',
-            'racikan' => 'Pengeluaran Racikan',
-            'penjualan_umum' => 'Penjualan Umum',
-            'retur_supplier' => 'Retur Supplier',
-            'retur_pasien' => 'Retur Pasien',
-            'opname_plus' => 'Opname Tambah',
-            'opname_minus' => 'Opname Kurang',
-            'batal_penerimaan' => 'Pembatalan Penerimaan',
-        ];
+        $labelMutasi = \App\Models\Apotek\MutasiStok::JENIS_LABEL;
     @endphp
 
     @if ($errors->any())

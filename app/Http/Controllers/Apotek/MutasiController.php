@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Apotek;
 
 use App\Http\Controllers\Controller;
+use App\Models\Apotek\MutasiStok;
 use App\Models\User;
 use App\Services\Apotek\MutasiService;
 use Illuminate\Http\Request;
@@ -52,17 +53,7 @@ class MutasiController extends Controller implements HasMiddleware
             'data' => $layanan->daftar($filter)->withQueryString(),
             'filter' => $filter,
             'daftarPetugas' => User::withTrashed()->orderBy('nama')->get(),
-            'daftarJenis' => [
-                'penerimaan' => 'Obat Masuk',
-                'resep' => 'Pengeluaran Resep',
-                'racikan' => 'Pengeluaran Racikan',
-                'penjualan_umum' => 'Penjualan Umum',
-                'retur_supplier' => 'Retur Supplier',
-                'retur_pasien' => 'Retur Pasien',
-                'opname_plus' => 'Opname Tambah',
-                'opname_minus' => 'Opname Kurang',
-                'batal_penerimaan' => 'Pembatalan Penerimaan',
-            ],
+            'daftarJenis' => MutasiStok::JENIS_LABEL,
         ]);
     }
 }

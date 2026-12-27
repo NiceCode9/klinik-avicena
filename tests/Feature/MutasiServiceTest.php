@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Apotek\MutasiService;
 use App\Services\Apotek\StokService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -154,7 +155,7 @@ test('obat dan petugas terhapus tetap tampil bernama dan bisa disaring', functio
     buatBatchMutasi($obat, '10');
 
     $batchId = MutasiStok::sole()->stok_batch_id;
-    app(StokService::class)->kurangi($obat, '2', 'penjualan_umum', \App\Models\Apotek\StokBatch::find($batchId)->penerimaanDetail, $user);
+    app(StokService::class)->kurangi($obat, '2', 'penjualan_umum', StokBatch::find($batchId)->penerimaanDetail, $user);
 
     $obat->delete();
     $user->delete();
@@ -234,4 +235,25 @@ test('pagination dua puluh lima per halaman dengan urutan id menurun', function 
         ->and($paginator->perPage())->toBe(25)
         ->and($paginator->items())->toHaveCount(25)
         ->and($paginator->items()[0]->id)->toBeGreaterThan($paginator->items()[24]->id);
+});
+
+test('pencarian persen bersifat literal dan kata nol tetap menyaring', function () {
+    $persen = buatObatMutasi('Obat%Mutasi');
+    $nol = buatObatMutasi('Obat0Mutasi');
+    $biasa = buatObatMutasi('ObatMutasiAlpha');
+    buatBatchMutasi($persen, '10');
+    buatBatchMutasi($nol, '10');
+    buatBatchMutasi($biasa, '10');
+
+    expect(daftarMutasi(['cari' => '%']))->toHaveCount(1)
+        ->and(daftarMutasi(['cari' => '%'])[0]->obat_id)->toBe($persen->id)
+        ->and(daftarMutasi(['cari' => '0']))->toHaveCount(1)
+        ->and(daftarMutasi(['cari' => '0'])[0]->obat_id)->toBe($nol->id);
+});
+
+test('indeks created_at mutasi ada dan label jenis terpusat di model', function () {
+    expect(Schema::hasIndex('apt_mutasi_stok', 'idx_apt_mutasi_created_at'))->toBeTrue()
+        ->and(MutasiStok::JENIS_LABEL)->toHaveCount(9)
+        ->and(MutasiStok::JENIS_LABEL['batal_penerimaan'])->toBe('Pembatalan Penerimaan')
+        ->and(MutasiStok::JENIS_LABEL['opname_minus'])->toBe('Opname Kurang');
 });
