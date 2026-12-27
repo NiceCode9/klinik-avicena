@@ -17,7 +17,7 @@
     </style>
 
     @php
-        $fmt = fn ($nilai) => rtrim(rtrim(number_format((float) $nilai, 3, ',', '.'), '0'), '.') ?: '0';
+        $fmt = fn ($nilai) => rtrim(rtrim(number_format((float) $nilai, 3, ',', '.'), '0'), ',') ?: '0';
         $labelMutasi = [
             'penerimaan' => 'Obat Masuk',
             'resep' => 'Pengeluaran Resep',

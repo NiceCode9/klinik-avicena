@@ -77,7 +77,17 @@ test('memilih obat menampilkan kartu dengan saldo awal dan baris mutasi', functi
         ->assertOk()
         ->assertSee('Saldo Awal Periode')
         ->assertSee('Obat Masuk')
-        ->assertSee('B-KARTU-1');
+        ->assertSee('B-KARTU-1')
+        ->assertSee('>100<', false);
+});
+
+test('periode terbalik setelah default diterapkan ditolak', function () {
+    $pengguna = penggunaDenganIzin(['dasbor', 'apotek.kartu_stok']);
+    $obat = buatObatKartuUi();
+
+    $this->actingAs($pengguna)
+        ->get(route('kartu-stok.index', ['obat_id' => $obat->id, 'sampai' => '2020-01-01']))
+        ->assertSessionHasErrors('sampai');
 });
 
 test('pengguna tanpa izin kartu stok mendapat 403', function () {

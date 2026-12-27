@@ -8,6 +8,8 @@ use App\Services\Apotek\KartuStokService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class KartuStokController extends Controller implements HasMiddleware
@@ -24,17 +26,24 @@ class KartuStokController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'obat_id' => ['nullable', 'integer', 'exists:mtr_obat,id'],
             'dari' => ['nullable', 'date'],
-            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+            'sampai' => ['nullable', 'date'],
         ]);
 
-        $dari = $validated['dari'] ?? now()->startOfMonth()->toDateString();
-        $sampai = $validated['sampai'] ?? today()->toDateString();
+        $dari = Carbon::parse($validated['dari'] ?? now()->startOfMonth())->toDateString();
+        $sampai = Carbon::parse($validated['sampai'] ?? today())->toDateString();
+
+        if (Carbon::parse($dari)->gt(Carbon::parse($sampai))) {
+            throw ValidationException::withMessages([
+                'sampai' => 'Tanggal sampai tidak boleh mendahului tanggal dari.',
+            ]);
+        }
+
         $obat = ! empty($validated['obat_id'] ?? null)
-            ? Obat::findOrFail((int) $validated['obat_id'])
+            ? Obat::with('satuan')->findOrFail((int) $validated['obat_id'])
             : null;
 
         return view('apotek.kartu-stok.index', [
-            'daftarObat' => Obat::orderBy('nama')->get(),
+            'daftarObat' => Obat::with('satuan')->orderBy('nama')->get(),
             'obat' => $obat,
             'dari' => $dari,
             'sampai' => $sampai,
