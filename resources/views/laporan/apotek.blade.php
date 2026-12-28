@@ -6,16 +6,17 @@
 @section('content')
     @include('laporan._filter')
 
-    <div class="d-flex gap-2 mb-3">
-        <a href="{{ route('laporan-apotek.export-excel', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-success">Export Excel</a>
-        <a href="{{ route('laporan-apotek.export-pdf', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-danger">Export PDF</a>
-    </div>
-
     @if ($hasil['ada_data'])
         @php($sumber = $hasil['sumber'])
 
         <div class="card">
-            <div class="card-header">Ringkasan Penjualan</div>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Ringkasan Penjualan</span>
+                <span class="d-flex gap-2">
+                    <a href="{{ route('laporan-apotek.ringkasan.excel', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-success">Export Excel</a>
+                    <a href="{{ route('laporan-apotek.ringkasan.pdf', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-danger">Export PDF</a>
+                </span>
+            </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
@@ -56,7 +57,13 @@
         </div>
 
         <div class="card mt-3">
-            <div class="card-header">Penjualan per Golongan Obat</div>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Penjualan per Golongan Obat</span>
+                <span class="d-flex gap-2">
+                    <a href="{{ route('laporan-apotek.golongan.excel', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-success">Export Excel</a>
+                    <a href="{{ route('laporan-apotek.golongan.pdf', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-danger">Export PDF</a>
+                </span>
+            </div>
             <div class="card-body p-0">
                 @if ($hasil['golongan']->isEmpty())
                     <p class="text-muted p-3 mb-0">Belum ada penjualan obat pada rentang ini.</p>
@@ -91,7 +98,13 @@
     @endif
 
     <div class="card mt-3">
-        <div class="card-header">Pembelian per Supplier</div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Pembelian per Supplier</span>
+            <span class="d-flex gap-2">
+                <a href="{{ route('laporan-apotek.pembelian.excel', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-success">Export Excel</a>
+                <a href="{{ route('laporan-apotek.pembelian.pdf', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-danger">Export PDF</a>
+            </span>
+        </div>
         <div class="card-body p-0">
             @if ($pembelian['baris']->isEmpty())
                 <p class="text-muted p-3 mb-0">Belum ada pembelian pada rentang ini.</p>

@@ -31,7 +31,7 @@ class LaporanController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:laporan.shift,lihat', only: ['shift']),
-            new Middleware('izin:laporan.apotek,lihat', only: ['apotek', 'exportRingkasanExcel', 'exportGolonganExcel', 'exportPembelianExcel', 'exportPdf']),
+            new Middleware('izin:laporan.apotek,lihat', only: ['apotek', 'exportRingkasanExcel', 'exportGolonganExcel', 'exportPembelianExcel', 'exportRingkasanPdf', 'exportGolonganPdf', 'exportPembelianPdf']),
             new Middleware('izin:laporan.lab,lihat', only: ['lab']),
             new Middleware('izin:laporan.setoran_dokter,lihat', only: ['setoranDokter']),
         ];
@@ -91,19 +91,41 @@ class LaporanController extends Controller implements HasMiddleware
         return 'lap-apotek-'.$card.'-'.$dari->toDateString().'-'.$sampai->toDateString().'.'.$ekstensi;
     }
 
-    public function exportPdf(FilterLaporanRequest $request): Response
+    public function exportRingkasanPdf(FilterLaporanRequest $request): Response
     {
         [$dari, $sampai] = $this->rentang($request);
-        $nama = 'lap-apotek-'.$dari->toDateString().'-'.$sampai->toDateString().'.pdf';
 
-        return Pdf::loadView('laporan.apotek-print', [
+        return Pdf::loadView('laporan.ringkasan-print', [
             'dari' => $dari,
             'sampai' => $sampai,
             'hasil' => $this->laporan->penjualanApotek($dari, $sampai),
-            'pembelian' => $this->laporan->pembelianPerSupplier($dari, $sampai),
             'rincian' => $this->laporan->penjualanDetail($dari, $sampai),
+            'jasa' => $this->laporan->penjualanJasaPerResep($dari, $sampai),
+        ])->setPaper('a4', 'landscape')->download($this->namaBerkas('ringkasan', $dari, $sampai, 'pdf'));
+    }
+
+    public function exportGolonganPdf(FilterLaporanRequest $request): Response
+    {
+        [$dari, $sampai] = $this->rentang($request);
+
+        return Pdf::loadView('laporan.golongan-print', [
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'hasil' => $this->laporan->penjualanApotek($dari, $sampai),
+            'rincian' => $this->laporan->penjualanDetail($dari, $sampai),
+        ])->setPaper('a4', 'landscape')->download($this->namaBerkas('golongan', $dari, $sampai, 'pdf'));
+    }
+
+    public function exportPembelianPdf(FilterLaporanRequest $request): Response
+    {
+        [$dari, $sampai] = $this->rentang($request);
+
+        return Pdf::loadView('laporan.pembelian-print', [
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'pembelian' => $this->laporan->pembelianPerSupplier($dari, $sampai),
             'pembelianDetail' => $this->laporan->pembelianDetail($dari, $sampai),
-        ])->setPaper('a4', 'landscape')->download($nama);
+        ])->setPaper('a4', 'landscape')->download($this->namaBerkas('pembelian', $dari, $sampai, 'pdf'));
     }
 
     public function lab(FilterLaporanRequest $request): View

@@ -1,7 +1,7 @@
 <?php
 
-use App\Exports\Sheets\PembelianSheet;
-use App\Exports\Sheets\PenjualanSheet;
+use App\Exports\Sheets\PoliSheet;
+use App\Exports\Sheets\RincianPembelianSheet;
 use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
@@ -154,63 +154,60 @@ test('export excel per card terunduh dengan sheet dan nama berkas yang benar', f
     });
 });
 
-test('halaman apotek menampilkan tombol export excel dan pdf', function () {
+test('halaman apotek menampilkan tombol export excel dan pdf di tiap card', function () {
     $admin = penggunaDenganIzin(['laporan.apotek']);
+    Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'jenis' => 'farmasi',
+        'subtotal' => '50000',
+        'diskon' => '0',
+        'total' => '50000',
+        'status' => 'belum_bayar',
+    ]);
 
-    $this->actingAs($admin)
-        ->get(route('laporan-apotek.index'))
-        ->assertOk()
-        ->assertSee('Export Excel')
-        ->assertSee('Export PDF');
+    $response = $this->actingAs($admin)->get(route('laporan-apotek.index'))->assertOk();
+
+    expect(substr_count($response->getContent(), 'Export Excel'))->toBe(3)
+        ->and(substr_count($response->getContent(), 'Export PDF'))->toBe(3);
 });
 
-test('export pdf lap apotek menghasilkan dokumen pdf', function () {
+test('export pdf per card menghasilkan dokumen pdf', function () {
     $admin = penggunaDenganIzin(['laporan.apotek']);
 
-    $response = $this->actingAs($admin)->get(route('laporan-apotek.export-pdf'));
+    foreach (['ringkasan', 'golongan', 'pembelian'] as $card) {
+        $response = $this->actingAs($admin)->get(route("laporan-apotek.{$card}.pdf"));
 
-    $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
-    expect(str_starts_with($response->getContent(), '%PDF'))->toBeTrue();
+        $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        expect(str_starts_with($response->getContent(), '%PDF'))->toBeTrue();
+    }
 });
 
-test('export excel berisi tiga sheet dengan angka numerik dan subtotal', function () {
-    Excel::fake();
+test('route export gabungan lama tidak ada', function () {
     $admin = penggunaDenganIzin(['laporan.apotek']);
-    $nama = 'lap-apotek-'.now()->startOfMonth()->toDateString().'-'.today()->toDateString().'.xlsx';
 
-    $this->actingAs($admin)->get(route('laporan-apotek.export-excel'))->assertOk();
-
-    Excel::assertDownloaded($nama, function ($export) {
-        $sheets = $export->sheets();
-
-        expect($sheets)->toHaveCount(3)
-            ->and(array_map(fn ($s) => $s->title(), $sheets))->toBe(['Penjualan', 'Per Golongan', 'Pembelian']);
-
-        $baris = collect($sheets[0]->array());
-        $neto = $baris->firstWhere(0, 'Neto');
-
-        return is_float($neto[1]) && $baris->contains(fn ($r) => ($r[0] ?? null) === 'Ringkasan Penjualan');
-    });
+    $this->actingAs($admin)->get('/laporan/apotek/export/pdf')->assertNotFound();
+    $this->actingAs($admin)->get('/laporan/apotek/export/excel')->assertNotFound();
 });
 
 test('route export tanpa izin ditolak', function () {
     $tanpaIzin = penggunaDenganIzin(['dasbor']);
 
     $this->actingAs($tanpaIzin)->get(route('laporan-apotek.ringkasan.excel'))->assertForbidden();
-    $this->actingAs($tanpaIzin)->get(route('laporan-apotek.export-pdf'))->assertForbidden();
+    $this->actingAs($tanpaIzin)->get(route('laporan-apotek.ringkasan.pdf'))->assertForbidden();
 });
 
 test('view cetak menampilkan jumlah pecahan tanpa pembulatan ke bilangan bulat', function () {
     $layanan = app(LaporanService::class);
 
-    $html = view('laporan.apotek-print', [
+    $html = view('laporan.ringkasan-print', [
         'dari' => today(),
         'sampai' => today(),
         'hasil' => $layanan->penjualanApotek(today(), today()),
-        'pembelian' => $layanan->pembelianPerSupplier(today(), today()),
+        'jasa' => collect([]),
         'rincian' => collect([[
             'tanggal' => today()->toDateString(),
             'sumber' => 'poli',
+            'asal' => 'poli',
             'golongan' => 'keras',
             'no_dokumen' => 'RP-UJI-1',
             'pasien_pembeli' => 'Siti',
@@ -221,7 +218,6 @@ test('view cetak menampilkan jumlah pecahan tanpa pembulatan ke bilangan bulat',
             'hpp' => '1850.178150',
             'laba' => '0.006850',
         ]]),
-        'pembelianDetail' => collect([]),
     ])->render();
 
     expect($html)->toContain('0,5');
@@ -237,34 +233,31 @@ test('sheet pembelian mengelompokkan subtotal per id supplier dan label di kolom
         'total' => ['jumlah_faktur' => 2, 'total' => '15000.00', 'terbayar' => '0.00', 'kredit' => '0.00', 'sisa' => '15000.00'],
     ];
 
-    $sheet = new PembelianSheet(today(), today(), $pembelian, $detail);
+    $sheet = new RincianPembelianSheet(today(), today(), $detail);
     $subtotal = collect($sheet->array())->filter(fn ($r) => str_contains((string) ($r[0] ?? ''), 'Subtotal'));
 
     expect($subtotal)->toHaveCount(2)
         ->and($subtotal->first()[0])->toBe('Subtotal PT Sama');
 });
 
-test('sheet penjualan tanpa rincian tidak mencetak subtotal kosong', function () {
-    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
-
-    $sheet = new PenjualanSheet(today(), today(), $hasil, collect([]));
+test('sheet poli tanpa rincian tidak mencetak subtotal kosong', function () {
+    $sheet = new PoliSheet(today(), today(), collect([]), collect([]));
 
     expect(collect($sheet->array())->contains(fn ($r) => str_contains((string) ($r[0] ?? ''), 'Subtotal')))->toBeFalse();
 });
 
-test('view cetak tanpa rincian menampilkan pesan kosong rincian', function () {
+test('view cetak ringkasan tanpa rincian menampilkan pesan kosong rincian', function () {
     $layanan = app(LaporanService::class);
 
-    $html = view('laporan.apotek-print', [
+    $html = view('laporan.ringkasan-print', [
         'dari' => today(),
         'sampai' => today(),
         'hasil' => $layanan->penjualanApotek(today(), today()),
-        'pembelian' => $layanan->pembelianPerSupplier(today(), today()),
         'rincian' => collect([]),
-        'pembelianDetail' => collect([]),
+        'jasa' => collect([]),
     ])->render();
 
-    expect($html)->toContain('Tidak ada rincian penjualan pada rentang ini.');
+    expect($html)->toContain('Tidak ada rincian poli pada rentang ini.');
 });
 
 test('halaman apotek menampilkan empty state tanpa data', function () {
