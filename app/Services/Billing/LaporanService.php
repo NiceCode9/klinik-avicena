@@ -338,6 +338,7 @@ class LaporanService
             $kredit = $item->kreditReturSampai($akhir);
 
             return [
+                'id' => (int) $item->id,
                 'supplier_id' => (int) $item->supplier_id,
                 'supplier' => $item->supplier?->nama ?? '-',
                 'tanggal_faktur' => $item->tanggal_faktur->toDateString(),
@@ -350,7 +351,7 @@ class LaporanService
         })->sortBy([
             ['supplier', 'asc'],
             ['tanggal_faktur', 'asc'],
-            ['no_faktur', 'asc'],
+            ['id', 'asc'],
         ])->values();
     }
 
@@ -362,9 +363,20 @@ class LaporanService
      */
     public function pembelianPerSupplier(CarbonInterface $dari, CarbonInterface $sampai): array
     {
+        return $this->pembelianPerSupplierDariDetail($this->pembelianDetail($dari, $sampai));
+    }
+
+    /**
+     * Agregasi rekap per supplier dari rincian yang sudah dihitung sekali.
+     *
+     * @param  Collection<int, array{supplier_id: int, supplier: string, total: string, terbayar: string, kredit: string, sisa: string}>  $detail
+     * @return array{baris: Collection<int, array{supplier: string, jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}>, total: array{jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}}
+     */
+    public function pembelianPerSupplierDariDetail(Collection $detail): array
+    {
         $perSupplier = [];
 
-        foreach ($this->pembelianDetail($dari, $sampai) as $item) {
+        foreach ($detail as $item) {
             $kunci = $item['supplier_id'];
 
             $perSupplier[$kunci] ??= [

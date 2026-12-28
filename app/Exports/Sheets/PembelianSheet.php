@@ -61,7 +61,8 @@ class PembelianSheet implements Export, FromArray, WithTitle
         $rows[] = ['Rincian Pembelian per Faktur'];
         $rows[] = ['Tanggal Faktur', 'No. Faktur', 'Supplier', 'Total', 'Terbayar', 'Kredit Retur', 'Sisa'];
 
-        foreach ($this->rincian->groupBy('supplier') as $supplier => $kelompok) {
+        foreach ($this->rincian->groupBy('supplier_id') as $kelompok) {
+            $supplier = $kelompok->first()['supplier'];
             $totalFaktur = '0.00';
             $totalTerbayar = '0.00';
             $totalKredit = '0.00';
@@ -83,7 +84,7 @@ class PembelianSheet implements Export, FromArray, WithTitle
                 $totalSisa = bcadd($totalSisa, $baris['sisa'], 2);
             }
 
-            $rows[] = ['', 'Subtotal '.$supplier, '', (float) $totalFaktur, (float) $totalTerbayar, (float) $totalKredit, (float) $totalSisa];
+            $rows[] = ['Subtotal '.$supplier, '', '', (float) $totalFaktur, (float) $totalTerbayar, (float) $totalKredit, (float) $totalSisa];
         }
 
         return $rows;

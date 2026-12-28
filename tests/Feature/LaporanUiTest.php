@@ -1,5 +1,7 @@
 <?php
 
+use App\Exports\Sheets\PembelianSheet;
+use App\Exports\Sheets\PenjualanSheet;
 use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
@@ -211,6 +213,46 @@ test('view cetak menampilkan jumlah pecahan tanpa pembulatan ke bilangan bulat',
     ])->render();
 
     expect($html)->toContain('0,5');
+});
+
+test('sheet pembelian mengelompokkan subtotal per id supplier dan label di kolom pertama', function () {
+    $detail = collect([
+        ['supplier_id' => 1, 'supplier' => 'PT Sama', 'tanggal_faktur' => '2026-11-25', 'no_faktur' => 'F-1', 'total' => '10000.00', 'terbayar' => '0.00', 'kredit' => '0.00', 'sisa' => '10000.00'],
+        ['supplier_id' => 2, 'supplier' => 'PT Sama', 'tanggal_faktur' => '2026-11-26', 'no_faktur' => 'F-2', 'total' => '5000.00', 'terbayar' => '0.00', 'kredit' => '0.00', 'sisa' => '5000.00'],
+    ]);
+    $pembelian = [
+        'baris' => collect([]),
+        'total' => ['jumlah_faktur' => 2, 'total' => '15000.00', 'terbayar' => '0.00', 'kredit' => '0.00', 'sisa' => '15000.00'],
+    ];
+
+    $sheet = new PembelianSheet(today(), today(), $pembelian, $detail);
+    $subtotal = collect($sheet->array())->filter(fn ($r) => str_contains((string) ($r[0] ?? ''), 'Subtotal'));
+
+    expect($subtotal)->toHaveCount(2)
+        ->and($subtotal->first()[0])->toBe('Subtotal PT Sama');
+});
+
+test('sheet penjualan tanpa rincian tidak mencetak subtotal kosong', function () {
+    $hasil = app(LaporanService::class)->penjualanApotek(today(), today());
+
+    $sheet = new PenjualanSheet(today(), today(), $hasil, collect([]));
+
+    expect(collect($sheet->array())->contains(fn ($r) => str_contains((string) ($r[0] ?? ''), 'Subtotal')))->toBeFalse();
+});
+
+test('view cetak tanpa rincian menampilkan pesan kosong rincian', function () {
+    $layanan = app(LaporanService::class);
+
+    $html = view('laporan.apotek-print', [
+        'dari' => today(),
+        'sampai' => today(),
+        'hasil' => $layanan->penjualanApotek(today(), today()),
+        'pembelian' => $layanan->pembelianPerSupplier(today(), today()),
+        'rincian' => collect([]),
+        'pembelianDetail' => collect([]),
+    ])->render();
+
+    expect($html)->toContain('Tidak ada rincian penjualan pada rentang ini.');
 });
 
 test('halaman apotek menampilkan empty state tanpa data', function () {

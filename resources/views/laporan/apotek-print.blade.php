@@ -67,6 +67,9 @@
             </tr>
         </thead>
         <tbody>
+            @if ($rincian->isEmpty())
+                <tr><td colspan="11">Tidak ada rincian penjualan pada rentang ini.</td></tr>
+            @endif
             @forelse (['poli', 'umum', 'jasa', 'retur'] as $kunciSumber)
                 @php($kelompok = $rincian->where('sumber', $kunciSumber))
                 @foreach ($kelompok as $baris)
@@ -197,7 +200,8 @@
             <tr><th>Tanggal Faktur</th><th>No. Faktur</th><th>Supplier</th><th class="num">Total</th><th class="num">Terbayar</th><th class="num">Kredit Retur</th><th class="num">Sisa</th></tr>
         </thead>
         <tbody>
-            @forelse ($pembelianDetail->groupBy('supplier') as $supplier => $kelompok)
+            @forelse ($pembelianDetail->groupBy('supplier_id') as $kelompok)
+                @php($supplier = $kelompok->first()['supplier'])
                 @foreach ($kelompok as $baris)
                     <tr>
                         <td>{{ $baris['tanggal_faktur'] }}</td>
@@ -210,9 +214,8 @@
                     </tr>
                 @endforeach
                 <tr class="tutup">
-                    <td></td>
                     <td>Subtotal {{ $supplier }}</td>
-                    <td></td>
+                    <td colspan="2"></td>
                     <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['total'], 2), '0.00')) }}</td>
                     <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['terbayar'], 2), '0.00')) }}</td>
                     <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['kredit'], 2), '0.00')) }}</td>

@@ -80,7 +80,9 @@ class PenjualanSheet implements Export, FromArray, WithTitle
                 $totalLaba = bcadd($totalLaba, $baris['laba'], 6);
             }
 
-            $rows[] = ['Subtotal '.$label, '', '', '', '', '', '', '', (float) bcadd($totalPendapatan, '0.005', 2), (float) bcadd($totalHpp, '0.005', 2), (float) bcadd($totalLaba, '0.005', 2)];
+            if ($kelompok->isNotEmpty()) {
+                $rows[] = ['Subtotal '.$label, '', '', '', '', '', '', '', (float) bcadd($totalPendapatan, '0.005', 2), (float) bcadd($totalHpp, '0.005', 2), (float) bcadd($totalLaba, '0.005', 2)];
+            }
         }
 
         return $rows;

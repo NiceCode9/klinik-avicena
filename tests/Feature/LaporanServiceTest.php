@@ -789,6 +789,22 @@ test('rincian penjualan cocok dengan ringkasan per sumber', function () {
         ->and($barisRetur['harga_satuan'])->toBe('13200.00');
 });
 
+test('agregasi pembelian dari rincian sama dengan rekap langsung dan urut ketiga memakai id', function () {
+    $oleh = User::factory()->create();
+    $supplier = Supplier::create(['nama' => 'PT Alpha']);
+
+    // Dibuat berurutan: ZZZ lebih dulu agar urutan id berbeda dari urutan no_faktur.
+    buatFakturPembelianLap($supplier, $oleh, 'F-URUT-ZZZ', '2026-11-25');
+    buatFakturPembelianLap($supplier, $oleh, 'F-URUT-AAA', '2026-11-25');
+
+    $layanan = app(LaporanService::class);
+    $detail = $layanan->pembelianDetail(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'));
+
+    expect($detail->map->no_faktur->all())->toBe(['F-URUT-ZZZ', 'F-URUT-AAA'])
+        ->and($layanan->pembelianPerSupplierDariDetail($detail))
+        ->toMatchArray($layanan->pembelianPerSupplier(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30')));
+});
+
 test('rincian pembelian memakai posisi as-of yang sama dengan rekap', function () {
     $oleh = User::factory()->create();
     $supplier = Supplier::create(['nama' => 'PT Alpha']);

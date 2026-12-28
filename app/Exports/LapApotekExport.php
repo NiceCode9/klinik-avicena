@@ -25,8 +25,8 @@ class LapApotekExport implements Export, WithMultipleSheets
         $layanan = app(LaporanService::class);
         $hasil = $layanan->penjualanApotek($this->dari, $this->sampai);
         $rincian = $layanan->penjualanDetail($this->dari, $this->sampai);
-        $pembelian = $layanan->pembelianPerSupplier($this->dari, $this->sampai);
         $pembelianDetail = $layanan->pembelianDetail($this->dari, $this->sampai);
+        $pembelian = $layanan->pembelianPerSupplierDariDetail($pembelianDetail);
 
         return [
             new PenjualanSheet($this->dari, $this->sampai, $hasil, $rincian),
