@@ -36,7 +36,7 @@ class JasaSheet implements Export, FromArray, ShouldAutoSize, WithColumnWidths, 
     {
         $rows = [
             ['LAPORAN APOTEK — JASA & EMBALASE PER RESEP'],
-            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            ['Periode: '.$this->dari->toDateString().' s/d '.$this->sampai->toDateString()],
             [],
             ['Jasa & Embalase per Resep'],
             ['Tanggal', 'No. Resep', 'Pasien', 'Jasa Racik', 'Embalase', 'Total'],

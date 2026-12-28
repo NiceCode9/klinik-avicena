@@ -36,7 +36,7 @@ class RingkasanGolonganSheet implements Export, FromArray, ShouldAutoSize, WithC
     {
         $rows = [
             ['LAPORAN APOTEK — PENJUALAN PER GOLONGAN'],
-            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            ['Periode: '.$this->dari->toDateString().' s/d '.$this->sampai->toDateString()],
             [],
             ['Penjualan per Golongan'],
             ['Golongan', 'Pendapatan', 'HPP', 'Laba Kotor'],

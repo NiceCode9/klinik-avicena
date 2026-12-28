@@ -38,7 +38,7 @@ class UmumSheet implements Export, FromArray, ShouldAutoSize, WithColumnWidths, 
     {
         $rows = [
             ['LAPORAN APOTEK — RINCIAN PENJUALAN UMUM'],
-            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            ['Periode: '.$this->dari->toDateString().' s/d '.$this->sampai->toDateString()],
             [],
             ['Rincian Umum'],
             $this->headerRincianPenjualan(),

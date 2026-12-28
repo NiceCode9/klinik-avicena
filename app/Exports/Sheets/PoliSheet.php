@@ -38,7 +38,7 @@ class PoliSheet implements Export, FromArray, ShouldAutoSize, WithColumnWidths, 
     {
         $rows = [
             ['LAPORAN APOTEK — RINCIAN PENJUALAN POLI'],
-            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            ['Periode: '.$this->dari->toDateString().' s/d '.$this->sampai->toDateString()],
             [],
             ['Rincian Poli'],
             $this->headerRincianPenjualan(),

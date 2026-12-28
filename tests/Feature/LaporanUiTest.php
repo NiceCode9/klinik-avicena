@@ -1,5 +1,6 @@
 <?php
 
+use App\Exports\RingkasanPenjualanExport;
 use App\Exports\Sheets\PoliSheet;
 use App\Exports\Sheets\RincianPembelianSheet;
 use App\Models\Billing\Pembayaran;
@@ -14,6 +15,7 @@ use App\Services\Apotek\PenerimaanService;
 use App\Services\Billing\LaporanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 uses(RefreshDatabase::class);
 
@@ -180,6 +182,24 @@ test('export pdf per card menghasilkan dokumen pdf', function () {
         $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
         expect(str_starts_with($response->getContent(), '%PDF'))->toBeTrue();
     }
+});
+
+test('workbook excel memiliki periode terisi dan garis tabel yang terlihat', function () {
+    $dari = today()->startOfMonth();
+    $nama = 'uji-lap-apotek-'.fake()->numerify('######').'.xlsx';
+
+    Excel::store(new RingkasanPenjualanExport($dari, today()), $nama, 'local');
+
+    $workbook = IOFactory::load(storage_path('app/private/'.$nama));
+    $sheet = $workbook->getSheetByName('Ringkasan');
+    $perintah = $sheet->getStyle('B5')->getBorders();
+
+    expect($sheet->getCell('A2')->getValue())->toContain($dari->toDateString())
+        ->and($sheet->getCell('A2')->getValue())->toContain(today()->toDateString())
+        ->and($perintah->getTop()->getBorderStyle())->toBe('thin')
+        ->and($perintah->getTop()->getColor()->getARGB())->toEndWith('808080');
+
+    unlink(storage_path('app/private/'.$nama));
 });
 
 test('route export gabungan lama tidak ada', function () {

@@ -36,7 +36,7 @@ class RincianGolonganSheet implements Export, FromArray, ShouldAutoSize, WithCol
     {
         $rows = [
             ['LAPORAN APOTEK — RINCIAN PER GOLONGAN'],
-            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            ['Periode: '.$this->dari->toDateString().' s/d '.$this->sampai->toDateString()],
             [],
             ['Rincian per Golongan'],
             $this->headerRincianPenjualan(),

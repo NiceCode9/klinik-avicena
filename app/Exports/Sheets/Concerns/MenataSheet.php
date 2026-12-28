@@ -33,7 +33,7 @@ trait MenataSheet
                         'borders' => [
                             'allBorders' => [
                                 'borderStyle' => Border::BORDER_THIN,
-                                'color' => ['rgb' => 'BFBFBF'],
+                                'color' => ['rgb' => '808080'],
                             ],
                         ],
                     ]);

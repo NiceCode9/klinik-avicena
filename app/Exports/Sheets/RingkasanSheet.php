@@ -36,7 +36,7 @@ class RingkasanSheet implements Export, FromArray, ShouldAutoSize, WithColumnWid
     {
         $rows = [
             ['LAPORAN APOTEK — RINGKASAN PENJUALAN'],
-            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            ['Periode: '.$this->dari->toDateString().' s/d '.$this->sampai->toDateString()],
             [],
             ['Ringkasan Penjualan'],
             ['Sumber', 'Pendapatan', 'HPP', 'Laba Kotor'],

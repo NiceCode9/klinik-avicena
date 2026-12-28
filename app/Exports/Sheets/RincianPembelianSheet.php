@@ -36,7 +36,7 @@ class RincianPembelianSheet implements Export, FromArray, ShouldAutoSize, WithCo
     {
         $rows = [
             ['LAPORAN APOTEK — RINCIAN PEMBELIAN PER FAKTUR'],
-            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            ['Periode: '.$this->dari->toDateString().' s/d '.$this->sampai->toDateString()],
             [],
             ['Rincian Pembelian per Faktur'],
             ['Tanggal Faktur', 'No. Faktur', 'Supplier', 'Total', 'Terbayar', 'Kredit Retur', 'Sisa'],
