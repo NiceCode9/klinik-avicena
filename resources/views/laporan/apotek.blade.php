@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Penjualan Apotek')
-@section('page-title', 'Penjualan Apotek')
+@section('title', 'Lap. Apotek')
+@section('page-title', 'Lap. Apotek')
 
 @section('content')
     @include('laporan._filter')
@@ -84,4 +84,50 @@
     @else
         <div class="alert alert-light border">Belum ada data pada rentang ini.</div>
     @endif
+
+    <div class="card mt-3">
+        <div class="card-header">Pembelian per Supplier</div>
+        <div class="card-body p-0">
+            @if ($pembelian['baris']->isEmpty())
+                <p class="text-muted p-3 mb-0">Belum ada pembelian pada rentang ini.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Supplier</th>
+                                <th class="text-end">Faktur</th>
+                                <th class="text-end">Total Pembelian</th>
+                                <th class="text-end">Terbayar</th>
+                                <th class="text-end">Kredit Retur</th>
+                                <th class="text-end">Sisa Hutang</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pembelian['baris'] as $item)
+                                <tr>
+                                    <td>{{ $item['supplier'] }}</td>
+                                    <td class="text-end">{{ $item['jumlah_faktur'] }}</td>
+                                    <td class="text-end">{{ number_format((float) $item['total'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format((float) $item['terbayar'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format((float) $item['kredit'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format((float) $item['sisa'], 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="table-light fw-bold">
+                            <tr>
+                                <td>Total</td>
+                                <td class="text-end">{{ $pembelian['total']['jumlah_faktur'] }}</td>
+                                <td class="text-end">{{ number_format((float) $pembelian['total']['total'], 0, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format((float) $pembelian['total']['terbayar'], 0, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format((float) $pembelian['total']['kredit'], 0, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format((float) $pembelian['total']['sisa'], 0, ',', '.') }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
 @endsection

@@ -4,7 +4,11 @@ use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
 use App\Models\Billing\Tagihan;
 use App\Models\Master\MetodeBayar;
+use App\Models\Master\Obat;
+use App\Models\Master\Satuan;
+use App\Models\Master\Supplier;
 use App\Models\User;
+use App\Services\Apotek\PenerimaanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -80,6 +84,39 @@ test('menu laporan terdaftar di config', function () {
     $kode = collect(config('menu'))->flatMap(fn ($grup) => $grup['anak'] ?? [])->pluck('kode');
 
     expect($kode)->toContain('laporan.shift', 'laporan.apotek', 'laporan.lab', 'laporan.setoran_dokter');
+});
+
+test('halaman apotek menampilkan seksi pembelian per supplier', function () {
+    $admin = penggunaDenganIzin(['laporan.apotek']);
+    $supplier = Supplier::create(['nama' => 'PT Beli Ui']);
+    $satuan = Satuan::firstOrCreate(['nama' => 'Tablet '.fake()->unique()->numerify('###')]);
+    $obat = Obat::create([
+        'kode' => 'OBT-'.fake()->unique()->numerify('#####'),
+        'nama' => 'Obat Beli Ui',
+        'satuan_id' => $satuan->id,
+        'golongan' => 'bebas',
+        'aktif' => true,
+    ]);
+
+    app(PenerimaanService::class)->simpan([
+        'no_faktur' => 'F-BELI-UI-1',
+        'supplier_id' => $supplier->id,
+        'tanggal_faktur' => today()->toDateString(),
+        'tanggal_terima' => today()->toDateString(),
+        'detail' => [[
+            'obat_id' => $obat->id,
+            'nomor_bets' => 'B-UI-1',
+            'tanggal_kedaluwarsa' => today()->addYear()->toDateString(),
+            'jumlah' => '10',
+            'harga_beli' => '1000',
+        ]],
+    ], $admin);
+
+    $this->actingAs($admin)
+        ->get(route('laporan-apotek.index'))
+        ->assertOk()
+        ->assertSee('Pembelian per Supplier')
+        ->assertSee('PT Beli Ui');
 });
 
 test('halaman apotek menampilkan empty state tanpa data', function () {

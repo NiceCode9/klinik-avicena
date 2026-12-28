@@ -54,6 +54,7 @@ class LaporanController extends Controller implements HasMiddleware
             'dari' => $dari,
             'sampai' => $sampai,
             'hasil' => $this->laporan->penjualanApotek($dari, $sampai),
+            'pembelian' => $this->laporan->pembelianPerSupplier($dari, $sampai),
         ]);
     }
 
