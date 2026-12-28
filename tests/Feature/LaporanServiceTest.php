@@ -846,3 +846,53 @@ test('rincian pembelian memakai posisi as-of yang sama dengan rekap', function (
         'sisa' => '4000.00',
     ]);
 });
+
+test('agregasi jasa per resep menjumlahkan komponen per nomor resep', function () {
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihan = buatPenjualanResepLaporan($batch, '2');
+    $item = ResepItem::latest('id')->first();
+
+    foreach ([
+        ['jasa_racik', '5000'],
+        ['embalase', '1000'],
+        ['embalase', '2000'],
+    ] as [$komponen, $subtotal]) {
+        TagihanDetail::create([
+            'tagihan_id' => $tagihan->id,
+            'komponen' => $komponen,
+            'referensi_tipe' => 'erm_resep_item',
+            'referensi_id' => $item->id,
+            'deskripsi' => $komponen,
+            'jumlah' => '1',
+            'harga_satuan' => $subtotal,
+            'subtotal' => $subtotal,
+        ]);
+    }
+
+    $hasil = app(LaporanService::class)->penjualanJasaPerResep(today(), today());
+
+    expect($hasil)->toHaveCount(1)
+        ->and($hasil[0]['jasa_racik'])->toBe('5000.00')
+        ->and($hasil[0]['embalase'])->toBe('3000.00')
+        ->and($hasil[0]['total'])->toBe('8000.00')
+        ->and($hasil[0]['no_resep'])->toBe(Resep::sole()->no_resep)
+        ->and($hasil[0]['tanggal'])->toBe(today()->toDateString());
+});
+
+test('baris retur pada rincian membawa asal sesuai dokumen asal', function () {
+    $user = User::factory()->create();
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihanResep = buatPenjualanResepLaporan($batch, '2');
+    $tagihanUmum = buatPenjualanUmumLaporan($batch, '1');
+    buatReturLaporan($tagihanResep, $batch, '1', '13200', $user);
+    buatReturLaporan($tagihanUmum, $batch, '1', '13200', $user);
+
+    $rincian = app(LaporanService::class)->penjualanDetail(today(), today());
+    $retur = $rincian->where('sumber', 'retur');
+
+    expect($retur)->toHaveCount(2)
+        ->and($retur->contains(fn ($b) => $b['asal'] === 'poli'))->toBeTrue()
+        ->and($retur->contains(fn ($b) => $b['asal'] === 'umum'))->toBeTrue();
+});

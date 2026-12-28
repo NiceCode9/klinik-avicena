@@ -227,7 +227,7 @@ class LaporanService
                 ->whereColumn('t.kunjungan_id', 'k.id')
                 ->where('t.jenis', 'farmasi')
                 ->where('t.status', 'batal'))
-            ->selectRaw("DATE(r.diserahkan_pada) as tanggal, 'poli' as sumber, o.golongan as golongan, r.no_resep as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, o.nama as obat, pr.jumlah as jumlah, pr.harga_jual_satuan as harga_satuan, pr.jumlah * pr.harga_jual_satuan as pendapatan, pr.jumlah * {$hpp} as hpp, pr.id as sort_id");
+            ->selectRaw("DATE(r.diserahkan_pada) as tanggal, 'poli' as sumber, o.golongan as golongan, r.no_resep as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, o.nama as obat, pr.jumlah as jumlah, pr.harga_jual_satuan as harga_satuan, pr.jumlah * pr.harga_jual_satuan as pendapatan, pr.jumlah * {$hpp} as hpp, pr.id as sort_id, NULL as asal_resep_id");
 
         $umum = DB::table('apt_penjualan_umum_detail as d')
             ->join('apt_penjualan_umum as pu', 'pu.id', '=', 'd.penjualan_id')
@@ -242,7 +242,7 @@ class LaporanService
                 ->whereColumn('t.penjualan_umum_id', 'pu.id')
                 ->where('t.jenis', 'farmasi')
                 ->where('t.status', 'batal'))
-            ->selectRaw("pu.tanggal as tanggal, 'umum' as sumber, o.golongan as golongan, pu.no_penjualan as no_dokumen, COALESCE(ps.nama_lengkap, pu.nama_pembeli, '-') as pasien_pembeli, o.nama as obat, d.jumlah as jumlah, d.harga_satuan as harga_satuan, d.subtotal as pendapatan, d.jumlah * {$hpp} as hpp, d.id as sort_id");
+            ->selectRaw("pu.tanggal as tanggal, 'umum' as sumber, o.golongan as golongan, pu.no_penjualan as no_dokumen, COALESCE(ps.nama_lengkap, pu.nama_pembeli, '-') as pasien_pembeli, o.nama as obat, d.jumlah as jumlah, d.harga_satuan as harga_satuan, d.subtotal as pendapatan, d.jumlah * {$hpp} as hpp, d.id as sort_id, NULL as asal_resep_id");
 
         $retur = DB::table('apt_retur_pasien_detail as rd')
             ->join('apt_retur_pasien as rt', 'rt.id', '=', 'rd.retur_id')
@@ -262,7 +262,7 @@ class LaporanService
             ->whereNotNull('rt.disetujui_oleh')
             ->whereBetween('rt.tanggal', [$dariTanggal, $sampaiTanggal])
             ->whereRaw("COALESCE(tr.status, tp.status, '') <> 'batal'")
-            ->selectRaw("rt.tanggal as tanggal, 'retur' as sumber, o.golongan as golongan, rt.no_retur as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, o.nama as obat, rd.jumlah as jumlah, CASE WHEN rd.jumlah > 0 THEN rd.nilai_kembali / rd.jumlah END as harga_satuan, -rd.nilai_kembali as pendapatan, -rd.jumlah * {$hpp} as hpp, rd.id as sort_id");
+            ->selectRaw("rt.tanggal as tanggal, 'retur' as sumber, o.golongan as golongan, rt.no_retur as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, o.nama as obat, rd.jumlah as jumlah, CASE WHEN rd.jumlah > 0 THEN rd.nilai_kembali / rd.jumlah END as harga_satuan, -rd.nilai_kembali as pendapatan, -rd.jumlah * {$hpp} as hpp, rd.id as sort_id, rt.resep_id as asal_resep_id");
 
         $jasa = DB::table('bil_tagihan_detail as td')
             ->join('bil_tagihan as t', 't.id', '=', 'td.tagihan_id')
@@ -277,7 +277,7 @@ class LaporanService
             ->where('t.jenis', 'farmasi')
             ->where('t.status', '!=', 'batal')
             ->whereBetween('r.diserahkan_pada', [$awal, $akhir])
-            ->selectRaw("DATE(r.diserahkan_pada) as tanggal, 'jasa' as sumber, NULL as golongan, r.no_resep as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, CASE td.komponen WHEN 'jasa_racik' THEN 'Jasa Racik' ELSE 'Embalase' END as obat, 1 as jumlah, NULL as harga_satuan, td.subtotal as pendapatan, 0 as hpp, td.id as sort_id");
+            ->selectRaw("DATE(r.diserahkan_pada) as tanggal, 'jasa' as sumber, NULL as golongan, r.no_resep as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, CASE td.komponen WHEN 'jasa_racik' THEN 'Jasa Racik' ELSE 'Embalase' END as obat, 1 as jumlah, NULL as harga_satuan, td.subtotal as pendapatan, 0 as hpp, td.id as sort_id, NULL as asal_resep_id");
 
         $union = $resep->unionAll($umum)->unionAll($retur)->unionAll($jasa);
 
@@ -295,6 +295,9 @@ class LaporanService
                 return [
                     'tanggal' => (string) $baris->tanggal,
                     'sumber' => (string) $baris->sumber,
+                    'asal' => (string) $baris->sumber === 'retur'
+                        ? (! empty($baris->asal_resep_id) ? 'poli' : 'umum')
+                        : (string) $baris->sumber,
                     'golongan' => $baris->golongan,
                     'no_dokumen' => (string) $baris->no_dokumen,
                     'pasien_pembeli' => (string) $baris->pasien_pembeli,
@@ -306,6 +309,44 @@ class LaporanService
                     'laba' => bcsub($pendapatan, $hpp, 6),
                 ];
             })->values();
+    }
+
+    /**
+     * Agregasi jasa racik dan embalase per nomor resep untuk sheet Jasa export.
+     *
+     * @return Collection<int, array{tanggal: string, no_resep: string, pasien: string, jasa_racik: string, embalase: string, total: string}>
+     */
+    public function penjualanJasaPerResep(CarbonInterface $dari, CarbonInterface $sampai): Collection
+    {
+        $awal = Carbon::instance($dari)->startOfDay();
+        $akhir = Carbon::instance($sampai)->endOfDay();
+
+        return DB::table('bil_tagihan_detail as td')
+            ->join('bil_tagihan as t', 't.id', '=', 'td.tagihan_id')
+            ->join('erm_resep_item as ri', fn ($join) => $join
+                ->on('ri.id', '=', 'td.referensi_id')
+                ->where('td.referensi_tipe', '=', 'erm_resep_item'))
+            ->join('erm_resep as r', 'r.id', '=', 'ri.resep_id')
+            ->join('erm_pemeriksaan as e', 'e.id', '=', 'r.pemeriksaan_id')
+            ->join('reg_kunjungan as k', 'k.id', '=', 'e.kunjungan_id')
+            ->leftJoin('mtr_pasien as ps', 'ps.id', '=', 'k.pasien_id')
+            ->whereIn('td.komponen', ['jasa_racik', 'embalase'])
+            ->where('t.jenis', 'farmasi')
+            ->where('t.status', '!=', 'batal')
+            ->whereBetween('r.diserahkan_pada', [$awal, $akhir])
+            ->groupBy('r.id', 'r.no_resep', 'r.diserahkan_pada', 'ps.nama_lengkap')
+            ->selectRaw("DATE(r.diserahkan_pada) as tanggal, r.no_resep, COALESCE(ps.nama_lengkap, '-') as pasien, ROUND(SUM(CASE WHEN td.komponen = 'jasa_racik' THEN td.subtotal ELSE 0 END), 2) as jasa_racik, ROUND(SUM(CASE WHEN td.komponen = 'embalase' THEN td.subtotal ELSE 0 END), 2) as embalase, ROUND(SUM(td.subtotal), 2) as total")
+            ->orderBy('tanggal')
+            ->orderBy('r.id')
+            ->get()
+            ->map(fn (object $baris) => [
+                'tanggal' => (string) $baris->tanggal,
+                'no_resep' => (string) $baris->no_resep,
+                'pasien' => (string) $baris->pasien,
+                'jasa_racik' => $this->dua($baris->jasa_racik),
+                'embalase' => $this->dua($baris->embalase),
+                'total' => $this->dua($baris->total),
+            ])->values();
     }
 
     /**
