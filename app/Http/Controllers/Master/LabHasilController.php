@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\Lab\Permintaan;
-use App\Models\Lab\PermintaanDetail;
 use App\Models\Master\Dokter;
 use App\Models\Sys\LogAktivitas;
 use App\Services\Lab\LabService;
@@ -49,21 +48,12 @@ class LabHasilController extends Controller implements HasMiddleware
 
         $request->validate([
             'hasil' => ['nullable', 'array'],
+            'hasil.*' => ['nullable', 'array'],
+            'hasil.*.*' => ['nullable', 'string', 'max:100'],
         ]);
 
         try {
-            foreach ((array) $request->input('hasil', []) as $detailId => $params) {
-                $detail = PermintaanDetail::findOrFail((int) $detailId);
-                foreach ((array) $params as $parameterId => $nilai) {
-                    if (trim((string) $nilai) === '') {
-                        continue;
-                    }
-                    $layanan->simpanHasil($detail, [
-                        'parameter_lab_id' => (int) $parameterId,
-                        'nilai' => $nilai,
-                    ], $request->user());
-                }
-            }
+            $layanan->simpanHasilPermintaan($permintaan, (array) $request->input('hasil', []), $request->user());
         } catch (\Throwable $e) {
             return redirect()->route('lab-hasil.edit', $permintaan)->with('galat', $e->getMessage());
         }

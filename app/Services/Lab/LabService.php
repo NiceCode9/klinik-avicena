@@ -138,6 +138,52 @@ class LabService
         });
     }
 
+    /**
+     * Simpan hasil beberapa detail sekaligus dalam satu transaksi.
+     *
+     * Setiap detail wajib milik permintaan ini; bila satu nilai gagal
+     * divalidasi, seluruh penyimpanan dibatalkan (tidak ada simpan parsial).
+     *
+     * @param  array<int|string, mixed>  $hasil  detail_id => [parameter_lab_id => nilai]
+     */
+    public function simpanHasilPermintaan(Permintaan $permintaan, array $hasil, ?User $oleh = null): void
+    {
+        DB::transaction(function () use ($permintaan, $hasil, $oleh) {
+            $terkunci = Permintaan::whereKey($permintaan->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->dikunci) {
+                throw new DataTerkunciException;
+            }
+
+            foreach ($hasil as $detailId => $params) {
+                $detail = $terkunci->permintaanDetail()->whereKey((int) $detailId)->first();
+
+                if ($detail === null) {
+                    throw new \InvalidArgumentException('Detail lab tidak termasuk permintaan ini.');
+                }
+
+                if (! is_array($params)) {
+                    throw new \InvalidArgumentException('Hasil lab tidak valid.');
+                }
+
+                foreach ($params as $parameterId => $nilai) {
+                    if ($nilai !== null && ! is_scalar($nilai)) {
+                        throw new \InvalidArgumentException('Hasil lab tidak valid.');
+                    }
+
+                    if (trim((string) $nilai) === '') {
+                        continue;
+                    }
+
+                    $this->simpanHasil($detail, [
+                        'parameter_lab_id' => (int) $parameterId,
+                        'nilai' => $nilai,
+                    ], $oleh);
+                }
+            }
+        });
+    }
+
     public function kunci($sumber, $arg1 = null, $arg2 = null, $arg3 = null): Permintaan
     {
         $oleh = null;
