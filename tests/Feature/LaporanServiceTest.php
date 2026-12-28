@@ -724,3 +724,93 @@ test('rekap pembelian per supplier memakai posisi tutup buku per rentang', funct
         'sisa' => '1000.00',
     ])->and($desember['total']['sisa'])->toBe('1000.00');
 });
+
+test('rincian penjualan cocok dengan ringkasan per sumber', function () {
+    $user = User::factory()->create();
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '10000', '10');
+    $tagihanResep = buatPenjualanResepLaporan($batch, '2');
+    buatPenjualanUmumLaporan($batch, '1');
+    buatReturLaporan($tagihanResep, $batch, '1', '13200', $user);
+
+    $itemResep = ResepItem::latest('id')->first();
+    TagihanDetail::create([
+        'tagihan_id' => $tagihanResep->id,
+        'komponen' => 'jasa_racik',
+        'referensi_tipe' => 'erm_resep_item',
+        'referensi_id' => $itemResep->id,
+        'deskripsi' => 'Jasa racik',
+        'jumlah' => '1',
+        'harga_satuan' => '5000',
+        'subtotal' => '5000',
+    ]);
+
+    $layanan = app(LaporanService::class);
+    $rincian = $layanan->penjualanDetail(today(), today());
+    $ringkasan = $layanan->penjualanApotek(today(), today());
+
+    foreach (['poli', 'umum', 'jasa', 'retur'] as $sumberKunci) {
+        $barisSumber = $rincian->where('sumber', $sumberKunci);
+        $pendapatan = $barisSumber->reduce(fn ($t, $b) => bcadd($t, $b['pendapatan'], 2), '0.00');
+        $hpp = $barisSumber->reduce(fn ($t, $b) => bcadd($t, $b['hpp'], 2), '0.00');
+
+        expect($pendapatan)->toBe($ringkasan['sumber'][$sumberKunci]['pendapatan'])
+            ->and($hpp)->toBe($ringkasan['sumber'][$sumberKunci]['hpp']);
+    }
+
+    $barisPoli = $rincian->where('sumber', 'poli')->first();
+    $barisJasa = $rincian->where('sumber', 'jasa')->first();
+    $barisRetur = $rincian->where('sumber', 'retur')->first();
+
+    expect($barisPoli['no_dokumen'])->toBe(Resep::sole()->no_resep)
+        ->and($barisPoli['pasien_pembeli'])->not->toBe('-')
+        ->and($barisPoli['golongan'])->toBe('keras')
+        ->and($barisJasa['obat'])->toBe('Jasa Racik')
+        ->and($barisJasa['hpp'])->toBe('0.00')
+        ->and($barisJasa['golongan'])->toBeNull()
+        ->and($barisRetur['pendapatan'])->toBe('-13200.00')
+        ->and($barisRetur['hpp'])->toBe('-11000.00')
+        ->and($barisRetur['harga_satuan'])->toBe('13200.00');
+});
+
+test('rincian pembelian memakai posisi as-of yang sama dengan rekap', function () {
+    $oleh = User::factory()->create();
+    $supplier = Supplier::create(['nama' => 'PT Alpha']);
+    $metode = MetodeBayar::firstOrCreate(['nama' => 'Transfer'], ['aktif' => true]);
+    $faktur = buatFakturPembelianLap($supplier, $oleh, 'F-BELI-DETAIL', '2026-11-25');
+
+    app(PembayaranSupplierService::class)->bayar($faktur, [
+        'tanggal_bayar' => '2026-11-26',
+        'jumlah_bayar' => '4000',
+        'metode_bayar_id' => $metode->id,
+    ], $oleh);
+
+    $batch = StokBatch::where('obat_id', $faktur->penerimaanDetail->first()->obat_id)->sole();
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $faktur->id,
+        'alasan' => 'rusak',
+        'tanggal' => '2026-11-28',
+        'detail' => [['stok_batch_id' => $batch->id, 'jumlah' => '2']],
+    ], $oleh);
+    app(ReturSupplierService::class)->kirim($retur, $oleh);
+    app(ReturSupplierService::class)->terima($retur, $oleh);
+    ReturSupplier::whereKey($retur->id)->update(['updated_at' => '2026-12-05 10:00:00']);
+
+    $layanan = app(LaporanService::class);
+
+    $november = $layanan->pembelianDetail(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'))->firstWhere('no_faktur', 'F-BELI-DETAIL');
+    $desember = $layanan->pembelianDetail(Carbon::parse('2026-11-01'), Carbon::parse('2026-12-31'))->firstWhere('no_faktur', 'F-BELI-DETAIL');
+
+    expect($november)->toMatchArray([
+        'tanggal_faktur' => '2026-11-25',
+        'supplier' => 'PT Alpha',
+        'total' => '10000.00',
+        'terbayar' => '4000.00',
+        'kredit' => '0.00',
+        'sisa' => '6000.00',
+    ])->and($desember)->toMatchArray([
+        'terbayar' => '4000.00',
+        'kredit' => '2000.00',
+        'sisa' => '4000.00',
+    ]);
+});

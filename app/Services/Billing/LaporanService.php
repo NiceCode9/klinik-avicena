@@ -198,12 +198,121 @@ class LaporanService
     }
 
     /**
-     * Rekap pembelian per supplier untuk tutup buku: posisi terbayar dan kredit
-     * dibatasi sampai akhir rentang (`tanggal_bayar` / penerimaan retur).
+     * Rincian transaksi penjualan untuk export: baris-baris di balik ringkasan
+     * `penjualanApotek()` dengan filter pengecualian batal yang sama persis.
      *
-     * @return array{baris: Collection<int, array{supplier: string, jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}>, total: array{jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}}
+     * @return Collection<int, array{tanggal: string, sumber: string, golongan: ?string, no_dokumen: string, pasien_pembeli: string, obat: string, jumlah: string, harga_satuan: ?string, pendapatan: string, hpp: string, laba: string}>
      */
-    public function pembelianPerSupplier(CarbonInterface $dari, CarbonInterface $sampai): array
+    public function penjualanDetail(CarbonInterface $dari, CarbonInterface $sampai): Collection
+    {
+        $awal = Carbon::instance($dari)->startOfDay();
+        $akhir = Carbon::instance($sampai)->endOfDay();
+        $dariTanggal = $awal->toDateString();
+        $sampaiTanggal = $akhir->toDateString();
+        $hpp = 'b.harga_beli * (1 + COALESCE(pn.ppn_persen, 0) / 100)';
+
+        $resep = DB::table('apt_pengeluaran_resep as pr')
+            ->join('erm_resep_item as ri', 'ri.id', '=', 'pr.resep_item_id')
+            ->join('erm_resep as r', 'r.id', '=', 'ri.resep_id')
+            ->join('erm_pemeriksaan as e', 'e.id', '=', 'r.pemeriksaan_id')
+            ->join('reg_kunjungan as k', 'k.id', '=', 'e.kunjungan_id')
+            ->join('apt_stok_batch as b', 'b.id', '=', 'pr.stok_batch_id')
+            ->join('mtr_obat as o', 'o.id', '=', 'pr.obat_id')
+            ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
+            ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
+            ->leftJoin('mtr_pasien as ps', 'ps.id', '=', 'k.pasien_id')
+            ->whereBetween('r.diserahkan_pada', [$awal, $akhir])
+            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
+                ->from('bil_tagihan as t')
+                ->whereColumn('t.kunjungan_id', 'k.id')
+                ->where('t.jenis', 'farmasi')
+                ->where('t.status', 'batal'))
+            ->selectRaw("DATE(r.diserahkan_pada) as tanggal, 'poli' as sumber, o.golongan as golongan, r.no_resep as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, o.nama as obat, pr.jumlah as jumlah, pr.harga_jual_satuan as harga_satuan, pr.jumlah * pr.harga_jual_satuan as pendapatan, pr.jumlah * {$hpp} as hpp, pr.id as sort_id");
+
+        $umum = DB::table('apt_penjualan_umum_detail as d')
+            ->join('apt_penjualan_umum as pu', 'pu.id', '=', 'd.penjualan_id')
+            ->join('apt_stok_batch as b', 'b.id', '=', 'd.stok_batch_id')
+            ->join('mtr_obat as o', 'o.id', '=', 'd.obat_id')
+            ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
+            ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
+            ->leftJoin('mtr_pasien as ps', 'ps.id', '=', 'pu.pasien_id')
+            ->whereBetween('pu.tanggal', [$dariTanggal, $sampaiTanggal])
+            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
+                ->from('bil_tagihan as t')
+                ->whereColumn('t.penjualan_umum_id', 'pu.id')
+                ->where('t.jenis', 'farmasi')
+                ->where('t.status', 'batal'))
+            ->selectRaw("pu.tanggal as tanggal, 'umum' as sumber, o.golongan as golongan, pu.no_penjualan as no_dokumen, COALESCE(ps.nama_lengkap, pu.nama_pembeli, '-') as pasien_pembeli, o.nama as obat, d.jumlah as jumlah, d.harga_satuan as harga_satuan, d.subtotal as pendapatan, d.jumlah * {$hpp} as hpp, d.id as sort_id");
+
+        $retur = DB::table('apt_retur_pasien_detail as rd')
+            ->join('apt_retur_pasien as rt', 'rt.id', '=', 'rd.retur_id')
+            ->join('apt_stok_batch as b', 'b.id', '=', 'rd.stok_batch_id')
+            ->join('mtr_obat as o', 'o.id', '=', 'rd.obat_id')
+            ->leftJoin('apt_penerimaan_detail as pd', 'pd.id', '=', 'b.penerimaan_detail_id')
+            ->leftJoin('apt_penerimaan as pn', 'pn.id', '=', 'pd.penerimaan_id')
+            ->leftJoin('erm_resep as rr', 'rr.id', '=', 'rt.resep_id')
+            ->leftJoin('erm_pemeriksaan as re', 're.id', '=', 'rr.pemeriksaan_id')
+            ->leftJoin('bil_tagihan as tr', fn ($join) => $join
+                ->on('tr.kunjungan_id', '=', 're.kunjungan_id')
+                ->where('tr.jenis', '=', 'farmasi'))
+            ->leftJoin('bil_tagihan as tp', fn ($join) => $join
+                ->on('tp.penjualan_umum_id', '=', 'rt.penjualan_id')
+                ->where('tp.jenis', '=', 'farmasi'))
+            ->leftJoin('mtr_pasien as ps', 'ps.id', '=', 'rt.pasien_id')
+            ->whereNotNull('rt.disetujui_oleh')
+            ->whereBetween('rt.tanggal', [$dariTanggal, $sampaiTanggal])
+            ->whereRaw("COALESCE(tr.status, tp.status, '') <> 'batal'")
+            ->selectRaw("rt.tanggal as tanggal, 'retur' as sumber, o.golongan as golongan, rt.no_retur as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, o.nama as obat, rd.jumlah as jumlah, CASE WHEN rd.jumlah > 0 THEN rd.nilai_kembali / rd.jumlah END as harga_satuan, -rd.nilai_kembali as pendapatan, -rd.jumlah * {$hpp} as hpp, rd.id as sort_id");
+
+        $jasa = DB::table('bil_tagihan_detail as td')
+            ->join('bil_tagihan as t', 't.id', '=', 'td.tagihan_id')
+            ->join('erm_resep_item as ri', fn ($join) => $join
+                ->on('ri.id', '=', 'td.referensi_id')
+                ->where('td.referensi_tipe', '=', 'erm_resep_item'))
+            ->join('erm_resep as r', 'r.id', '=', 'ri.resep_id')
+            ->join('erm_pemeriksaan as e', 'e.id', '=', 'r.pemeriksaan_id')
+            ->join('reg_kunjungan as k', 'k.id', '=', 'e.kunjungan_id')
+            ->leftJoin('mtr_pasien as ps', 'ps.id', '=', 'k.pasien_id')
+            ->whereIn('td.komponen', ['jasa_racik', 'embalase'])
+            ->where('t.jenis', 'farmasi')
+            ->where('t.status', '!=', 'batal')
+            ->whereBetween('r.diserahkan_pada', [$awal, $akhir])
+            ->selectRaw("DATE(r.diserahkan_pada) as tanggal, 'jasa' as sumber, NULL as golongan, r.no_resep as no_dokumen, COALESCE(ps.nama_lengkap, '-') as pasien_pembeli, CASE td.komponen WHEN 'jasa_racik' THEN 'Jasa Racik' ELSE 'Embalase' END as obat, 1 as jumlah, NULL as harga_satuan, td.subtotal as pendapatan, 0 as hpp, td.id as sort_id");
+
+        $union = $resep->unionAll($umum)->unionAll($retur)->unionAll($jasa);
+
+        return DB::query()->fromSub($union, 'baris')
+            ->orderByRaw("FIELD(sumber, 'poli', 'umum', 'jasa', 'retur')")
+            ->orderBy('tanggal')
+            ->orderBy('sort_id')
+            ->get()
+            ->map(function (object $baris) {
+                $pendapatan = $this->dua($baris->pendapatan);
+                $hpp = $this->dua($baris->hpp);
+
+                return [
+                    'tanggal' => (string) $baris->tanggal,
+                    'sumber' => (string) $baris->sumber,
+                    'golongan' => $baris->golongan,
+                    'no_dokumen' => (string) $baris->no_dokumen,
+                    'pasien_pembeli' => (string) $baris->pasien_pembeli,
+                    'obat' => (string) $baris->obat,
+                    'jumlah' => bcadd((string) $baris->jumlah, '0', 3),
+                    'harga_satuan' => $baris->harga_satuan === null ? null : $this->dua($baris->harga_satuan),
+                    'pendapatan' => $pendapatan,
+                    'hpp' => $hpp,
+                    'laba' => bcsub($pendapatan, $hpp, 2),
+                ];
+            })->values();
+    }
+
+    /**
+     * Rincian faktur pembelian untuk export: posisi terbayar dan kredit dibatasi
+     * sampai akhir rentang (`tanggal_bayar` / penerimaan retur).
+     *
+     * @return Collection<int, array{supplier_id: int, supplier: string, tanggal_faktur: string, no_faktur: string, total: string, terbayar: string, kredit: string, sisa: string}>
+     */
+    public function pembelianDetail(CarbonInterface $dari, CarbonInterface $sampai): Collection
     {
         $awal = Carbon::instance($dari)->startOfDay();
         $akhir = Carbon::instance($sampai)->endOfDay();
@@ -221,17 +330,43 @@ class LaporanService
             ->selectRaw('penerimaan_id, SUM(jumlah_bayar) as total')
             ->pluck('total', 'penerimaan_id');
 
-        $perSupplier = [];
-
-        foreach ($faktur as $item) {
-            $kunci = $item->supplier_id;
-            $totalFaktur = bcadd((string) $item->total, '0', 2);
+        return $faktur->map(function (Penerimaan $item) use ($akhir, $terbayarMap) {
+            $total = bcadd((string) $item->total, '0', 2);
             $terbayar = bcadd((string) ($terbayarMap[$item->id] ?? '0'), '0', 2);
             $kredit = $item->kreditReturSampai($akhir);
-            $sisa = bcsub(bcsub($totalFaktur, $terbayar, 2), $kredit, 2);
+
+            return [
+                'supplier_id' => (int) $item->supplier_id,
+                'supplier' => $item->supplier?->nama ?? '-',
+                'tanggal_faktur' => $item->tanggal_faktur->toDateString(),
+                'no_faktur' => $item->no_faktur,
+                'total' => $total,
+                'terbayar' => $terbayar,
+                'kredit' => $kredit,
+                'sisa' => bcsub(bcsub($total, $terbayar, 2), $kredit, 2),
+            ];
+        })->sortBy([
+            ['supplier', 'asc'],
+            ['tanggal_faktur', 'asc'],
+            ['no_faktur', 'asc'],
+        ])->values();
+    }
+
+    /**
+     * Rekap pembelian per supplier untuk tutup buku: posisi terbayar dan kredit
+     * dibatasi sampai akhir rentang (`tanggal_bayar` / penerimaan retur).
+     *
+     * @return array{baris: Collection<int, array{supplier: string, jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}>, total: array{jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}}
+     */
+    public function pembelianPerSupplier(CarbonInterface $dari, CarbonInterface $sampai): array
+    {
+        $perSupplier = [];
+
+        foreach ($this->pembelianDetail($dari, $sampai) as $item) {
+            $kunci = $item['supplier_id'];
 
             $perSupplier[$kunci] ??= [
-                'supplier' => $item->supplier?->nama ?? '-',
+                'supplier' => $item['supplier'],
                 'jumlah_faktur' => 0,
                 'total' => '0.00',
                 'terbayar' => '0.00',
@@ -240,10 +375,10 @@ class LaporanService
             ];
 
             $perSupplier[$kunci]['jumlah_faktur']++;
-            $perSupplier[$kunci]['total'] = bcadd($perSupplier[$kunci]['total'], $totalFaktur, 2);
-            $perSupplier[$kunci]['terbayar'] = bcadd($perSupplier[$kunci]['terbayar'], $terbayar, 2);
-            $perSupplier[$kunci]['kredit'] = bcadd($perSupplier[$kunci]['kredit'], $kredit, 2);
-            $perSupplier[$kunci]['sisa'] = bcadd($perSupplier[$kunci]['sisa'], $sisa, 2);
+            $perSupplier[$kunci]['total'] = bcadd($perSupplier[$kunci]['total'], $item['total'], 2);
+            $perSupplier[$kunci]['terbayar'] = bcadd($perSupplier[$kunci]['terbayar'], $item['terbayar'], 2);
+            $perSupplier[$kunci]['kredit'] = bcadd($perSupplier[$kunci]['kredit'], $item['kredit'], 2);
+            $perSupplier[$kunci]['sisa'] = bcadd($perSupplier[$kunci]['sisa'], $item['sisa'], 2);
         }
 
         $baris = collect($perSupplier)->sortBy('supplier')->values();
