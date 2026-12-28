@@ -49,11 +49,11 @@ return [
         ['kode' => 'apotek.kartu_stok',     'nama' => 'Kartu Stock',       'rute' => 'kartu-stok.index'],
         ['kode' => 'apotek.mutasi_penyesuaian', 'nama' => 'Mutasi & Penyesuaian', 'rute' => 'mutasi-penyesuaian.index'],
         ['kode' => 'apotek.retur_supplier', 'nama' => 'Retur ke Supplier',      'rute' => 'retur-supplier.index'],
-        ['kode' => 'laporan.apotek',         'nama' => 'Lap. Apotek',       'rute' => 'laporan-apotek.index'],
     ]],
 
     ['kode' => 'laporan', 'nama' => 'Laporan', 'ikon' => 'bi-clipboard-data', 'anak' => [
         ['kode' => 'laporan.shift',          'nama' => 'Rekap Shift',      'rute' => 'laporan-shift.index'],
+        ['kode' => 'laporan.apotek',         'nama' => 'Lap. Apotek',       'rute' => 'laporan-apotek.index'],
         ['kode' => 'laporan.lab',            'nama' => 'Pendapatan Lab',   'rute' => 'laporan-lab.index'],
         ['kode' => 'laporan.setoran_dokter', 'nama' => 'Setoran Dokter',   'rute' => 'laporan-setoran-dokter.index'],
     ]],

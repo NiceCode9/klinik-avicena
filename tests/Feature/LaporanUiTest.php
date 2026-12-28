@@ -119,6 +119,15 @@ test('halaman apotek menampilkan seksi pembelian per supplier', function () {
         ->assertSee('PT Beli Ui');
 });
 
+test('menu Lap. Apotek tetap di grup Laporan', function () {
+    $grup = collect(config('menu'));
+    $laporan = $grup->firstWhere('kode', 'laporan');
+    $pembelian = $grup->firstWhere('kode', 'pembelian');
+
+    expect(collect($laporan['anak'])->pluck('kode'))->toContain('laporan.apotek')
+        ->and(collect($pembelian['anak'])->pluck('kode'))->not->toContain('laporan.apotek');
+});
+
 test('halaman apotek menampilkan empty state tanpa data', function () {
     $admin = penggunaDenganIzin(['laporan.apotek']);
 

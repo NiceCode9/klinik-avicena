@@ -9,7 +9,7 @@ Lap. Apotek di app lama adalah satu laporan tutup buku bulanan untuk owner yang 
 
 ## Keputusan
 
-- Menu `laporan.apotek` yang sudah ada **dipindah grup** dari Laporan ke Pembelian (setelah Mutasi & Penyesuaian) dan diganti namanya menjadi "Lap. Apotek". Kode menu dan nama rute (`laporan-apotek.index`) tidak berubah; izin tetap `laporan.apotek,lihat`.
+- Menu `laporan.apotek` yang sudah ada **tetap di grup Laporan** (revisi atas permintaan pengguna setelah implementasi awal sempat memindahkannya ke Pembelian) dan diganti namanya menjadi "Lap. Apotek". Kode menu dan nama rute (`laporan-apotek.index`) tidak berubah; izin tetap `laporan.apotek,lihat`.
 - Seksi penjualan existing (per sumber, per golongan, neto, dibatalkan, belum dibayar) tidak berubah.
 - Seksi baru **Pembelian per Supplier** pada halaman yang sama, untuk rentang tanggal yang sama:
   - Faktur yang dihitung: berstatus `aktif` dengan `tanggal_faktur` dalam rentang. Faktur batal dikecualikan.
