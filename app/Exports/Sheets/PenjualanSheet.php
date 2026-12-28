@@ -2,14 +2,20 @@
 
 namespace App\Exports\Sheets;
 
+use App\Exports\Sheets\Concerns\MenataSheet;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\Export;
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithFreezePane;
+use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 
-class PenjualanSheet implements Export, FromArray, WithTitle
+class PenjualanSheet implements Export, FromArray, WithColumnWidths, WithFreezePane, WithStyles, WithTitle
 {
+    use MenataSheet;
+
     /**
      * @param  array{sumber: Collection<string, array{pendapatan: string, hpp: string, laba: string}>, neto: array{pendapatan: string, hpp: string, laba: string}, dibatalkan: string, belum_dibayar: string}  $hasil
      * @param  Collection<int, array{tanggal: string, sumber: string, golongan: ?string, no_dokumen: string, pasien_pembeli: string, obat: string, jumlah: string, harga_satuan: ?string, pendapatan: string, hpp: string, laba: string}>  $rincian
@@ -24,6 +30,26 @@ class PenjualanSheet implements Export, FromArray, WithTitle
     public function title(): string
     {
         return 'Penjualan';
+    }
+
+    protected function barisHeader(): array
+    {
+        return [4, 5, 14, 15];
+    }
+
+    protected function kolomTerakhir(): string
+    {
+        return 'K';
+    }
+
+    protected function kolomAngka(): array
+    {
+        return ['B', 'C', 'D', 'G', 'H', 'I', 'J', 'K'];
+    }
+
+    public function columnWidths(): array
+    {
+        return ['A' => 14, 'B' => 12, 'C' => 14, 'D' => 16, 'E' => 22, 'F' => 26, 'G' => 10, 'H' => 15, 'I' => 16, 'J' => 16, 'K' => 16];
     }
 
     public function array(): array

@@ -2,14 +2,20 @@
 
 namespace App\Exports\Sheets;
 
+use App\Exports\Sheets\Concerns\MenataSheet;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\Export;
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithFreezePane;
+use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 
-class PembelianSheet implements Export, FromArray, WithTitle
+class PembelianSheet implements Export, FromArray, WithColumnWidths, WithFreezePane, WithStyles, WithTitle
 {
+    use MenataSheet;
+
     /**
      * @param  array{baris: Collection<int, array{supplier: string, jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}>, total: array{jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}}  $pembelian
      * @param  Collection<int, array{supplier: string, tanggal_faktur: string, no_faktur: string, total: string, terbayar: string, kredit: string, sisa: string}>  $rincian
@@ -24,6 +30,28 @@ class PembelianSheet implements Export, FromArray, WithTitle
     public function title(): string
     {
         return 'Pembelian';
+    }
+
+    protected function barisHeader(): array
+    {
+        $n = $this->pembelian['baris']->count();
+
+        return [4, 5, 8 + $n, 9 + $n];
+    }
+
+    protected function kolomTerakhir(): string
+    {
+        return 'G';
+    }
+
+    protected function kolomAngka(): array
+    {
+        return ['B', 'C', 'D', 'E', 'F', 'G'];
+    }
+
+    public function columnWidths(): array
+    {
+        return ['A' => 14, 'B' => 16, 'C' => 24, 'D' => 16, 'E' => 16, 'F' => 16, 'G' => 16];
     }
 
     public function array(): array
