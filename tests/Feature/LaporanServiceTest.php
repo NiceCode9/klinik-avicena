@@ -7,6 +7,7 @@ use App\Models\Apotek\PenjualanUmum;
 use App\Models\Apotek\PenjualanUmumDetail;
 use App\Models\Apotek\ReturPasien;
 use App\Models\Apotek\ReturPasienDetail;
+use App\Models\Apotek\ReturSupplier;
 use App\Models\Apotek\StokBatch;
 use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Shift;
@@ -28,10 +29,14 @@ use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
+use App\Services\Apotek\PembayaranSupplierService;
+use App\Services\Apotek\PenerimaanService;
+use App\Services\Apotek\ReturSupplierService;
 use App\Services\Apotek\StokService;
 use App\Services\Billing\LaporanService;
 use App\Services\Billing\SetoranDokterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -627,4 +632,95 @@ test('total laporan dijumlahkan dengan bcmath', function () {
     $baris = collect([['jumlah' => '0.10'], ['jumlah' => '0.20']]);
 
     expect(app(LaporanService::class)->total($baris))->toBe('0.30');
+});
+
+function buatFakturPembelianLap(Supplier $supplier, User $oleh, string $noFaktur, string $tanggalFaktur): Penerimaan
+{
+    $satuan = Satuan::firstOrCreate(['nama' => 'Tablet '.fake()->unique()->numerify('###')]);
+    $obat = Obat::create([
+        'kode' => 'OBT-'.Str::upper(Str::random(6)),
+        'nama' => 'Obat Beli '.Str::upper(Str::random(4)),
+        'satuan_id' => $satuan->id,
+        'golongan' => 'bebas',
+        'aktif' => true,
+    ]);
+
+    return app(PenerimaanService::class)->simpan([
+        'no_faktur' => $noFaktur,
+        'supplier_id' => $supplier->id,
+        'tanggal_faktur' => $tanggalFaktur,
+        'tanggal_terima' => $tanggalFaktur,
+        'detail' => [[
+            'obat_id' => $obat->id,
+            'nomor_bets' => 'B-'.Str::upper(Str::random(6)),
+            'tanggal_kedaluwarsa' => today()->addYear()->toDateString(),
+            'jumlah' => '10',
+            'harga_beli' => '1000',
+        ]],
+    ], $oleh);
+}
+
+test('rekap pembelian per supplier memakai posisi tutup buku per rentang', function () {
+    $oleh = User::factory()->create();
+    $supplierA = Supplier::create(['nama' => 'PT Alpha']);
+    $supplierB = Supplier::create(['nama' => 'PT Beta']);
+    $metode = MetodeBayar::create(['nama' => 'Transfer', 'aktif' => true]);
+
+    $fakturA = buatFakturPembelianLap($supplierA, $oleh, 'F-BELI-A', '2026-11-25');
+    $fakturB = buatFakturPembelianLap($supplierB, $oleh, 'F-BELI-B', '2026-11-25');
+    buatFakturPembelianLap($supplierA, $oleh, 'F-BELI-LUAR', '2026-10-25');
+    $batal = buatFakturPembelianLap($supplierA, $oleh, 'F-BELI-BATAL', '2026-11-26');
+    app(PenerimaanService::class)->batalkan($batal, $oleh, 'Salah input');
+
+    $bayar = fn (Penerimaan $p, string $jumlah, string $tanggal) => app(PembayaranSupplierService::class)->bayar($p, [
+        'tanggal_bayar' => $tanggal,
+        'jumlah_bayar' => $jumlah,
+        'metode_bayar_id' => $metode->id,
+    ], $oleh);
+
+    $bayar($fakturA, '4000', '2026-11-26');
+    $bayar($fakturA, '3000', '2026-12-05');
+    $bayar($fakturB, '10000', '2026-11-26');
+
+    $batchA = StokBatch::where('obat_id', $fakturA->penerimaanDetail->first()->obat_id)->sole();
+    $retur = app(ReturSupplierService::class)->simpan([
+        'penerimaan_id' => $fakturA->id,
+        'alasan' => 'rusak',
+        'tanggal' => '2026-11-28',
+        'detail' => [['stok_batch_id' => $batchA->id, 'jumlah' => '2']],
+    ], $oleh);
+    app(ReturSupplierService::class)->kirim($retur, $oleh);
+    app(ReturSupplierService::class)->terima($retur, $oleh);
+    ReturSupplier::whereKey($retur->id)->update(['updated_at' => '2026-12-05 10:00:00']);
+
+    $layanan = app(LaporanService::class);
+
+    $november = $layanan->pembelianPerSupplier(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'));
+    $perSupplierNov = $november['baris']->keyBy('supplier');
+
+    expect($perSupplierNov['PT Alpha'])->toMatchArray([
+        'jumlah_faktur' => 1,
+        'total' => '10000.00',
+        'terbayar' => '4000.00',
+        'kredit' => '0.00',
+        'sisa' => '6000.00',
+    ])->and($perSupplierNov['PT Beta']['sisa'])->toBe('0.00')
+        ->and($november['total'])->toMatchArray([
+            'jumlah_faktur' => 2,
+            'total' => '20000.00',
+            'terbayar' => '14000.00',
+            'kredit' => '0.00',
+            'sisa' => '6000.00',
+        ]);
+
+    $desember = $layanan->pembelianPerSupplier(Carbon::parse('2026-11-01'), Carbon::parse('2026-12-31'));
+    $perSupplierDes = $desember['baris']->keyBy('supplier');
+
+    expect($perSupplierDes['PT Alpha'])->toMatchArray([
+        'jumlah_faktur' => 1,
+        'total' => '10000.00',
+        'terbayar' => '7000.00',
+        'kredit' => '2000.00',
+        'sisa' => '1000.00',
+    ])->and($desember['total']['sisa'])->toBe('1000.00');
 });

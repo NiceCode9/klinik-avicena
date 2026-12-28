@@ -5,6 +5,7 @@ namespace App\Models\Apotek;
 use App\Models\Master\Supplier;
 use App\Models\ModelDasar;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -105,7 +106,13 @@ class Penerimaan extends ModelDasar
         return $this->hitungKredit($returId);
     }
 
-    private function hitungKredit(?int $hanyaReturId): string
+    /** Kredit retur yang sudah diterima sampai batas waktu tertentu (posisi tutup buku). */
+    public function kreditReturSampai(CarbonInterface $sampai): string
+    {
+        return $this->hitungKredit(null, $sampai);
+    }
+
+    private function hitungKredit(?int $hanyaReturId, ?CarbonInterface $sampai = null): string
     {
         $totalNet = $this->totalNetDetail();
         $terpakai = [];
@@ -113,6 +120,7 @@ class Penerimaan extends ModelDasar
 
         $retur = $this->returSupplier()
             ->where('status', 'diterima_supplier')
+            ->when($sampai !== null, fn ($query) => $query->where('updated_at', '<=', $sampai))
             ->with('returSupplierDetail.stokBatch.penerimaanDetail')
             ->orderBy('id')
             ->get();

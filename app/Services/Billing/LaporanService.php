@@ -2,6 +2,8 @@
 
 namespace App\Services\Billing;
 
+use App\Models\Apotek\PembayaranSupplier;
+use App\Models\Apotek\Penerimaan;
 use App\Models\Billing\Tagihan;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -193,6 +195,70 @@ class LaporanService
             'belum_dibayar' => $belumDibayar,
             'ada_data' => $adaData,
         ];
+    }
+
+    /**
+     * Rekap pembelian per supplier untuk tutup buku: posisi terbayar dan kredit
+     * dibatasi sampai akhir rentang (`tanggal_bayar` / penerimaan retur).
+     *
+     * @return array{baris: Collection<int, array{supplier: string, jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}>, total: array{jumlah_faktur: int, total: string, terbayar: string, kredit: string, sisa: string}}
+     */
+    public function pembelianPerSupplier(CarbonInterface $dari, CarbonInterface $sampai): array
+    {
+        $awal = Carbon::instance($dari)->startOfDay();
+        $akhir = Carbon::instance($sampai)->endOfDay();
+
+        $faktur = Penerimaan::with(['supplier' => fn ($query) => $query->withTrashed()])
+            ->where('status', 'aktif')
+            ->whereBetween('tanggal_faktur', [$awal->toDateString(), $akhir->toDateString()])
+            ->orderBy('id')
+            ->get();
+
+        $terbayarMap = PembayaranSupplier::whereIn('penerimaan_id', $faktur->pluck('id'))
+            ->where('status', 'aktif')
+            ->whereDate('tanggal_bayar', '<=', $akhir->toDateString())
+            ->groupBy('penerimaan_id')
+            ->selectRaw('penerimaan_id, SUM(jumlah_bayar) as total')
+            ->pluck('total', 'penerimaan_id');
+
+        $perSupplier = [];
+
+        foreach ($faktur as $item) {
+            $kunci = $item->supplier_id;
+            $totalFaktur = bcadd((string) $item->total, '0', 2);
+            $terbayar = bcadd((string) ($terbayarMap[$item->id] ?? '0'), '0', 2);
+            $kredit = $item->kreditReturSampai($akhir);
+            $sisa = bcsub(bcsub($totalFaktur, $terbayar, 2), $kredit, 2);
+
+            $perSupplier[$kunci] ??= [
+                'supplier' => $item->supplier?->nama ?? '-',
+                'jumlah_faktur' => 0,
+                'total' => '0.00',
+                'terbayar' => '0.00',
+                'kredit' => '0.00',
+                'sisa' => '0.00',
+            ];
+
+            $perSupplier[$kunci]['jumlah_faktur']++;
+            $perSupplier[$kunci]['total'] = bcadd($perSupplier[$kunci]['total'], $totalFaktur, 2);
+            $perSupplier[$kunci]['terbayar'] = bcadd($perSupplier[$kunci]['terbayar'], $terbayar, 2);
+            $perSupplier[$kunci]['kredit'] = bcadd($perSupplier[$kunci]['kredit'], $kredit, 2);
+            $perSupplier[$kunci]['sisa'] = bcadd($perSupplier[$kunci]['sisa'], $sisa, 2);
+        }
+
+        $baris = collect($perSupplier)->sortBy('supplier')->values();
+
+        $total = ['jumlah_faktur' => 0, 'total' => '0.00', 'terbayar' => '0.00', 'kredit' => '0.00', 'sisa' => '0.00'];
+
+        foreach ($baris as $row) {
+            $total['jumlah_faktur'] += $row['jumlah_faktur'];
+            $total['total'] = bcadd($total['total'], $row['total'], 2);
+            $total['terbayar'] = bcadd($total['terbayar'], $row['terbayar'], 2);
+            $total['kredit'] = bcadd($total['kredit'], $row['kredit'], 2);
+            $total['sisa'] = bcadd($total['sisa'], $row['sisa'], 2);
+        }
+
+        return ['baris' => $baris, 'total' => $total];
     }
 
     /**
