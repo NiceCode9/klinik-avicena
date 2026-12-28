@@ -287,8 +287,10 @@ class LaporanService
             ->orderBy('sort_id')
             ->get()
             ->map(function (object $baris) {
-                $pendapatan = $this->dua($baris->pendapatan);
-                $hpp = $this->dua($baris->hpp);
+                // Presisi mentah dipertahankan (skala 6) agar jumlah rincian
+                // saat dibulatkan sekali di akhir cocok dengan ROUND(SUM) ringkasan.
+                $pendapatan = bcadd((string) $baris->pendapatan, '0', 6);
+                $hpp = bcadd((string) $baris->hpp, '0', 6);
 
                 return [
                     'tanggal' => (string) $baris->tanggal,
@@ -301,7 +303,7 @@ class LaporanService
                     'harga_satuan' => $baris->harga_satuan === null ? null : $this->dua($baris->harga_satuan),
                     'pendapatan' => $pendapatan,
                     'hpp' => $hpp,
-                    'laba' => bcsub($pendapatan, $hpp, 2),
+                    'laba' => bcsub($pendapatan, $hpp, 6),
                 ];
             })->values();
     }

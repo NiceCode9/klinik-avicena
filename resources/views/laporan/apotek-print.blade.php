@@ -1,5 +1,6 @@
 @php
     $fmt = fn ($nilai) => number_format((float) $nilai, 0, ',', '.');
+    $fmtQty = fn ($nilai) => rtrim(rtrim(number_format((float) $nilai, 3, ',', '.'), '0'), ',') ?: '0';
     $labelSumber = [
         'poli' => 'Poli',
         'umum' => 'Umum',
@@ -76,7 +77,7 @@
                         <td>{{ $baris['no_dokumen'] }}</td>
                         <td>{{ $baris['pasien_pembeli'] }}</td>
                         <td>{{ $baris['obat'] }}</td>
-                        <td class="num">{{ $fmt($baris['jumlah']) }}</td>
+                        <td class="num">{{ $fmtQty($baris['jumlah']) }}</td>
                         <td class="num">{{ $baris['harga_satuan'] === null ? '' : $fmt($baris['harga_satuan']) }}</td>
                         <td class="num">{{ $fmt($baris['pendapatan']) }}</td>
                         <td class="num">{{ $fmt($baris['hpp']) }}</td>
@@ -87,9 +88,9 @@
                     <tr class="tutup">
                         <td>Subtotal {{ $labelSumber[$kunciSumber] }}</td>
                         <td colspan="7"></td>
-                        <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['pendapatan'], 2), '0.00')) }}</td>
-                        <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['hpp'], 2), '0.00')) }}</td>
-                        <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['laba'], 2), '0.00')) }}</td>
+                        <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['pendapatan'], 6), '0.00')) }}</td>
+                        <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['hpp'], 6), '0.00')) }}</td>
+                        <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['laba'], 6), '0.00')) }}</td>
                     </tr>
                 @endif
             @empty
@@ -137,7 +138,7 @@
                         <td>{{ $baris['no_dokumen'] }}</td>
                         <td>{{ $baris['pasien_pembeli'] }}</td>
                         <td>{{ $baris['obat'] }}</td>
-                        <td class="num">{{ $fmt($baris['jumlah']) }}</td>
+                        <td class="num">{{ $fmtQty($baris['jumlah']) }}</td>
                         <td class="num">{{ $baris['harga_satuan'] === null ? '' : $fmt($baris['harga_satuan']) }}</td>
                         <td class="num">{{ $fmt($baris['pendapatan']) }}</td>
                         <td class="num">{{ $fmt($baris['hpp']) }}</td>
@@ -147,9 +148,9 @@
                 <tr class="tutup">
                     <td>Subtotal {{ str_replace('_', ' ', (string) $golongan) }}</td>
                     <td colspan="7"></td>
-                    <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['pendapatan'], 2), '0.00')) }}</td>
-                    <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['hpp'], 2), '0.00')) }}</td>
-                    <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['laba'], 2), '0.00')) }}</td>
+                    <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['pendapatan'], 6), '0.00')) }}</td>
+                    <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['hpp'], 6), '0.00')) }}</td>
+                    <td class="num">{{ $fmt($kelompok->reduce(fn ($t, $b) => bcadd($t, $b['laba'], 6), '0.00')) }}</td>
                 </tr>
             @empty
                 <tr><td colspan="11">Tidak ada rincian per golongan pada rentang ini.</td></tr>

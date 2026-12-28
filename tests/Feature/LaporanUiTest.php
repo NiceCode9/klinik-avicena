@@ -9,7 +9,9 @@ use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
 use App\Models\User;
 use App\Services\Apotek\PenerimaanService;
+use App\Services\Billing\LaporanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Maatwebsite\Excel\Facades\Excel;
 
 uses(RefreshDatabase::class);
 
@@ -155,6 +157,60 @@ test('export pdf lap apotek menghasilkan dokumen pdf', function () {
 
     $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
     expect(str_starts_with($response->getContent(), '%PDF'))->toBeTrue();
+});
+
+test('export excel berisi tiga sheet dengan angka numerik dan subtotal', function () {
+    Excel::fake();
+    $admin = penggunaDenganIzin(['laporan.apotek']);
+    $nama = 'lap-apotek-'.now()->startOfMonth()->toDateString().'-'.today()->toDateString().'.xlsx';
+
+    $this->actingAs($admin)->get(route('laporan-apotek.export-excel'))->assertOk();
+
+    Excel::assertDownloaded($nama, function ($export) {
+        $sheets = $export->sheets();
+
+        expect($sheets)->toHaveCount(3)
+            ->and(array_map(fn ($s) => $s->title(), $sheets))->toBe(['Penjualan', 'Per Golongan', 'Pembelian']);
+
+        $baris = collect($sheets[0]->array());
+        $neto = $baris->firstWhere(0, 'Neto');
+
+        return is_float($neto[1]) && $baris->contains(fn ($r) => ($r[0] ?? null) === 'Ringkasan Penjualan');
+    });
+});
+
+test('route export tanpa izin ditolak', function () {
+    $tanpaIzin = penggunaDenganIzin(['dasbor']);
+
+    $this->actingAs($tanpaIzin)->get(route('laporan-apotek.export-excel'))->assertForbidden();
+    $this->actingAs($tanpaIzin)->get(route('laporan-apotek.export-pdf'))->assertForbidden();
+});
+
+test('view cetak menampilkan jumlah pecahan tanpa pembulatan ke bilangan bulat', function () {
+    $layanan = app(LaporanService::class);
+
+    $html = view('laporan.apotek-print', [
+        'dari' => today(),
+        'sampai' => today(),
+        'hasil' => $layanan->penjualanApotek(today(), today()),
+        'pembelian' => $layanan->pembelianPerSupplier(today(), today()),
+        'rincian' => collect([[
+            'tanggal' => today()->toDateString(),
+            'sumber' => 'poli',
+            'golongan' => 'keras',
+            'no_dokumen' => 'RP-UJI-1',
+            'pasien_pembeli' => 'Siti',
+            'obat' => 'Paracetamol',
+            'jumlah' => '0.500',
+            'harga_satuan' => '3700.37',
+            'pendapatan' => '1850.185',
+            'hpp' => '1850.178150',
+            'laba' => '0.006850',
+        ]]),
+        'pembelianDetail' => collect([]),
+    ])->render();
+
+    expect($html)->toContain('0,5');
 });
 
 test('halaman apotek menampilkan empty state tanpa data', function () {

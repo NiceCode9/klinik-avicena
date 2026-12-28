@@ -725,6 +725,22 @@ test('rekap pembelian per supplier memakai posisi tutup buku per rentang', funct
     ])->and($desember['total']['sisa'])->toBe('1000.00');
 });
 
+test('rincian penjualan berfraksi sen cocok dengan ringkasan', function () {
+    $obat = buatObatLaporan('keras');
+    $batch = buatBatchLaporan($obat, '3333.33', '11', '100');
+    buatPenjualanResepLaporan($batch, '0.5', '3700.37');
+
+    $layanan = app(LaporanService::class);
+    $rincian = $layanan->penjualanDetail(today(), today());
+    $ringkasan = $layanan->penjualanApotek(today(), today());
+
+    $totalPendapatan = $rincian->reduce(fn ($t, $b) => bcadd($t, $b['pendapatan'], 6), '0.000000');
+    $totalHpp = $rincian->reduce(fn ($t, $b) => bcadd($t, $b['hpp'], 6), '0.000000');
+
+    expect(bcadd($totalPendapatan, '0.005', 2))->toBe($ringkasan['sumber']['poli']['pendapatan'])
+        ->and(bcadd($totalHpp, '0.005', 2))->toBe($ringkasan['sumber']['poli']['hpp']);
+});
+
 test('rincian penjualan cocok dengan ringkasan per sumber', function () {
     $user = User::factory()->create();
     $obat = buatObatLaporan('keras');
@@ -766,10 +782,10 @@ test('rincian penjualan cocok dengan ringkasan per sumber', function () {
         ->and($barisPoli['pasien_pembeli'])->not->toBe('-')
         ->and($barisPoli['golongan'])->toBe('keras')
         ->and($barisJasa['obat'])->toBe('Jasa Racik')
-        ->and($barisJasa['hpp'])->toBe('0.00')
+        ->and($barisJasa['hpp'])->toBe('0.000000')
         ->and($barisJasa['golongan'])->toBeNull()
-        ->and($barisRetur['pendapatan'])->toBe('-13200.00')
-        ->and($barisRetur['hpp'])->toBe('-11000.00')
+        ->and($barisRetur['pendapatan'])->toBe('-13200.000000')
+        ->and($barisRetur['hpp'])->toBe('-11000.000000')
         ->and($barisRetur['harga_satuan'])->toBe('13200.00');
 });
 

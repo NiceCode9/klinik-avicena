@@ -62,9 +62,9 @@ class PerGolonganSheet implements Export, FromArray, WithTitle
             ->groupBy('golongan');
 
         foreach ($terurut as $golongan => $kelompok) {
-            $totalPendapatan = '0.00';
-            $totalHpp = '0.00';
-            $totalLaba = '0.00';
+            $totalPendapatan = '0.000000';
+            $totalHpp = '0.000000';
+            $totalLaba = '0.000000';
 
             foreach ($kelompok as $baris) {
                 $rows[] = [
@@ -80,12 +80,12 @@ class PerGolonganSheet implements Export, FromArray, WithTitle
                     (float) $baris['hpp'],
                     (float) $baris['laba'],
                 ];
-                $totalPendapatan = bcadd($totalPendapatan, $baris['pendapatan'], 2);
-                $totalHpp = bcadd($totalHpp, $baris['hpp'], 2);
-                $totalLaba = bcadd($totalLaba, $baris['laba'], 2);
+                $totalPendapatan = bcadd($totalPendapatan, $baris['pendapatan'], 6);
+                $totalHpp = bcadd($totalHpp, $baris['hpp'], 6);
+                $totalLaba = bcadd($totalLaba, $baris['laba'], 6);
             }
 
-            $rows[] = ['Subtotal '.str_replace('_', ' ', (string) $golongan), '', '', '', '', '', '', '', (float) $totalPendapatan, (float) $totalHpp, (float) $totalLaba];
+            $rows[] = ['Subtotal '.str_replace('_', ' ', (string) $golongan), '', '', '', '', '', '', '', (float) bcadd($totalPendapatan, '0.005', 2), (float) bcadd($totalHpp, '0.005', 2), (float) bcadd($totalLaba, '0.005', 2)];
         }
 
         return $rows;

@@ -57,9 +57,9 @@ class PenjualanSheet implements Export, FromArray, WithTitle
 
         foreach ($labelSumber as $kunci => $label) {
             $kelompok = $this->rincian->where('sumber', $kunci);
-            $totalPendapatan = '0.00';
-            $totalHpp = '0.00';
-            $totalLaba = '0.00';
+            $totalPendapatan = '0.000000';
+            $totalHpp = '0.000000';
+            $totalLaba = '0.000000';
 
             foreach ($kelompok as $baris) {
                 $rows[] = [
@@ -75,12 +75,12 @@ class PenjualanSheet implements Export, FromArray, WithTitle
                     (float) $baris['hpp'],
                     (float) $baris['laba'],
                 ];
-                $totalPendapatan = bcadd($totalPendapatan, $baris['pendapatan'], 2);
-                $totalHpp = bcadd($totalHpp, $baris['hpp'], 2);
-                $totalLaba = bcadd($totalLaba, $baris['laba'], 2);
+                $totalPendapatan = bcadd($totalPendapatan, $baris['pendapatan'], 6);
+                $totalHpp = bcadd($totalHpp, $baris['hpp'], 6);
+                $totalLaba = bcadd($totalLaba, $baris['laba'], 6);
             }
 
-            $rows[] = ['Subtotal '.$label, '', '', '', '', '', '', '', (float) $totalPendapatan, (float) $totalHpp, (float) $totalLaba];
+            $rows[] = ['Subtotal '.$label, '', '', '', '', '', '', '', (float) bcadd($totalPendapatan, '0.005', 2), (float) bcadd($totalHpp, '0.005', 2), (float) bcadd($totalLaba, '0.005', 2)];
         }
 
         return $rows;
