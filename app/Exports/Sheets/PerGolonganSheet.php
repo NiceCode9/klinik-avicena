@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Exports\Sheets;
+
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use Maatwebsite\Excel\Concerns\Export;
+use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\WithTitle;
+
+class PerGolonganSheet implements Export, FromArray, WithTitle
+{
+    /**
+     * @param  array{golongan: Collection<int, array{golongan: string, pendapatan: string, hpp: string, laba: string}>}  $hasil
+     * @param  Collection<int, array{tanggal: string, sumber: string, golongan: ?string, no_dokumen: string, pasien_pembeli: string, obat: string, jumlah: string, harga_satuan: ?string, pendapatan: string, hpp: string, laba: string}>  $rincian
+     */
+    public function __construct(
+        private CarbonInterface $dari,
+        private CarbonInterface $sampai,
+        private array $hasil,
+        private Collection $rincian,
+    ) {}
+
+    public function title(): string
+    {
+        return 'Per Golongan';
+    }
+
+    public function array(): array
+    {
+        $labelSumber = [
+            'poli' => 'Poli',
+            'umum' => 'Umum',
+            'jasa' => 'Jasa & embalase',
+            'retur' => 'Retur',
+        ];
+
+        $rows = [
+            ['LAPORAN APOTEK — PENJUALAN PER GOLONGAN'],
+            ['Periode', $this->dari->toDateString(), 's/d', $this->sampai->toDateString()],
+            [],
+            ['Penjualan per Golongan'],
+            ['Golongan', 'Pendapatan', 'HPP', 'Laba Kotor'],
+        ];
+
+        foreach ($this->hasil['golongan'] as $item) {
+            $rows[] = [
+                str_replace('_', ' ', $item['golongan']),
+                (float) $item['pendapatan'],
+                (float) $item['hpp'],
+                (float) $item['laba'],
+            ];
+        }
+
+        $rows[] = [];
+        $rows[] = ['Rincian per Golongan'];
+        $rows[] = ['Tanggal', 'Sumber', 'Golongan', 'No. Dokumen', 'Pasien/Pembeli', 'Obat/Komponen', 'Jumlah', 'Harga Satuan', 'Pendapatan', 'HPP', 'Laba'];
+
+        $terurut = $this->rincian
+            ->filter(fn ($baris) => $baris['golongan'] !== null)
+            ->sortBy([['golongan', 'asc'], ['tanggal', 'asc']])
+            ->groupBy('golongan');
+
+        foreach ($terurut as $golongan => $kelompok) {
+            $totalPendapatan = '0.00';
+            $totalHpp = '0.00';
+            $totalLaba = '0.00';
+
+            foreach ($kelompok as $baris) {
+                $rows[] = [
+                    $baris['tanggal'],
+                    $labelSumber[$baris['sumber']] ?? $baris['sumber'],
+                    str_replace('_', ' ', (string) $golongan),
+                    $baris['no_dokumen'],
+                    $baris['pasien_pembeli'],
+                    $baris['obat'],
+                    (float) $baris['jumlah'],
+                    $baris['harga_satuan'] === null ? '' : (float) $baris['harga_satuan'],
+                    (float) $baris['pendapatan'],
+                    (float) $baris['hpp'],
+                    (float) $baris['laba'],
+                ];
+                $totalPendapatan = bcadd($totalPendapatan, $baris['pendapatan'], 2);
+                $totalHpp = bcadd($totalHpp, $baris['hpp'], 2);
+                $totalLaba = bcadd($totalLaba, $baris['laba'], 2);
+            }
+
+            $rows[] = ['Subtotal '.str_replace('_', ' ', (string) $golongan), '', '', '', '', '', '', '', (float) $totalPendapatan, (float) $totalHpp, (float) $totalLaba];
+        }
+
+        return $rows;
+    }
+}

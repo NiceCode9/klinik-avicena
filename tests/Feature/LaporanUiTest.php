@@ -128,6 +128,16 @@ test('menu Lap. Apotek tetap di grup Laporan', function () {
         ->and(collect($pembelian['anak'])->pluck('kode'))->not->toContain('laporan.apotek');
 });
 
+test('export excel lap apotek terunduh dengan nama berkas mengikuti rentang', function () {
+    $admin = penggunaDenganIzin(['laporan.apotek']);
+    $nama = 'lap-apotek-'.now()->startOfMonth()->toDateString().'-'.today()->toDateString().'.xlsx';
+
+    $this->actingAs($admin)
+        ->get(route('laporan-apotek.export-excel'))
+        ->assertOk()
+        ->assertDownload($nama);
+});
+
 test('halaman apotek menampilkan empty state tanpa data', function () {
     $admin = penggunaDenganIzin(['laporan.apotek']);
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Laporan;
 
+use App\Exports\LapApotekExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Laporan\FilterLaporanRequest;
 use App\Models\Billing\Shift;
@@ -12,6 +13,8 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class LaporanController extends Controller implements HasMiddleware
 {
@@ -24,7 +27,7 @@ class LaporanController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:laporan.shift,lihat', only: ['shift']),
-            new Middleware('izin:laporan.apotek,lihat', only: ['apotek']),
+            new Middleware('izin:laporan.apotek,lihat', only: ['apotek', 'exportExcel']),
             new Middleware('izin:laporan.lab,lihat', only: ['lab']),
             new Middleware('izin:laporan.setoran_dokter,lihat', only: ['setoranDokter']),
         ];
@@ -56,6 +59,14 @@ class LaporanController extends Controller implements HasMiddleware
             'hasil' => $this->laporan->penjualanApotek($dari, $sampai),
             'pembelian' => $this->laporan->pembelianPerSupplier($dari, $sampai),
         ]);
+    }
+
+    public function exportExcel(FilterLaporanRequest $request): BinaryFileResponse
+    {
+        [$dari, $sampai] = $this->rentang($request);
+        $nama = 'lap-apotek-'.$dari->toDateString().'-'.$sampai->toDateString().'.xlsx';
+
+        return Excel::download(new LapApotekExport($dari, $sampai), $nama);
     }
 
     public function lab(FilterLaporanRequest $request): View
