@@ -2,6 +2,8 @@
 
 namespace App\Exports\Sheets\Concerns;
 
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 trait MenataSheet
@@ -12,6 +14,41 @@ trait MenataSheet
     abstract protected function barisHeader(): array;
 
     abstract protected function kolomTerakhir(): string;
+
+    /** @return array<int, int> Nomor baris (1-based) yang digabung selebar tabel. */
+    abstract protected function barisGabung(): array;
+
+    public function registerEvents(): array
+    {
+        return [
+            AfterSheet::class => function (AfterSheet $event) {
+                $sheet = $event->sheet->getDelegate();
+
+                foreach ($this->barisGabung() as $baris) {
+                    $sheet->mergeCells('A'.$baris.':'.$this->kolomTerakhir().$baris);
+                }
+
+                $sheet->getStyle('A1:'.$this->kolomTerakhir().$sheet->getHighestRow())
+                    ->applyFromArray([
+                        'borders' => [
+                            'allBorders' => [
+                                'borderStyle' => Border::BORDER_THIN,
+                                'color' => ['rgb' => 'BFBFBF'],
+                            ],
+                        ],
+                    ]);
+
+                foreach ($this->columnWidths() as $huruf => $maksimum) {
+                    $dimensi = $sheet->getColumnDimension($huruf);
+
+                    if ($dimensi->getWidth() > $maksimum) {
+                        $dimensi->setAutoSize(false);
+                        $dimensi->setWidth((float) $maksimum);
+                    }
+                }
+            },
+        ];
+    }
 
     /** @return array<int, string> Huruf kolom berisi angka yang diformat #,##0. */
     protected function kolomAngka(): array
@@ -48,6 +85,45 @@ trait MenataSheet
     public function freezePane(): string
     {
         return 'A3';
+    }
+
+    protected function labelSumber(string $sumber): string
+    {
+        return [
+            'poli' => 'Poli',
+            'umum' => 'Umum',
+            'jasa' => 'Jasa & embalase',
+            'retur' => 'Retur',
+        ][$sumber] ?? $sumber;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function headerRincianPenjualan(): array
+    {
+        return ['Tanggal', 'Sumber', 'Golongan', 'No. Dokumen', 'Pasien/Pembeli', 'Obat/Komponen', 'Jumlah', 'Harga Satuan', 'Pendapatan', 'HPP', 'Laba'];
+    }
+
+    /**
+     * @param  array{tanggal: string, sumber: string, golongan: ?string, no_dokumen: string, pasien_pembeli: string, obat: string, jumlah: string, harga_satuan: ?string, pendapatan: string, hpp: string, laba: string}  $baris
+     * @return array<int, mixed>
+     */
+    protected function barisRincianPenjualan(array $baris): array
+    {
+        return [
+            $baris['tanggal'],
+            $this->labelSumber($baris['sumber']),
+            $baris['golongan'] ?? '',
+            $baris['no_dokumen'],
+            $baris['pasien_pembeli'],
+            $baris['obat'],
+            (float) $baris['jumlah'],
+            $baris['harga_satuan'] === null ? '' : (float) $baris['harga_satuan'],
+            (float) $baris['pendapatan'],
+            (float) $baris['hpp'],
+            (float) $baris['laba'],
+        ];
     }
 
     /** @return array<int, int> */

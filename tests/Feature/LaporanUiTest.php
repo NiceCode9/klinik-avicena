@@ -132,14 +132,26 @@ test('menu Lap. Apotek tetap di grup Laporan', function () {
         ->and(collect($pembelian['anak'])->pluck('kode'))->not->toContain('laporan.apotek');
 });
 
-test('export excel lap apotek terunduh dengan nama berkas mengikuti rentang', function () {
+test('export excel per card terunduh dengan sheet dan nama berkas yang benar', function () {
+    Excel::fake();
     $admin = penggunaDenganIzin(['laporan.apotek']);
-    $nama = 'lap-apotek-'.now()->startOfMonth()->toDateString().'-'.today()->toDateString().'.xlsx';
+    $dari = now()->startOfMonth()->toDateString();
+    $sampai = today()->toDateString();
 
-    $this->actingAs($admin)
-        ->get(route('laporan-apotek.export-excel'))
-        ->assertOk()
-        ->assertDownload($nama);
+    $this->actingAs($admin)->get(route('laporan-apotek.ringkasan.excel'))->assertOk();
+    $this->actingAs($admin)->get(route('laporan-apotek.golongan.excel'))->assertOk();
+    $this->actingAs($admin)->get(route('laporan-apotek.pembelian.excel'))->assertOk();
+
+    Excel::assertDownloaded("lap-apotek-ringkasan-{$dari}-{$sampai}.xlsx", function ($export) {
+        return count($export->sheets()) === 4
+            && array_map(fn ($s) => $s->title(), $export->sheets()) === ['Ringkasan', 'Poli', 'Umum', 'Jasa & Embalase'];
+    });
+    Excel::assertDownloaded("lap-apotek-golongan-{$dari}-{$sampai}.xlsx", function ($export) {
+        return count($export->sheets()) === 2;
+    });
+    Excel::assertDownloaded("lap-apotek-pembelian-{$dari}-{$sampai}.xlsx", function ($export) {
+        return count($export->sheets()) === 2;
+    });
 });
 
 test('halaman apotek menampilkan tombol export excel dan pdf', function () {
@@ -184,7 +196,7 @@ test('export excel berisi tiga sheet dengan angka numerik dan subtotal', functio
 test('route export tanpa izin ditolak', function () {
     $tanpaIzin = penggunaDenganIzin(['dasbor']);
 
-    $this->actingAs($tanpaIzin)->get(route('laporan-apotek.export-excel'))->assertForbidden();
+    $this->actingAs($tanpaIzin)->get(route('laporan-apotek.ringkasan.excel'))->assertForbidden();
     $this->actingAs($tanpaIzin)->get(route('laporan-apotek.export-pdf'))->assertForbidden();
 });
 

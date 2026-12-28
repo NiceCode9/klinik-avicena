@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Laporan;
 
-use App\Exports\LapApotekExport;
+use App\Exports\GolonganExport;
+use App\Exports\PembelianExport;
+use App\Exports\RingkasanPenjualanExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Laporan\FilterLaporanRequest;
 use App\Models\Billing\Shift;
@@ -29,7 +31,7 @@ class LaporanController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:laporan.shift,lihat', only: ['shift']),
-            new Middleware('izin:laporan.apotek,lihat', only: ['apotek', 'exportExcel', 'exportPdf']),
+            new Middleware('izin:laporan.apotek,lihat', only: ['apotek', 'exportRingkasanExcel', 'exportGolonganExcel', 'exportPembelianExcel', 'exportPdf']),
             new Middleware('izin:laporan.lab,lihat', only: ['lab']),
             new Middleware('izin:laporan.setoran_dokter,lihat', only: ['setoranDokter']),
         ];
@@ -63,12 +65,30 @@ class LaporanController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function exportExcel(FilterLaporanRequest $request): BinaryFileResponse
+    public function exportRingkasanExcel(FilterLaporanRequest $request): BinaryFileResponse
     {
         [$dari, $sampai] = $this->rentang($request);
-        $nama = 'lap-apotek-'.$dari->toDateString().'-'.$sampai->toDateString().'.xlsx';
 
-        return Excel::download(new LapApotekExport($dari, $sampai), $nama);
+        return Excel::download(new RingkasanPenjualanExport($dari, $sampai), $this->namaBerkas('ringkasan', $dari, $sampai, 'xlsx'));
+    }
+
+    public function exportGolonganExcel(FilterLaporanRequest $request): BinaryFileResponse
+    {
+        [$dari, $sampai] = $this->rentang($request);
+
+        return Excel::download(new GolonganExport($dari, $sampai), $this->namaBerkas('golongan', $dari, $sampai, 'xlsx'));
+    }
+
+    public function exportPembelianExcel(FilterLaporanRequest $request): BinaryFileResponse
+    {
+        [$dari, $sampai] = $this->rentang($request);
+
+        return Excel::download(new PembelianExport($dari, $sampai), $this->namaBerkas('pembelian', $dari, $sampai, 'xlsx'));
+    }
+
+    private function namaBerkas(string $card, CarbonInterface $dari, CarbonInterface $sampai, string $ekstensi): string
+    {
+        return 'lap-apotek-'.$card.'-'.$dari->toDateString().'-'.$sampai->toDateString().'.'.$ekstensi;
     }
 
     public function exportPdf(FilterLaporanRequest $request): Response
