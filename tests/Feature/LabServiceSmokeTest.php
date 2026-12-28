@@ -5,6 +5,7 @@ use App\Events\SpesimenDiambil;
 use App\Models\Billing\Tagihan;
 use App\Models\Lab\Hasil;
 use App\Models\Lab\Permintaan;
+use App\Models\Lab\PermintaanDetail;
 use App\Models\Master\Dokter;
 use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
@@ -188,6 +189,7 @@ test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', fun
     $param = $lab->parameterLab()->first();
 
     $permintaan->update(['dokter_id' => Dokter::first()->id]);
+    app(LabService::class)->mulaiProses($permintaan, $user);
 
     // create specimen received
     $spesimen = app(SpesimenService::class)->catat($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
@@ -218,6 +220,54 @@ test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', fun
         ->toThrow(DataTerkunciException::class);
 
     Event::assertDispatched(LabDikunci::class);
+});
+
+function tautkanSpesimenDiterimaSmoke(Permintaan $permintaan, PermintaanDetail $detail, User $user): void
+{
+    $spesimen = app(SpesimenService::class)->catat($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
+    app(SpesimenService::class)->tautkan($detail, $spesimen);
+}
+
+test('kunci ditolak bila status masih menunggu', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $detail = $permintaan->permintaanDetail()->first();
+    $param = $lab->parameterLab()->first();
+
+    $permintaan->update(['dokter_id' => Dokter::first()->id]);
+    tautkanSpesimenDiterimaSmoke($permintaan, $detail, $user);
+    app(LabService::class)->simpanHasil($detail, ['parameter_lab_id' => $param->id, 'nilai' => '14'], $user);
+
+    expect(fn () => app(LabService::class)->kunci($permintaan, $user))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($permintaan->fresh()->dikunci)->toBeFalse();
+});
+
+test('kunci ditolak bila ada parameter panel yang belum ada hasilnya', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $detail = $permintaan->permintaanDetail()->first();
+    $param = $lab->parameterLab()->first();
+
+    $paramKedua = ParameterLab::create(['nama_parameter' => 'Leukosit', 'satuan' => 'rb/µL', 'nilai_rujukan_min' => 4000, 'nilai_rujukan_max' => 10000]);
+    $lab->parameterLab()->attach($paramKedua->id, ['urutan' => 1]);
+
+    $permintaan->update(['dokter_id' => Dokter::first()->id]);
+    app(LabService::class)->mulaiProses($permintaan, $user);
+    tautkanSpesimenDiterimaSmoke($permintaan, $detail, $user);
+    app(LabService::class)->simpanHasil($detail, ['parameter_lab_id' => $param->id, 'nilai' => '14'], $user);
+
+    expect(fn () => app(LabService::class)->kunci($permintaan, $user))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($permintaan->fresh()->dikunci)->toBeFalse()
+        ->and($permintaan->fresh()->status)->toBe('diproses');
+});
+
+test('mulaiProses ditolak untuk permintaan batal', function () {
+    [$permintaan, $user] = setupPermintaanLabSmoke();
+    $permintaan->update(['status' => 'batal']);
+
+    expect(fn () => app(LabService::class)->mulaiProses($permintaan, $user))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($permintaan->fresh()->status)->toBe('batal');
 });
 
 test('SpesimenDiambil terpancar saat status berubah menjadi diambil', function () {

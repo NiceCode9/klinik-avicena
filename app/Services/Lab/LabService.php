@@ -34,6 +34,10 @@ class LabService
                 throw new DataTerkunciException;
             }
 
+            if (! in_array($terkunci->status, ['menunggu', 'diproses'], true)) {
+                throw new \InvalidArgumentException("Permintaan berstatus {$terkunci->status} tidak dapat diproses.");
+            }
+
             $perubahan = ['status' => 'diproses'];
             if ($oleh !== null) {
                 $perubahan['petugas_id'] = $oleh->id;
@@ -205,6 +209,10 @@ class LabService
                 throw new DataTerkunciException;
             }
 
+            if ($terkunci->status !== 'diproses') {
+                throw new \InvalidArgumentException('Hasil lab hanya dapat dikunci dari status diproses.');
+            }
+
             if ($dokter !== null) {
                 $terkunci->dokter_id = $dokter->id;
             }
@@ -213,11 +221,14 @@ class LabService
                 throw new \InvalidArgumentException('Dokter lab wajib diisi sebelum hasil dikunci.');
             }
 
-            // semua detail wajib punya hasil
-            $details = $terkunci->permintaanDetail()->with('hasil')->get();
+            // semua parameter pada panel setiap detail wajib punya hasil
+            $details = $terkunci->permintaanDetail()->with(['hasil', 'pemeriksaanLab.parameterLab'])->get();
             foreach ($details as $detail) {
-                if ($detail->hasil()->count() === 0) {
-                    throw new \InvalidArgumentException('Semua item pemeriksaan harus memiliki hasil sebelum dikunci.');
+                $parameterIds = $detail->pemeriksaanLab?->parameterLab->pluck('id') ?? collect();
+                $terisi = $detail->hasil->pluck('parameter_lab_id');
+
+                if ($parameterIds->isEmpty() || $parameterIds->diff($terisi)->isNotEmpty()) {
+                    throw new \InvalidArgumentException('Semua parameter setiap pemeriksaan harus memiliki hasil sebelum dikunci.');
                 }
             }
 
