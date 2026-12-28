@@ -6,6 +6,11 @@
 @section('content')
     @include('laporan._filter')
 
+    <div class="d-flex gap-2 mb-3">
+        <a href="{{ route('laporan-apotek.export-excel', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-success">Export Excel</a>
+        <a href="{{ route('laporan-apotek.export-pdf', request()->only(['dari', 'sampai'])) }}" class="btn btn-sm btn-danger">Export PDF</a>
+    </div>
+
     @if ($hasil['ada_data'])
         @php($sumber = $hasil['sumber'])
 

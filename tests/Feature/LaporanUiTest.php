@@ -138,6 +138,25 @@ test('export excel lap apotek terunduh dengan nama berkas mengikuti rentang', fu
         ->assertDownload($nama);
 });
 
+test('halaman apotek menampilkan tombol export excel dan pdf', function () {
+    $admin = penggunaDenganIzin(['laporan.apotek']);
+
+    $this->actingAs($admin)
+        ->get(route('laporan-apotek.index'))
+        ->assertOk()
+        ->assertSee('Export Excel')
+        ->assertSee('Export PDF');
+});
+
+test('export pdf lap apotek menghasilkan dokumen pdf', function () {
+    $admin = penggunaDenganIzin(['laporan.apotek']);
+
+    $response = $this->actingAs($admin)->get(route('laporan-apotek.export-pdf'));
+
+    $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect(str_starts_with($response->getContent(), '%PDF'))->toBeTrue();
+});
+
 test('halaman apotek menampilkan empty state tanpa data', function () {
     $admin = penggunaDenganIzin(['laporan.apotek']);
 

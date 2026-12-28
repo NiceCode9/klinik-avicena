@@ -8,7 +8,9 @@ use App\Http\Requests\Laporan\FilterLaporanRequest;
 use App\Models\Billing\Shift;
 use App\Services\Billing\LaporanService;
 use App\Services\Billing\SetoranDokterService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonInterface;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Collection;
@@ -27,7 +29,7 @@ class LaporanController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:laporan.shift,lihat', only: ['shift']),
-            new Middleware('izin:laporan.apotek,lihat', only: ['apotek', 'exportExcel']),
+            new Middleware('izin:laporan.apotek,lihat', only: ['apotek', 'exportExcel', 'exportPdf']),
             new Middleware('izin:laporan.lab,lihat', only: ['lab']),
             new Middleware('izin:laporan.setoran_dokter,lihat', only: ['setoranDokter']),
         ];
@@ -67,6 +69,21 @@ class LaporanController extends Controller implements HasMiddleware
         $nama = 'lap-apotek-'.$dari->toDateString().'-'.$sampai->toDateString().'.xlsx';
 
         return Excel::download(new LapApotekExport($dari, $sampai), $nama);
+    }
+
+    public function exportPdf(FilterLaporanRequest $request): Response
+    {
+        [$dari, $sampai] = $this->rentang($request);
+        $nama = 'lap-apotek-'.$dari->toDateString().'-'.$sampai->toDateString().'.pdf';
+
+        return Pdf::loadView('laporan.apotek-print', [
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'hasil' => $this->laporan->penjualanApotek($dari, $sampai),
+            'pembelian' => $this->laporan->pembelianPerSupplier($dari, $sampai),
+            'rincian' => $this->laporan->penjualanDetail($dari, $sampai),
+            'pembelianDetail' => $this->laporan->pembelianDetail($dari, $sampai),
+        ])->setPaper('a4', 'landscape')->download($nama);
     }
 
     public function lab(FilterLaporanRequest $request): View
