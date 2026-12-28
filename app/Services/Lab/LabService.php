@@ -79,14 +79,12 @@ class LabService
                 throw new DataTerkunciException;
             }
 
-            // D22: hasil hanya boleh disimpan setelah spesimen diterima.
-            if ($terkunciDetail->spesimen_id !== null) {
-                $spesimen = $terkunciDetail->spesimen()->first();
-                if ($spesimen === null || $spesimen->status !== 'diterima') {
-                    throw new \InvalidArgumentException('Hasil lab hanya dapat disimpan setelah spesimen diterima.');
-                }
+            // D22: hasil hanya boleh disimpan setelah spesimen diterima;
+            // detail tanpa spesimen tertaut sama sekali juga ditolak.
+            $spesimen = $terkunciDetail->spesimen()->first();
+            if ($spesimen === null || $spesimen->status !== 'diterima') {
+                throw new \InvalidArgumentException('Hasil lab hanya dapat disimpan setelah spesimen diterima.');
             }
-            // TODO(Q9): pemeriksaan tanpa spesimen (spesimen_id null) diizinkan sementara; pertimbangkan wajibkan spesimen (D22) setelah alur lab final.
 
             $baris = $this->ekstrakHasil($terkunciDetail, $data);
 

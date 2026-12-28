@@ -86,6 +86,9 @@ test('penanda perempuan memakai rentang perempuan dan snapshot rujukannya', func
     ]);
     Pasien::whereKey($permintaan->kunjungan->pasien_id)->update(['jenis_kelamin' => 'P']);
 
+    $spesimen = app(SpesimenService::class)->catat($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
+    app(SpesimenService::class)->tautkan($detail, $spesimen);
+
     $hasil = app(LabService::class)->simpanHasil($detail, [
         'parameter_lab_id' => $param->id,
         'nilai' => '12.0',
@@ -130,6 +133,19 @@ test('simpanHasil snapshot dan penanda; ditolak jika spesimen belum diterima', f
     expect($hasil)->toBeInstanceOf(Hasil::class)
         ->and($hasil->satuan)->toBe('g/dL')
         ->and($hasil->penanda)->toBe('normal');
+});
+
+test('simpanHasil ditolak bila detail belum memiliki spesimen', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $detail = $permintaan->permintaanDetail()->first();
+    $param = $lab->parameterLab()->first();
+
+    expect(fn () => app(LabService::class)->simpanHasil($detail, [
+        'parameter_lab_id' => $param->id,
+        'nilai' => '14',
+    ], $user))->toThrow(InvalidArgumentException::class);
+
+    $this->assertDatabaseMissing('lab_hasil', ['permintaan_detail_id' => $detail->id]);
 });
 
 test('spesimen ditolak wajib catatan; event spesimen terpancar', function () {

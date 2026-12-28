@@ -87,6 +87,6 @@ Perbarui file ini setiap ada keputusan baru. Agen AI wajib memeriksanya sebelum 
 | Q21 | DiagnosticReport perlu atau tidak (default: tunda sampai halaman resmi dibaca). | — |
 | Q22 | section wajib & kode `Composition` (default: ikuti halaman resmi saat Tahap D). | — |
 | Q23 | kapan Encounter `in-progress` dikirim bila dokter lupa menekan "mulai" (default: `PemeriksaanDimulai` dipicu otomatis saat dokter membuka form pemeriksaan pertama kali). | — |
-| Q24 | (Usulan) Pemeriksaan tanpa spesimen: boleh simpan hasil langsung atau wajib catat spesimen dulu (D22)? | Default sementara: boleh jika `spesimen_id = null` (TODO(Q9) di `LabService::simpanHasil`); finalkan sebelum rilis Lab. |
+| Q24 | Pemeriksaan tanpa spesimen: boleh simpan hasil langsung atau wajib catat spesimen dulu (D22)? | Terjawab D22: wajib spesimen berstatus `diterima` dan tertaut ke detail; ditegakkan di `LabService::simpanHasil` (29 Des 2026). |
 | Q26 | Keluhan utama (Condition `chief-complaint`, kode SNOMED) belum punya sumber data terstruktur; `subjektif` berupa teks bebas. Perlu kolom terstruktur (migration baru)? | Dilewati dulu; tidak dikirim |
 | Q27 | PUT `in-progress` masih dipakai, atau cukup POST `arrived` + PUT `finished`? Dokumentasi resmi yang terbaca belum mewajibkannya. | Tetap dipakai sampai diuji di sandbox (7E.2) |
