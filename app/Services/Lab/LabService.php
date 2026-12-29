@@ -201,7 +201,11 @@ class LabService
 
     public function kunci(Permintaan $permintaan, ?User $oleh = null, ?Dokter $dokter = null): Permintaan
     {
-        return DB::transaction(function () use ($permintaan, $oleh, $dokter) {
+        if ($oleh === null) {
+            throw new \InvalidArgumentException('Pengguna wajib diisi untuk mengunci hasil lab.');
+        }
+
+        $terkunci = DB::transaction(function () use ($permintaan, $oleh, $dokter) {
             $terkunci = Permintaan::whereKey($permintaan->id)->lockForUpdate()->firstOrFail();
 
             if ($terkunci->dikunci) {
@@ -247,22 +251,23 @@ class LabService
                 ]);
             }
 
-            if ($oleh !== null && $kunjungan !== null) {
+            if ($kunjungan !== null) {
                 $this->tagihan->susunLab($kunjungan);
                 $this->statusKunjungan->sinkron($kunjungan, $oleh);
             }
 
-            if ($oleh !== null) {
-                LogAktivitas::catat($oleh, 'kunci_hasil_lab', 'lab_permintaan', $terkunci->id);
-            }
-
-            app(SinkronisasiService::class)
-                ->jadwalkanPembaruanServiceRequest($terkunci);
-
-            LabDikunci::dispatch($terkunci);
+            LogAktivitas::catat($oleh, 'kunci_hasil_lab', 'lab_permintaan', $terkunci->id);
 
             return $terkunci->fresh();
         });
+
+        // Setelah commit: job queue tidak boleh membaca data yang belum ter-commit.
+        app(SinkronisasiService::class)
+            ->jadwalkanPembaruanServiceRequest($terkunci);
+
+        LabDikunci::dispatch($terkunci);
+
+        return $terkunci->fresh();
     }
 
     public static function tentukanPenanda($nilai, $min = null, $max = null): ?string

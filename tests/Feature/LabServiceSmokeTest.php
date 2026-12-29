@@ -281,6 +281,13 @@ test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', fun
         ->and((string) $tagihan->tagihanDetail()->first()->harga_satuan)->toBe('30000.00')
         ->and($permintaan->kunjungan->fresh()->status)->toBe('lab');
 
+    $this->assertDatabaseHas('sts_sinkronisasi', [
+        'jenis_resource' => 'ServiceRequest',
+        'aksi' => 'PUT',
+        'referensi_tabel' => 'lab_permintaan_detail',
+        'referensi_id' => $detail->id,
+    ]);
+
     // attempt change rejected
     expect(fn () => app(LabService::class)->simpanHasil($detail, ['parameter_lab_id' => $param->id, 'nilai' => '15'], $user))
         ->toThrow(DataTerkunciException::class);
@@ -325,6 +332,22 @@ test('kunci ditolak bila ada parameter panel yang belum ada hasilnya', function 
         ->toThrow(InvalidArgumentException::class)
         ->and($permintaan->fresh()->dikunci)->toBeFalse()
         ->and($permintaan->fresh()->status)->toBe('diproses');
+});
+
+test('kunci tanpa pengguna ditolak dan tagihan tidak terbentuk', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $detail = $permintaan->permintaanDetail()->first();
+    $param = $lab->parameterLab()->first();
+
+    $permintaan->update(['dokter_id' => Dokter::first()->id]);
+    app(LabService::class)->mulaiProses($permintaan, $user);
+    tautkanSpesimenDiterimaSmoke($permintaan, $detail, $user);
+    app(LabService::class)->simpanHasil($detail, ['parameter_lab_id' => $param->id, 'nilai' => '14'], $user);
+
+    expect(fn () => app(LabService::class)->kunci($permintaan))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($permintaan->fresh()->dikunci)->toBeFalse()
+        ->and(Tagihan::where('kunjungan_id', $permintaan->kunjungan_id)->where('jenis', 'lab')->first())->toBeNull();
 });
 
 test('mulaiProses ditolak untuk permintaan batal', function () {
