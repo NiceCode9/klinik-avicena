@@ -182,9 +182,13 @@
                                             <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-rujukan-lab">+ Laboratorium</button>
                                             <button type="button" class="btn btn-sm btn-outline-secondary {{ $adaRujukanLab ? '' : 'd-none' }}" data-preview="lab" data-url="{{ route('rujukan-lab.pratinjau', $pemeriksaan) }}?kategori=lab">Preview</button>
                                         </div>
+                                    </div>
+                                @endizin
+                                @izin('erm.rujukan_radiologi', 'tambah')
+                                    <div class="d-flex flex-column gap-2 mt-2">
                                         <div class="d-flex align-items-center gap-2">
                                             <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#modal-rujukan-radiologi">+ Radiologi</button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary {{ $adaRujukanRadiologi ? '' : 'd-none' }}" data-preview="radiologi" data-url="{{ route('rujukan-lab.pratinjau', $pemeriksaan) }}?kategori=radiologi">Preview</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary {{ $adaRujukanRadiologi ? '' : 'd-none' }}" data-preview="radiologi" data-url="{{ route('rujukan-radiologi.pratinjau', $pemeriksaan) }}">Preview</button>
                                         </div>
                                     </div>
                                 @endizin
@@ -364,14 +368,15 @@
                             <span class="text-muted">{{ $permintaan->created_at?->format('d-m-Y H:i') }}</span>
                             <ul class="mb-0">
                                 @foreach ($permintaan->permintaanDetail as $detail)
-                                    @if ($detail->pemeriksaanLab?->kategori === 'radiologi')
-                                        <li>
-                                            {{ $detail->pemeriksaanLab->nama }}
-                                            @foreach ($detail->hasil as $hasil)
-                                                <span class="badge text-bg-light">{{ $hasil->parameterLab?->nama_parameter }}: {{ $hasil->nilai }} {{ $hasil->satuan }}</span>
-                                            @endforeach
-                                        </li>
-                                    @endif
+                                    <li>
+                                        {{ $detail->radiologi?->nama }}
+                                        @if ($detail->hasil?->kesimpulan)
+                                            <span class="badge text-bg-light">{{ \Illuminate\Support\Str::limit($detail->hasil->kesimpulan, 80) }}</span>
+                                        @endif
+                                        @if ($detail->lampiran->isNotEmpty())
+                                            <span class="badge text-bg-light">{{ $detail->lampiran->count() }} lampiran</span>
+                                        @endif
+                                    </li>
                                 @endforeach
                             </ul>
                         </div>
@@ -392,12 +397,17 @@
                 'daftar' => $labList->get('lab', collect()),
                 'pemeriksaan' => $pemeriksaan,
             ])
+        @endizin
+        @izin('erm.rujukan_radiologi', 'tambah')
             @include('master.rujukan_lab._modal', [
                 'idModal' => 'modal-rujukan-radiologi',
                 'judul' => 'Rujuk Radiologi',
                 'label' => 'Radiologi',
-                'daftar' => $labList->get('radiologi', collect()),
+                'daftar' => $radiologiList,
                 'pemeriksaan' => $pemeriksaan,
+                'aksiForm' => route('rujukan-radiologi.store'),
+                'inputName' => 'radiologi_ids[]',
+                'inputPath' => 'radiologi_ids',
             ])
         @endizin
         @izin('erm.resep', 'tambah')
@@ -555,7 +565,7 @@
                             tombolBatal.type = 'button';
                             tombolBatal.className = 'btn btn-sm btn-outline-danger mt-2';
                             tombolBatal.dataset.batalPratinjau = rujukan.id;
-                            tombolBatal.dataset.batalUrl = '{{ url('pendaftaran/rujukan-lab') }}/' + rujukan.id + '/batal';
+                            tombolBatal.dataset.batalUrl = (kategori === 'radiologi' ? '{{ url('pendaftaran/rujukan-radiologi') }}' : '{{ url('pendaftaran/rujukan-lab') }}') + '/' + rujukan.id + '/batal';
                             blok.appendChild(tombolBatal);
                         }
                         body.appendChild(blok);

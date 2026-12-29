@@ -21,6 +21,7 @@ return [
         ['kode' => 'erm.pemeriksaan', 'nama' => 'Pemeriksaan (SOAP)', 'rute' => 'pemeriksaan.index'],
         ['kode' => 'erm.resep',       'nama' => 'e-Resep',             'rute' => 'resep.index'],
         ['kode' => 'erm.rujukan_lab', 'nama' => 'Rujukan Lab',         'rute' => 'rujukan-lab.index'],
+        ['kode' => 'erm.rujukan_radiologi', 'nama' => 'Rujukan Radiologi', 'rute' => 'rujukan-radiologi.index'],
     ]],
 
     ['kode' => 'lab', 'nama' => 'Laboratorium', 'ikon' => 'bi-eyedropper', 'anak' => [

@@ -8,6 +8,8 @@ use App\Models\Lab\Permintaan;
 use App\Models\Master\Icd10;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
+use App\Models\Master\Radiologi;
+use App\Models\Rad\Permintaan as PermintaanRadiologi;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
@@ -179,11 +181,12 @@ class PemeriksaanController extends Controller implements HasMiddleware
             'pasien' => $pasien,
             'riwayat' => $riwayat,
             'riwayatLab' => $this->riwayatPermintaan($pasien, 'lab'),
-            'riwayatRadiologi' => $this->riwayatPermintaan($pasien, 'radiologi'),
+            'riwayatRadiologi' => $this->riwayatPermintaanRadiologi($pasien),
             'labList' => PemeriksaanLab::where('aktif', true)->orderBy('nama')->get()->groupBy('kategori'),
+            'radiologiList' => Radiologi::where('aktif', true)->orderBy('nama')->get(),
             'bolehUbah' => $bolehUbah,
             'adaRujukanLab' => $adaRujukan('lab'),
-            'adaRujukanRadiologi' => $adaRujukan('radiologi'),
+            'adaRujukanRadiologi' => $pemeriksaan->rujukanRadiologi()->exists(),
             'adaResep' => $resepAktif !== null,
             'resepAktif' => $resepAktif,
             'resepSudahDivalidasi' => $resepSudahDivalidasi,
@@ -273,6 +276,29 @@ class PemeriksaanController extends Controller implements HasMiddleware
         ])
             ->whereIn('kunjungan_id', $pasien->kunjungan()->select('id'))
             ->whereHas('permintaanDetail.pemeriksaanLab', fn ($q) => $q->where('kategori', $kategori))
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, PermintaanRadiologi>
+     */
+    private function riwayatPermintaanRadiologi(?Pasien $pasien): Collection
+    {
+        if (! $pasien) {
+            return collect();
+        }
+
+        return PermintaanRadiologi::with([
+            'kunjungan.pasien',
+            'rujukanRadiologi.dokter',
+            'rujukanRadiologi.pemeriksaan.dokter',
+            'permintaanDetail.radiologi',
+            'permintaanDetail.hasil',
+            'permintaanDetail.lampiran',
+        ])
+            ->whereIn('kunjungan_id', $pasien->kunjungan()->select('id'))
             ->orderByDesc('created_at')
             ->limit(10)
             ->get();

@@ -10,6 +10,7 @@ use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
+use App\Models\Master\Radiologi as MasterRadiologi;
 use App\Models\Registrasi\Antrean;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\HakAkses;
@@ -34,7 +35,7 @@ function setupErmUntukRujukanUi(): array
     Poli::factory()->create(['kode' => 'LAB', 'nama' => 'Poli Lab', 'aktif' => true]);
     $pasien = Pasien::factory()->create();
     $dokter = Dokter::factory()->create(['poli_id' => $poli->id, 'nama' => 'Dr. Uji']);
-    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan', 'erm.rujukan_lab'], ['dokter_id' => $dokter->id]);
+    $user = penggunaDenganIzin(['dasbor', 'erm.pemeriksaan', 'erm.rujukan_lab', 'erm.rujukan_radiologi'], ['dokter_id' => $dokter->id]);
     $kunjungan = app(KunjunganService::class)->buatKunjunganPoli($pasien, $poli, $dokter, $user);
     $antrean = app(AntreanService::class)->ambilNomor($poli, $kunjungan);
     app(KunjunganService::class)->simpanTtv($kunjungan, [
@@ -57,6 +58,7 @@ function setupErmUntukRujukanUi(): array
 
     PemeriksaanLab::create(['kode' => 'LAB01', 'nama' => 'Darah Lengkap', 'kategori' => 'lab', 'tarif' => 25000, 'aktif' => true]);
     PemeriksaanLab::create(['kode' => 'RAD01', 'nama' => 'Rontgen Thorax', 'kategori' => 'radiologi', 'tarif' => 100000, 'aktif' => true]);
+    MasterRadiologi::create(['kode' => 'RAD01', 'nama' => 'Rontgen Thorax', 'bidang' => 'XRAY', 'harga_umum' => 100000, 'aktif' => true]);
 
     return [$pemeriksaan, $user, $dokter];
 }
