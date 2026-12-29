@@ -6,6 +6,7 @@ use App\Models\Apotek\PenjualanUmum;
 use App\Models\Billing\Tagihan;
 use App\Models\Billing\TagihanDetail;
 use App\Models\Lab\PermintaanDetail;
+use App\Models\Rad\PermintaanDetail as PermintaanDetailRadiologi;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\Sys\Pengaturan;
@@ -142,6 +143,59 @@ class TagihanService
     }
 
     /**
+     * Tagihan radiologi dibuat hanya setelah semua permintaan radiologi kunjungan terkunci.
+     */
+    public function susunRadiologi(Kunjungan $kunjungan): ?Tagihan
+    {
+        return DB::transaction(function () use ($kunjungan) {
+            $terkunci = Kunjungan::whereKey($kunjungan->id)->lockForUpdate()->firstOrFail();
+
+            $permintaan = $terkunci->permintaanRadiologi()
+                ->where('status', '!=', 'batal')
+                ->lockForUpdate()
+                ->get(['id', 'dikunci', 'status']);
+
+            if ($permintaan->isEmpty()) {
+                $this->hapusTagihanRadiologi($terkunci);
+
+                return null;
+            }
+
+            $detail = PermintaanDetailRadiologi::whereIn('permintaan_id', $permintaan->where('dikunci', true)->pluck('id'))
+                ->with('radiologi')
+                ->get();
+
+            if ($permintaan->contains(fn ($baris) => ! $baris->dikunci)) {
+                $this->bersihkanDetailRadiologi($terkunci, $detail->pluck('id')->all());
+
+                return null;
+            }
+
+            $tagihan = $this->tagihan($terkunci, 'radiologi');
+            $this->pastikanBelumLunas($tagihan);
+
+            foreach ($detail as $baris) {
+                $this->simpanDetail($tagihan, [
+                    'komponen' => 'radiologi',
+                    'referensi_tipe' => 'rad_permintaan_detail',
+                    'referensi_id' => $baris->id,
+                    'deskripsi' => $baris->radiologi?->nama ?? 'Pemeriksaan radiologi',
+                    'harga_satuan' => $baris->tarif,
+                ]);
+            }
+
+            TagihanDetail::where('tagihan_id', $tagihan->id)
+                ->where('komponen', 'radiologi')
+                ->whereNotIn('referensi_id', $detail->pluck('id')->all())
+                ->delete();
+
+            $this->hitungTotal($tagihan);
+
+            return $tagihan->refresh();
+        });
+    }
+
+    /**
      * @param  array{komponen: string, referensi_tipe?: ?string, referensi_id?: ?int, deskripsi: string, jumlah?: int|float|string, harga_satuan: int|float|string}  $data
      */
     public function tambahDetail(Tagihan $tagihan, array $data): TagihanDetail
@@ -246,6 +300,38 @@ class TagihanService
 
         TagihanDetail::where('tagihan_id', $tagihan->id)
             ->where('komponen', 'lab')
+            ->when($idDetail !== [], fn ($query) => $query->whereNotIn('referensi_id', $idDetail))
+            ->delete();
+
+        $this->hitungTotal($tagihan);
+    }
+
+    private function hapusTagihanRadiologi(Kunjungan $kunjungan): void
+    {
+        $tagihan = Tagihan::where(['kunjungan_id' => $kunjungan->id, 'jenis' => 'radiologi'])->lockForUpdate()->first();
+
+        if ($tagihan === null || $tagihan->status === 'batal') {
+            return;
+        }
+
+        $this->pastikanBelumLunas($tagihan);
+        TagihanDetail::where('tagihan_id', $tagihan->id)->delete();
+        $tagihan->delete();
+    }
+
+    /** @param  array<int, int>  $idDetail */
+    private function bersihkanDetailRadiologi(Kunjungan $kunjungan, array $idDetail): void
+    {
+        $tagihan = Tagihan::where(['kunjungan_id' => $kunjungan->id, 'jenis' => 'radiologi'])
+            ->lockForUpdate()
+            ->first();
+
+        if ($tagihan === null || $tagihan->status === 'lunas' || $tagihan->status === 'batal' || $tagihan->pembayaran()->exists()) {
+            return;
+        }
+
+        TagihanDetail::where('tagihan_id', $tagihan->id)
+            ->where('komponen', 'radiologi')
             ->when($idDetail !== [], fn ($query) => $query->whereNotIn('referensi_id', $idDetail))
             ->delete();
 

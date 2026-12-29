@@ -8,6 +8,8 @@ use App\Http\Controllers\Master\LabKasirController;
 use App\Http\Controllers\Master\LabMandiriController;
 use App\Http\Controllers\Master\PasienController;
 use App\Http\Controllers\Master\PemeriksaanController;
+use App\Http\Controllers\Master\RadiologiAntreanController;
+use App\Http\Controllers\Master\RadiologiHasilController;
 use App\Http\Controllers\Master\ResepController;
 use App\Http\Controllers\Master\RiwayatKunjunganController;
 use App\Http\Controllers\Master\RujukanLabController;
@@ -96,6 +98,16 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::post('lab-hasil/{permintaan}/kunci', [LabHasilController::class, 'kunci'])->name('lab-hasil.kunci');
 
     Route::get('lab-hasil/{permintaan}/cetak', [LabHasilController::class, 'cetak'])->name('lab-hasil.cetak');
+
+    Route::get('radiologi-antrean', [RadiologiAntreanController::class, 'index'])->name('radiologi-antrean.index');
+    Route::post('radiologi-antrean/{permintaan}/mulai', [RadiologiAntreanController::class, 'mulai'])->name('radiologi-antrean.mulai');
+    Route::post('radiologi-antrean/{permintaan}/dokter', [RadiologiAntreanController::class, 'ubahDokter'])->name('radiologi-antrean.ubah-dokter');
+
+    Route::get('radiologi-hasil', [RadiologiHasilController::class, 'index'])->name('radiologi-hasil.index');
+    Route::get('radiologi-hasil/{permintaan}/edit', [RadiologiHasilController::class, 'edit'])->name('radiologi-hasil.edit');
+    Route::match(['post', 'patch'], 'radiologi-hasil/{permintaan}', [RadiologiHasilController::class, 'update'])->name('radiologi-hasil.update');
+    Route::post('radiologi-hasil/{permintaan}/kunci', [RadiologiHasilController::class, 'kunci'])->name('radiologi-hasil.kunci');
+    Route::get('radiologi-hasil/{permintaan}/cetak', [RadiologiHasilController::class, 'cetak'])->name('radiologi-hasil.cetak');
 });
 
 Route::middleware('auth')->prefix('lab')->group(function () {

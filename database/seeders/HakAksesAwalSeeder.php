@@ -42,6 +42,7 @@ class HakAksesAwalSeeder extends Seeder
                 'erm.rujukan_lab' => 'LTU',
                 'erm.rujukan_radiologi' => 'LTU',
                 'lab.hasil' => 'L',
+                'rad.hasil' => 'L',
                 'master.icd10' => 'L',
             ],
             'petugas_lab' => [
@@ -55,6 +56,8 @@ class HakAksesAwalSeeder extends Seeder
                 'master.parameter_lab' => 'LTU',
                 'master.radiologi' => 'L',
                 'lab.spesimen' => 'LTU',
+                'rad.antrean' => 'LU',
+                'rad.hasil' => 'LTU',
                 'lab.kasir' => 'LTU',
                 'lab.shift' => 'LTU',
             ],

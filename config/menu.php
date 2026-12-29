@@ -32,6 +32,11 @@ return [
         ['kode' => 'lab.shift',     'nama' => 'Shift Kasir',          'rute' => 'lab-shift.index'],
     ]],
 
+    ['kode' => 'rad', 'nama' => 'Radiologi', 'ikon' => 'bi-camera', 'anak' => [
+        ['kode' => 'rad.antrean', 'nama' => 'Antrean Radiologi', 'rute' => 'radiologi-antrean.index'],
+        ['kode' => 'rad.hasil',   'nama' => 'Hasil Radiologi',   'rute' => 'radiologi-hasil.index'],
+    ]],
+
     ['kode' => 'apotek', 'nama' => 'Apotek & Farmasi', 'ikon' => 'bi-capsule', 'anak' => [
         ['kode' => 'apotek.resep',          'nama' => 'Validasi & Racik Resep', 'rute' => 'apotek-resep.index'],
         ['kode' => 'apotek.penjualan',      'nama' => 'Penjualan Umum',         'rute' => 'penjualan-umum.index'],
