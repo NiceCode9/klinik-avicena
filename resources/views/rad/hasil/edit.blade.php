@@ -25,7 +25,6 @@
                         <th style="width:20%">Pemeriksaan</th>
                         <th>Temuan</th>
                         <th>Kesimpulan</th>
-                        <th style="width:18%">Lampiran</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -40,13 +39,6 @@
                                 <textarea name="hasil[{{ $detail->id }}][kesimpulan]" rows="4" class="form-control"
                                     @disabled($permintaan->dikunci)>{{ old('hasil.'.$detail->id.'.kesimpulan', $detail->hasil?->kesimpulan) }}</textarea>
                             </td>
-                            <td>
-                                @forelse ($detail->lampiran as $lampiran)
-                                    <div class="small">{{ $lampiran->nama_asli }}</div>
-                                @empty
-                                    <span class="text-muted small">Belum ada lampiran.</span>
-                                @endforelse
-                            </td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -56,6 +48,41 @@
             <button type="submit" class="btn btn-primary mb-3" @disabled($permintaan->dikunci)>Simpan Hasil</button>
         @endizin
     </form>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h6 class="card-title">Lampiran per Pemeriksaan</h6>
+            <p class="text-muted small">PDF, JPG, JPEG, PNG, atau DICOM — maks 10 MB per berkas. Lampiran tidak dapat diubah setelah hasil dikunci.</p>
+            @foreach ($permintaan->permintaanDetail as $detail)
+                <div class="border rounded p-2 mb-2">
+                    <div class="fw-semibold mb-1">{{ $detail->radiologi?->nama }}</div>
+                    @forelse ($detail->lampiran as $lampiran)
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <a href="{{ route('radiologi-hasil.lampiran.download', [$permintaan, $detail, $lampiran]) }}">{{ $lampiran->nama_asli }}</a>
+                            @unless ($permintaan->dikunci)
+                                <form method="post" action="{{ route('radiologi-hasil.lampiran.destroy', [$permintaan, $detail, $lampiran]) }}" class="d-inline" onsubmit="return confirm('Hapus lampiran ini?')">
+                                    @csrf
+                                    @method('delete')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                                </form>
+                            @endunless
+                        </div>
+                    @empty
+                        <div class="small text-muted mb-1">Belum ada lampiran.</div>
+                    @endforelse
+                    @unless ($permintaan->dikunci)
+                        @izin('rad.hasil', 'tambah')
+                            <form method="post" enctype="multipart/form-data" action="{{ route('radiologi-hasil.lampiran.store', [$permintaan, $detail]) }}" class="d-flex gap-2 mt-1">
+                                @csrf
+                                <input type="file" name="berkas" required accept=".pdf,.jpg,.jpeg,.png,.dcm" class="form-control form-control-sm">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Unggah</button>
+                            </form>
+                        @endizin
+                    @endunless
+                </div>
+            @endforeach
+        </div>
+    </div>
 
     @if (! $permintaan->dikunci)
         <form method="post" action="{{ route('radiologi-hasil.kunci', $permintaan) }}" id="form-kunci">

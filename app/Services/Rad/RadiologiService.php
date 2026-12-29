@@ -4,6 +4,7 @@ namespace App\Services\Rad;
 
 use App\Models\Master\Dokter;
 use App\Models\Rad\Hasil;
+use App\Models\Rad\Lampiran;
 use App\Models\Rad\Permintaan;
 use App\Models\Rad\PermintaanDetail;
 use App\Models\Registrasi\Antrean;
@@ -13,7 +14,10 @@ use App\Models\User;
 use App\Services\Billing\TagihanService;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Registrasi\StatusKunjunganService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class RadiologiService
 {
@@ -150,6 +154,65 @@ class RadiologiService
                     'kesimpulan' => $kesimpulan !== null ? (string) $kesimpulan : null,
                 ], $oleh);
             }
+        });
+    }
+
+    public function tambahLampiran(PermintaanDetail $detail, UploadedFile $berkas, User $oleh): Lampiran
+    {
+        return DB::transaction(function () use ($detail, $berkas, $oleh) {
+            $terkunciDetail = PermintaanDetail::whereKey($detail->id)->lockForUpdate()->firstOrFail();
+            $permintaan = Permintaan::whereKey($terkunciDetail->permintaan_id)->lockForUpdate()->firstOrFail();
+
+            if ($permintaan->dikunci) {
+                throw new DataTerkunciException('Lampiran tidak dapat ditambah karena hasil radiologi sudah dikunci.');
+            }
+
+            $ekstensi = $berkas->extension()
+                ?: strtolower(pathinfo($berkas->getClientOriginalName(), PATHINFO_EXTENSION));
+            $tersimpan = $berkas->storeAs(
+                (string) $terkunciDetail->id,
+                Str::uuid().'.'.$ekstensi,
+                'radiologi',
+            );
+
+            try {
+                $lampiran = Lampiran::create([
+                    'permintaan_detail_id' => $terkunciDetail->id,
+                    'path' => $tersimpan,
+                    'nama_asli' => $berkas->getClientOriginalName(),
+                    'mime' => $berkas->getMimeType() ?? $berkas->getClientMimeType(),
+                    'ukuran' => $berkas->getSize(),
+                    'diunggah_oleh' => $oleh->id,
+                ]);
+            } catch (\Throwable $e) {
+                Storage::disk('radiologi')->delete($tersimpan);
+
+                throw $e;
+            }
+
+            LogAktivitas::catat($oleh, 'tambah_lampiran_radiologi', 'rad_lampiran', $lampiran->id);
+
+            return $lampiran->fresh();
+        });
+    }
+
+    public function hapusLampiran(Lampiran $lampiran, User $oleh): void
+    {
+        DB::transaction(function () use ($lampiran, $oleh) {
+            $terkunci = Lampiran::whereKey($lampiran->id)->lockForUpdate()->firstOrFail();
+            $detail = PermintaanDetail::whereKey($terkunci->permintaan_detail_id)->lockForUpdate()->firstOrFail();
+            $permintaan = Permintaan::whereKey($detail->permintaan_id)->lockForUpdate()->firstOrFail();
+
+            if ($permintaan->dikunci) {
+                throw new DataTerkunciException('Lampiran tidak dapat dihapus karena hasil radiologi sudah dikunci.');
+            }
+
+            $path = $terkunci->path;
+            $terkunci->delete();
+
+            LogAktivitas::catat($oleh, 'hapus_lampiran_radiologi', 'rad_lampiran', $terkunci->id);
+
+            Storage::disk('radiologi')->delete($path);
         });
     }
 

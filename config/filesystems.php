@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        'radiologi' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/radiologi'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

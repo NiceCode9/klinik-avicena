@@ -108,6 +108,9 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::match(['post', 'patch'], 'radiologi-hasil/{permintaan}', [RadiologiHasilController::class, 'update'])->name('radiologi-hasil.update');
     Route::post('radiologi-hasil/{permintaan}/kunci', [RadiologiHasilController::class, 'kunci'])->name('radiologi-hasil.kunci');
     Route::get('radiologi-hasil/{permintaan}/cetak', [RadiologiHasilController::class, 'cetak'])->name('radiologi-hasil.cetak');
+    Route::post('radiologi-hasil/{permintaan}/detail/{detail}/lampiran', [RadiologiHasilController::class, 'simpanLampiran'])->name('radiologi-hasil.lampiran.store');
+    Route::get('radiologi-hasil/{permintaan}/detail/{detail}/lampiran/{lampiran}/unduh', [RadiologiHasilController::class, 'unduhLampiran'])->name('radiologi-hasil.lampiran.download');
+    Route::delete('radiologi-hasil/{permintaan}/detail/{detail}/lampiran/{lampiran}', [RadiologiHasilController::class, 'hapusLampiran'])->name('radiologi-hasil.lampiran.destroy');
 });
 
 Route::middleware('auth')->prefix('lab')->group(function () {

@@ -3,23 +3,29 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Master\SimpanLampiranRadiologiRequest;
 use App\Models\Master\Dokter;
+use App\Models\Rad\Lampiran;
 use App\Models\Rad\Permintaan;
+use App\Models\Rad\PermintaanDetail;
 use App\Models\Sys\LogAktivitas;
+use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Rad\RadiologiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RadiologiHasilController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
         return [
-            new Middleware('izin:rad.hasil,lihat', only: ['index', 'edit', 'cetak']),
-            new Middleware('izin:rad.hasil,tambah', only: ['update']),
+            new Middleware('izin:rad.hasil,lihat', only: ['index', 'edit', 'cetak', 'unduhLampiran']),
+            new Middleware('izin:rad.hasil,tambah', only: ['update', 'simpanLampiran', 'hapusLampiran']),
             new Middleware('izin:rad.hasil,ubah', only: ['kunci']),
         ];
     }
@@ -75,6 +81,56 @@ class RadiologiHasilController extends Controller implements HasMiddleware
         }
 
         return redirect()->route('radiologi-hasil.index')->with('sukses', 'Hasil dikunci.');
+    }
+
+    public function simpanLampiran(SimpanLampiranRadiologiRequest $request, Permintaan $permintaan, PermintaanDetail $detail, RadiologiService $layanan): RedirectResponse
+    {
+        $this->pastikanDetailMilikPermintaan($permintaan, $detail);
+
+        try {
+            $layanan->tambahLampiran($detail, $request->file('berkas'), $request->user());
+        } catch (DataTerkunciException $e) {
+            return redirect()->route('radiologi-hasil.edit', $permintaan)->with('galat', $e->getMessage());
+        }
+
+        return redirect()->route('radiologi-hasil.edit', $permintaan)->with('sukses', 'Lampiran berhasil diunggah.');
+    }
+
+    public function hapusLampiran(Permintaan $permintaan, PermintaanDetail $detail, Lampiran $lampiran, RadiologiService $layanan): RedirectResponse
+    {
+        $this->pastikanLampiranMilik($permintaan, $detail, $lampiran);
+
+        try {
+            $layanan->hapusLampiran($lampiran, request()->user());
+        } catch (DataTerkunciException $e) {
+            return redirect()->route('radiologi-hasil.edit', $permintaan)->with('galat', $e->getMessage());
+        }
+
+        return redirect()->route('radiologi-hasil.edit', $permintaan)->with('sukses', 'Lampiran berhasil dihapus.');
+    }
+
+    public function unduhLampiran(Permintaan $permintaan, PermintaanDetail $detail, Lampiran $lampiran): StreamedResponse
+    {
+        $this->pastikanLampiranMilik($permintaan, $detail, $lampiran);
+
+        if (! Storage::disk('radiologi')->exists($lampiran->path)) {
+            abort(404, 'Berkas lampiran tidak ditemukan.');
+        }
+
+        LogAktivitas::catat(request()->user(), 'unduh_lampiran_radiologi', 'rad_lampiran', $lampiran->id);
+
+        return Storage::disk('radiologi')->download($lampiran->path, $lampiran->nama_asli);
+    }
+
+    private function pastikanDetailMilikPermintaan(Permintaan $permintaan, PermintaanDetail $detail): void
+    {
+        abort_unless((int) $detail->permintaan_id === (int) $permintaan->id, 404);
+    }
+
+    private function pastikanLampiranMilik(Permintaan $permintaan, PermintaanDetail $detail, Lampiran $lampiran): void
+    {
+        $this->pastikanDetailMilikPermintaan($permintaan, $detail);
+        abort_unless((int) $lampiran->permintaan_detail_id === (int) $detail->id, 404);
     }
 
     public function cetak(Permintaan $permintaan): View
