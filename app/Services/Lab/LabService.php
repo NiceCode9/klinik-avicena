@@ -46,12 +46,12 @@ class LabService
 
             if ($terkunci->antrean_id !== null) {
                 $antrean = Antrean::whereKey($terkunci->antrean_id)->lockForUpdate()->first();
-                if ($antrean !== null && $antrean->status === 'menunggu') {
-                    $antrean->update(['status' => 'dipanggil', 'waktu_panggil' => now()]);
-                    $antrean->refresh();
-                }
                 if ($antrean !== null && in_array($antrean->status, ['menunggu', 'dipanggil'], true)) {
-                    $antrean->update(['status' => 'dilayani']);
+                    $perubahanAntrean = ['status' => 'dilayani'];
+                    if ($antrean->status === 'menunggu') {
+                        $perubahanAntrean['waktu_panggil'] = now();
+                    }
+                    $antrean->update($perubahanAntrean);
                 }
             }
 

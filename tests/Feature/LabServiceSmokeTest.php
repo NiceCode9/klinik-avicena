@@ -115,10 +115,13 @@ test('penanda perempuan memakai rentang perempuan dan snapshot rujukannya', func
         ->and($hasil->nilai_rujukan)->toContain('11.400');
 });
 
-test('mulaiProses set status diproses', function () {
+test('mulaiProses set status diproses dan antrean dilayani dengan waktu panggil', function () {
     [$permintaan, $user] = setupPermintaanLabSmoke();
     $p = app(LabService::class)->mulaiProses($permintaan, $user);
-    expect($p->status)->toBe('diproses');
+
+    expect($p->status)->toBe('diproses')
+        ->and($p->antrean->status)->toBe('dilayani')
+        ->and($p->antrean->waktu_panggil)->not->toBeNull();
 });
 
 test('ubahDokter mengganti dokter lab dan mencatat aktivitas', function () {
