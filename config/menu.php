@@ -69,6 +69,7 @@ return [
         ['kode' => 'master.tindakan',        'nama' => 'Tindakan Medis',  'rute' => 'tindakan.index'],
         ['kode' => 'master.pemeriksaan_lab', 'nama' => 'Pemeriksaan Lab', 'rute' => 'pemeriksaan-lab.index'],
         ['kode' => 'master.parameter_lab',   'nama' => 'Parameter Lab',   'rute' => 'parameter-lab.index'],
+        ['kode' => 'master.radiologi',       'nama' => 'Radiologi',       'rute' => 'radiologi.index'],
         ['kode' => 'master.icd10',           'nama' => 'ICD-10',          'rute' => 'icd10.index'],
         ['kode' => 'master.metode_bayar',    'nama' => 'Metode Bayar',    'rute' => 'metode-bayar.index'],
         ['kode' => 'master.nakes',  'nama' => 'Tenaga Kesehatan', 'rute' => 'nakes.index'],

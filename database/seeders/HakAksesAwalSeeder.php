@@ -52,6 +52,7 @@ class HakAksesAwalSeeder extends Seeder
                 'lab.hasil' => 'LTU',
                 'master.pemeriksaan_lab' => 'L',
                 'master.parameter_lab' => 'LTU',
+                'master.radiologi' => 'L',
                 'lab.spesimen' => 'LTU',
                 'lab.kasir' => 'LTU',
                 'lab.shift' => 'LTU',

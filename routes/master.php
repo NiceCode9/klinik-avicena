@@ -11,6 +11,7 @@ use App\Http\Controllers\Master\ParameterLabController;
 use App\Http\Controllers\Master\PemeriksaanLabController;
 use App\Http\Controllers\Master\PoliController;
 use App\Http\Controllers\Master\RacikanController;
+use App\Http\Controllers\Master\RadiologiController;
 use App\Http\Controllers\Master\SatuanController;
 use App\Http\Controllers\Master\SupplierController;
 use App\Http\Controllers\Master\TindakanController;
@@ -44,4 +45,5 @@ Route::middleware('auth')->prefix('master')->group(function () {
         ->parameters(['pemeriksaan-lab' => 'pemeriksaanLab']);
     Route::resource('parameter-lab', ParameterLabController::class)->except('show')
         ->parameters(['parameter-lab' => 'parameterLab']);
+    Route::resource('radiologi', RadiologiController::class)->except('show');
 });

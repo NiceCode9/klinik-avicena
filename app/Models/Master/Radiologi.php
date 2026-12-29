@@ -3,11 +3,12 @@
 namespace App\Models\Master;
 
 use App\Models\ModelDasar;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Radiologi extends ModelDasar
 {
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'mtr_radiologi';
 

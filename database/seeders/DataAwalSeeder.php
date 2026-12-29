@@ -27,6 +27,7 @@ class DataAwalSeeder extends Seeder
             ['kode' => 'GIG', 'nama' => 'Poli Gigi'],
             ['kode' => 'SRF', 'nama' => 'Poli Saraf'],
             ['kode' => 'LAB', 'nama' => 'Laboratorium'],
+            ['kode' => 'RAD', 'nama' => 'Radiologi'],
         ]));
 
         DB::table('mtr_metode_bayar')->insert(array_map(fn ($r) => $r + $waktu, [
