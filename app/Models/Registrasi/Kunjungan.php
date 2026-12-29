@@ -8,6 +8,7 @@ use App\Models\Erm\Pemeriksaan;
 use App\Models\Lab\Permintaan;
 use App\Models\Master\Pasien;
 use App\Models\ModelDasar;
+use App\Models\Rad\Permintaan as PermintaanRadiologi;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,6 +66,11 @@ class Kunjungan extends ModelDasar
     public function permintaan(): HasMany
     {
         return $this->hasMany(Permintaan::class, 'kunjungan_id');
+    }
+
+    public function permintaanRadiologi(): HasMany
+    {
+        return $this->hasMany(PermintaanRadiologi::class, 'kunjungan_id');
     }
 
     public function penjualanUmum(): HasMany

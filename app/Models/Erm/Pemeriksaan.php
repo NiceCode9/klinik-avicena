@@ -83,6 +83,11 @@ class Pemeriksaan extends ModelDasar
         return $this->hasMany(RujukanLab::class, 'pemeriksaan_id');
     }
 
+    public function rujukanRadiologi(): HasMany
+    {
+        return $this->hasMany(RujukanRadiologi::class, 'pemeriksaan_id');
+    }
+
     public function bolehDiubahOleh(?User $user): bool
     {
         if (! $user || ! $user->aktif || $this->dikunci) {
