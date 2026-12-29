@@ -11,6 +11,7 @@ use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
+use App\Models\Master\Snomed;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
@@ -222,6 +223,30 @@ test('catat spesimen dengan detail_ids menautkan detail sebelum event', function
         ->and($detail->fresh()->spesimen_id)->toBe($spesimen->id);
 
     Event::assertDispatched(SpesimenDiambil::class);
+});
+
+test('catat spesimen tanpa kode dan nama memakai spesimen dari panel pertama', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $lab->update(['kode_spesimen' => '119297000', 'nama_spesimen' => 'Blood specimen']);
+
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, ['status' => 'diambil'], $user);
+
+    expect($spesimen->kode_spesimen)->toBe('119297000')
+        ->and($spesimen->nama_spesimen)->toBe('Blood specimen');
+});
+
+test('catat spesimen tanpa nama memakai term SNOMED dari kode terpilih', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $lab->update(['kode_spesimen' => '119297000', 'nama_spesimen' => 'Blood specimen']);
+    Snomed::create(['concept_id' => '122575003', 'term' => 'Urine specimen']);
+
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, [
+        'kode_spesimen' => '122575003',
+        'status' => 'diambil',
+    ], $user);
+
+    expect($spesimen->kode_spesimen)->toBe('122575003')
+        ->and($spesimen->nama_spesimen)->toBe('Urine specimen');
 });
 
 test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', function () {

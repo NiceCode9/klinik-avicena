@@ -6,6 +6,7 @@ use App\Events\SpesimenDiambil;
 use App\Models\Lab\Permintaan;
 use App\Models\Lab\PermintaanDetail;
 use App\Models\Lab\Spesimen;
+use App\Models\Master\Snomed;
 use App\Models\Sys\LogAktivitas;
 use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
@@ -32,12 +33,25 @@ class SpesimenService
                 ? (string) $data['nama_spesimen']
                 : null;
 
-            if ($kode === null || $nama === null) {
+            // Kode kosong diisi dari panel pertama; nama kosong mengikuti
+            // kode terpilih: nama_spesimen panel (bila kode dari panel),
+            // lalu term SNOMED kode itu, terakhir 'Spesimen'.
+            $kodeDariMaster = false;
+            $master = null;
+            if ($kode === null) {
                 $master = $terkunci->permintaanDetail()
                     ->with('pemeriksaanLab')
                     ->first()?->pemeriksaanLab;
-                $kode = $kode ?? ($master?->kode_spesimen ?: 'UNSPECIFIED');
-                $nama = $nama ?? ($master?->nama ?: 'Spesimen');
+                $kodeDariMaster = filled($master?->kode_spesimen);
+                $kode = $master?->kode_spesimen ?: 'UNSPECIFIED';
+            }
+
+            if ($nama === null) {
+                if ($kodeDariMaster) {
+                    $nama = $master?->nama_spesimen;
+                }
+                $nama ??= Snomed::where('concept_id', $kode)->value('term');
+                $nama ??= 'Spesimen';
             }
 
             $status = (string) ($data['status'] ?? 'diambil');
