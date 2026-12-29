@@ -63,6 +63,25 @@ class LabService
         });
     }
 
+    public function ubahDokter(Permintaan $permintaan, Dokter $dokter, ?User $oleh = null): Permintaan
+    {
+        return DB::transaction(function () use ($permintaan, $dokter, $oleh) {
+            $terkunci = Permintaan::whereKey($permintaan->id)->lockForUpdate()->firstOrFail();
+
+            if ($terkunci->dikunci) {
+                throw new DataTerkunciException;
+            }
+
+            $terkunci->update(['dokter_id' => $dokter->id]);
+
+            if ($oleh !== null) {
+                LogAktivitas::catat($oleh, 'ubah_dokter_lab', 'lab_permintaan', $terkunci->id, ['dokter_id' => $dokter->id]);
+            }
+
+            return $terkunci->fresh();
+        });
+    }
+
     public function simpanHasil($sumber, $data = [], ?User $oleh = null): mixed
     {
         if ($data instanceof User) {

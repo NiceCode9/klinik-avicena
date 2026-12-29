@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\Lab\Permintaan;
+use App\Models\Master\Dokter;
+use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Lab\LabService;
 use App\Services\SatuSehat\SinkronisasiService;
 use Illuminate\Http\RedirectResponse;
@@ -56,15 +58,16 @@ class LabAntreanController extends Controller implements HasMiddleware
         return redirect()->route('lab-antrean.index')->with('sukses', 'Proses lab dimulai.');
     }
 
-    public function ubahDokter(Permintaan $permintaan, Request $request, SinkronisasiService $sinkronisasi): RedirectResponse
+    public function ubahDokter(Permintaan $permintaan, Request $request, LabService $layanan, SinkronisasiService $sinkronisasi): RedirectResponse
     {
         $request->validate(['dokter_id' => ['required', 'integer', 'exists:mtr_dokter,id']]);
 
-        if ($permintaan->dikunci) {
+        try {
+            $permintaan = $layanan->ubahDokter($permintaan, Dokter::findOrFail((int) $request->input('dokter_id')), $request->user());
+        } catch (DataTerkunciException) {
             return redirect()->route('lab-antrean.index')->with('galat', 'Data terkunci.');
         }
 
-        $permintaan->update(['dokter_id' => (int) $request->input('dokter_id')]);
         $sinkronisasi->jadwalkanPembaruanServiceRequest($permintaan);
 
         return redirect()->route('lab-antrean.index')->with('sukses', 'Dokter lab diperbarui.');

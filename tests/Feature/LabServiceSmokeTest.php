@@ -105,6 +105,32 @@ test('mulaiProses set status diproses', function () {
     expect($p->status)->toBe('diproses');
 });
 
+test('ubahDokter mengganti dokter lab dan mencatat aktivitas', function () {
+    [$permintaan, $user] = setupPermintaanLabSmoke();
+    $dokterBaru = Dokter::factory()->create();
+
+    $hasil = app(LabService::class)->ubahDokter($permintaan, $dokterBaru, $user);
+
+    expect($hasil->dokter_id)->toBe($dokterBaru->id);
+
+    $this->assertDatabaseHas('sys_log_aktivitas', [
+        'pengguna_id' => $user->id,
+        'aksi' => 'ubah_dokter_lab',
+        'nama_tabel' => 'lab_permintaan',
+        'data_id' => $permintaan->id,
+    ]);
+});
+
+test('ubahDokter ditolak bila permintaan sudah dikunci', function () {
+    [$permintaan, $user] = setupPermintaanLabSmoke();
+    $dokterBaru = Dokter::factory()->create();
+    $permintaan->update(['dikunci' => true]);
+
+    expect(fn () => app(LabService::class)->ubahDokter($permintaan, $dokterBaru, $user))
+        ->toThrow(DataTerkunciException::class)
+        ->and($permintaan->fresh()->dokter_id)->toBeNull();
+});
+
 test('simpanHasil snapshot dan penanda; ditolak jika spesimen belum diterima', function () {
     [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
     $detail = $permintaan->permintaanDetail()->first();
