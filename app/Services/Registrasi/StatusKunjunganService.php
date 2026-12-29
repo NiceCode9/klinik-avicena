@@ -5,6 +5,7 @@ namespace App\Services\Registrasi;
 use App\Events\KunjunganSelesai;
 use App\Models\Billing\Tagihan;
 use App\Models\Lab\Permintaan;
+use App\Models\Rad\Permintaan as PermintaanRadiologi;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\Registrasi\KunjunganRiwayatStatus;
 use App\Models\Sys\LogAktivitas;
@@ -33,6 +34,17 @@ class StatusKunjunganService
             'menunggu' => [],
             'diperiksa' => [],
             'lab' => ['selesai', 'batal'],
+            'farmasi' => [],
+            'selesai' => [],
+            'batal' => [],
+        ],
+        'radiologi_mandiri' => [
+            'terdaftar' => ['radiologi', 'batal'],
+            'ttv' => [],
+            'menunggu' => [],
+            'diperiksa' => [],
+            'lab' => [],
+            'radiologi' => ['selesai', 'batal'],
             'farmasi' => [],
             'selesai' => [],
             'batal' => [],
@@ -165,6 +177,19 @@ class StatusKunjunganService
             return 'selesai';
         }
 
+        if ($kunjungan->jenis_kunjungan === 'radiologi_mandiri' && $kunjungan->status === 'radiologi') {
+            if ($this->adaPermintaanRadiologiBelumTerkunci($kunjungan)) {
+                return 'radiologi';
+            }
+
+            $radiologi = $this->tagihan($kunjungan, 'radiologi');
+            if ($radiologi !== null && $radiologi->status !== 'batal' && ! $this->tagihan->lunas($radiologi)) {
+                return 'radiologi';
+            }
+
+            return 'selesai';
+        }
+
         if ($kunjungan->jenis_kunjungan === 'apotek_umum') {
             $farmasi = $this->tagihan($kunjungan, 'farmasi');
 
@@ -193,5 +218,14 @@ class StatusKunjunganService
             ->lockForUpdate()
             ->get(['id', 'dikunci'])
             ->contains(fn (Permintaan $permintaan) => ! $permintaan->dikunci);
+    }
+
+    private function adaPermintaanRadiologiBelumTerkunci(Kunjungan $kunjungan): bool
+    {
+        return $kunjungan->permintaanRadiologi()
+            ->where('status', '!=', 'batal')
+            ->lockForUpdate()
+            ->get(['id', 'dikunci'])
+            ->contains(fn (PermintaanRadiologi $permintaan) => ! $permintaan->dikunci);
     }
 }

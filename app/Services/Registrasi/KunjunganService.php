@@ -167,6 +167,11 @@ class KunjunganService
         return $this->buatKunjunganSederhana($pasien, 'lab_mandiri', $oleh);
     }
 
+    public function buatKunjunganRadiologiMandiri(Pasien $pasien, User $oleh): Kunjungan
+    {
+        return $this->buatKunjunganSederhana($pasien, 'radiologi_mandiri', $oleh);
+    }
+
     public function buatKunjunganApotekUmum(Pasien $pasien, User $oleh): Kunjungan
     {
         return $this->buatKunjunganSederhana($pasien, 'apotek_umum', $oleh);
