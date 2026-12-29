@@ -133,12 +133,15 @@ class LaporanController extends Controller implements HasMiddleware
         [$dari, $sampai] = $this->rentang($request);
 
         $data = $this->laporan->pendapatanLab($dari, $sampai);
+        $dataRadiologi = $this->laporan->pendapatanRadiologi($dari, $sampai);
 
         return view('laporan.lab', [
             'dari' => $dari,
             'sampai' => $sampai,
             'data' => $data,
             'total' => $this->laporan->total($data),
+            'dataRadiologi' => $dataRadiologi,
+            'totalRadiologi' => $this->laporan->total($dataRadiologi),
         ]);
     }
 

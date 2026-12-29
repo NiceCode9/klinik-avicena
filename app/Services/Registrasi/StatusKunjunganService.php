@@ -22,9 +22,10 @@ class StatusKunjunganService
             'terdaftar' => ['ttv', 'batal'],
             'ttv' => ['menunggu', 'batal'],
             'menunggu' => ['diperiksa', 'batal'],
-            'diperiksa' => ['lab', 'farmasi', 'batal'],
-            'lab' => ['farmasi', 'selesai', 'batal'],
-            'farmasi' => ['lab', 'selesai', 'batal'],
+            'diperiksa' => ['lab', 'radiologi', 'farmasi', 'batal'],
+            'lab' => ['radiologi', 'farmasi', 'selesai', 'batal'],
+            'radiologi' => ['lab', 'farmasi', 'selesai', 'batal'],
+            'farmasi' => ['lab', 'radiologi', 'selesai', 'batal'],
             'selesai' => [],
             'batal' => [],
         ],
@@ -143,8 +144,17 @@ class StatusKunjunganService
     private function targetSinkron(Kunjungan $kunjungan): ?string
     {
         if ($kunjungan->jenis_kunjungan === 'poli') {
-            if (! in_array($kunjungan->status, ['diperiksa', 'lab', 'farmasi'], true)) {
+            if (! in_array($kunjungan->status, ['diperiksa', 'lab', 'radiologi', 'farmasi'], true)) {
                 return null;
+            }
+
+            if ($this->adaPermintaanRadiologiBelumTerkunci($kunjungan)) {
+                return 'radiologi';
+            }
+
+            $radiologi = $this->tagihan($kunjungan, 'radiologi');
+            if ($radiologi !== null && $radiologi->status !== 'batal' && ! $this->tagihan->lunas($radiologi)) {
+                return 'radiologi';
             }
 
             if ($this->adaPermintaanBelumTerkunci($kunjungan)) {

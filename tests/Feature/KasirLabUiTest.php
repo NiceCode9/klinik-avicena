@@ -27,7 +27,11 @@ function buatTagihanKasirLab(string $jenis = 'lab', string $total = '25000'): ar
     $kunjungan = Kunjungan::factory()->create([
         'pasien_id' => $pasien->id,
         'jenis_kunjungan' => $jenis === 'lab' ? 'lab_mandiri' : 'poli',
-        'status' => $jenis === 'lab' ? 'lab' : 'farmasi',
+        'status' => match ($jenis) {
+            'lab' => 'lab',
+            'radiologi' => 'radiologi',
+            default => 'farmasi',
+        },
     ]);
 
     $tagihan = Tagihan::create([
@@ -42,10 +46,22 @@ function buatTagihanKasirLab(string $jenis = 'lab', string $total = '25000'): ar
 
     TagihanDetail::create([
         'tagihan_id' => $tagihan->id,
-        'komponen' => $jenis === 'lab' ? 'lab' : 'konsultasi',
-        'referensi_tipe' => $jenis === 'lab' ? 'lab_permintaan_detail' : 'erm_pemeriksaan',
+        'komponen' => match ($jenis) {
+            'lab' => 'lab',
+            'radiologi' => 'radiologi',
+            default => 'konsultasi',
+        },
+        'referensi_tipe' => match ($jenis) {
+            'lab' => 'lab_permintaan_detail',
+            'radiologi' => 'rad_permintaan_detail',
+            default => 'erm_pemeriksaan',
+        },
         'referensi_id' => null,
-        'deskripsi' => $jenis === 'lab' ? 'Pemeriksaan Lab' : 'Biaya periksa',
+        'deskripsi' => match ($jenis) {
+            'lab' => 'Pemeriksaan Lab',
+            'radiologi' => 'Pemeriksaan Radiologi',
+            default => 'Biaya periksa',
+        },
         'jumlah' => '1',
         'harga_satuan' => $total,
         'subtotal' => $total,
@@ -192,6 +208,46 @@ test('buka dan tutup shift kasir lab mengubah status', function () {
         ->assertRedirect(route('lab-kasir.index'));
 
     expect(Shift::where('pengguna_id', $petugas->id)->where('status', 'terbuka')->exists())->toBeFalse();
+});
+
+test('kasir lab menampilkan dan membayar tagihan radiologi', function () {
+    $petugas = penggunaDenganIzin(['dasbor', 'lab.kasir']);
+    buatShiftKasirLab($petugas);
+    [$tagihanRad] = buatTagihanKasirLab('radiologi', '85000');
+    [$tagihanFarmasi] = buatTagihanKasirLab('farmasi', '50000');
+    $tunai = buatMetodeKasirLab('Tunai');
+
+    $this->actingAs($petugas)
+        ->get(route('lab-kasir.index'))
+        ->assertOk()
+        ->assertSee($tagihanRad->no_tagihan)
+        ->assertDontSee($tagihanFarmasi->no_tagihan);
+
+    $this->actingAs($petugas)
+        ->post(route('lab-kasir.bayar', $tagihanRad), [
+            'metode_bayar_id' => $tunai->id,
+            'jumlah' => '85000',
+        ])
+        ->assertRedirect();
+
+    expect($tagihanRad->fresh()->status)->toBe('lunas');
+
+    $pembayaran = Pembayaran::sole();
+
+    $this->actingAs($petugas)
+        ->get(route('lab-kasir.kwitansi', $pembayaran))
+        ->assertOk()
+        ->assertSee($tagihanRad->no_tagihan)
+        ->assertSee('Siti Aminah');
+});
+
+test('form bayar farmasi dari kasir lab ditolak 404', function () {
+    $petugas = penggunaDenganIzin(['dasbor', 'lab.kasir']);
+    [$tagihanFarmasi] = buatTagihanKasirLab('farmasi', '50000');
+
+    $this->actingAs($petugas)
+        ->get(route('lab-kasir.bayar.form', $tagihanFarmasi))
+        ->assertNotFound();
 });
 
 test('petugas lab dapat membatalkan tagihan lab', function () {

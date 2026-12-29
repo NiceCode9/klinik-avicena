@@ -480,6 +480,34 @@ class LaporanService
     }
 
     /**
+     * @return Collection<string, array{kategori: string, jumlah: string, baris: int}>
+     */
+    public function pendapatanRadiologi(CarbonInterface $dari, CarbonInterface $sampai): Collection
+    {
+        $awal = Carbon::instance($dari)->startOfDay();
+        $akhir = Carbon::instance($sampai)->endOfDay();
+
+        return DB::table('bil_tagihan_detail as d')
+            ->join('bil_tagihan as t', 't.id', '=', 'd.tagihan_id')
+            ->join('rad_permintaan_detail as rd', 'rd.id', '=', 'd.referensi_id')
+            ->join('mtr_radiologi as r', 'r.id', '=', 'rd.radiologi_id')
+            ->where('t.jenis', 'radiologi')
+            ->where('t.status', '!=', 'batal')
+            ->where('d.komponen', 'radiologi')
+            ->whereBetween('t.created_at', [$awal, $akhir])
+            ->groupBy('r.bidang')
+            ->orderBy('r.bidang')
+            ->selectRaw('r.bidang, ROUND(SUM(d.subtotal), 2) as jumlah, COUNT(*) as baris')
+            ->get()
+            ->map(fn (object $baris) => [
+                'kategori' => $baris->bidang ?: 'Lainnya',
+                'jumlah' => $this->dua($baris->jumlah),
+                'baris' => (int) $baris->baris,
+            ])
+            ->keyBy('kategori');
+    }
+
+    /**
      * Total kolom 'jumlah' dengan bcmath, agar tidak bergantung pada float.
      */
     public function total(Collection $baris): string

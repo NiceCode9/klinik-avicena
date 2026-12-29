@@ -45,7 +45,7 @@ class LabKasirController extends Controller implements HasMiddleware
 
         return view('kasir.index', [
             'data' => Tagihan::query()
-                ->where('jenis', 'lab')
+                ->whereIn('jenis', ['lab', 'radiologi'])
                 ->where('status', 'belum_bayar')
                 ->with(['kunjungan.pasien', 'penjualanUmum.pasien'])
                 ->oldest('id')
@@ -55,7 +55,7 @@ class LabKasirController extends Controller implements HasMiddleware
             'jenis' => 'lab',
             'prefix' => 'lab-kasir',
             'kodeMenu' => 'lab.kasir',
-            'judul' => 'Kasir Lab',
+            'judul' => 'Kasir Lab & Radiologi',
             'tampilkanSetoran' => false,
         ]);
     }
@@ -73,7 +73,7 @@ class LabKasirController extends Controller implements HasMiddleware
             'sisa' => $ringkasan['sisa'],
             'pasien' => $this->namaPasien($tagihan),
             'metode' => MetodeBayar::where('aktif', true)->orderBy('nama')->get(),
-            'jenis' => 'lab',
+            'jenis' => $tagihan->jenis,
             'prefix' => 'lab-kasir',
             'kodeMenu' => 'lab.kasir',
             'judul' => 'Bayar Tagihan',
@@ -136,7 +136,7 @@ class LabKasirController extends Controller implements HasMiddleware
 
     public function kwitansi(Pembayaran $pembayaran): View
     {
-        abort_unless($pembayaran->tagihan?->jenis === 'lab', 404);
+        abort_unless(in_array($pembayaran->tagihan?->jenis, ['lab', 'radiologi'], true), 404);
 
         $pembayaran->load([
             'tagihan.tagihanDetail',
@@ -185,7 +185,7 @@ class LabKasirController extends Controller implements HasMiddleware
 
     private function pastikanTagihan(Tagihan $tagihan): void
     {
-        abort_unless($tagihan->jenis === 'lab', 404);
+        abort_unless(in_array($tagihan->jenis, ['lab', 'radiologi'], true), 404);
         abort_if($tagihan->status !== 'belum_bayar', 403, 'Tagihan sudah tidak dapat diproses.');
     }
 

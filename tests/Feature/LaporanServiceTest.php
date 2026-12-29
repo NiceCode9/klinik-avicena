@@ -25,8 +25,11 @@ use App\Models\Master\Obat;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
+use App\Models\Master\Radiologi as MasterRadiologi;
 use App\Models\Master\Satuan;
 use App\Models\Master\Supplier;
+use App\Models\Rad\Permintaan as PermintaanRadiologi;
+use App\Models\Rad\PermintaanDetail as PermintaanDetailRadiologi;
 use App\Models\Registrasi\Kunjungan;
 use App\Models\User;
 use App\Services\Apotek\PembayaranSupplierService;
@@ -463,6 +466,46 @@ test('laporan lab memisahkan kategori lab dan radiologi', function () {
     $tagihan->update(['status' => 'batal']);
 
     expect(app(LaporanService::class)->pendapatanLab(today(), today()))->toBeEmpty();
+});
+
+test('pendapatanRadiologi mengelompokkan per bidang dan mengabaikan tagihan batal', function () {
+    $kunjungan = Kunjungan::factory()->create([
+        'jenis_kunjungan' => 'radiologi_mandiri',
+        'status' => 'radiologi',
+    ]);
+    $permintaan = PermintaanRadiologi::factory()->for($kunjungan)->create(['dikunci' => true]);
+    $rad = MasterRadiologi::create(['kode' => 'RAD-1', 'nama' => 'Thorax PA', 'bidang' => 'XRAY', 'harga_umum' => '85000', 'aktif' => true]);
+    $detail = PermintaanDetailRadiologi::create(['permintaan_id' => $permintaan->id, 'radiologi_id' => $rad->id, 'tarif' => '85000']);
+
+    $tagihan = Tagihan::create([
+        'no_tagihan' => 'TG-'.fake()->unique()->numerify('######'),
+        'kunjungan_id' => $kunjungan->id,
+        'jenis' => 'radiologi',
+        'subtotal' => '85000',
+        'diskon' => '0',
+        'total' => '85000',
+        'status' => 'belum_bayar',
+    ]);
+
+    TagihanDetail::create([
+        'tagihan_id' => $tagihan->id,
+        'komponen' => 'radiologi',
+        'referensi_tipe' => 'rad_permintaan_detail',
+        'referensi_id' => $detail->id,
+        'deskripsi' => 'Thorax PA',
+        'jumlah' => '1',
+        'harga_satuan' => '85000',
+        'subtotal' => '85000',
+    ]);
+
+    $hasil = app(LaporanService::class)->pendapatanRadiologi(today(), today());
+
+    expect($hasil['XRAY']['jumlah'])->toBe('85000.00')
+        ->and($hasil['XRAY']['baris'])->toBe(1);
+
+    $tagihan->update(['status' => 'batal']);
+
+    expect(app(LaporanService::class)->pendapatanRadiologi(today(), today()))->toBeEmpty();
 });
 
 function buatKonsultasiLaporan(Shift $shift, User $kasir, string $total): void
