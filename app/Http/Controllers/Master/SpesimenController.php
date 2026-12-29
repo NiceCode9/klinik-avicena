@@ -62,7 +62,7 @@ class SpesimenController extends Controller implements HasMiddleware
         $data['detail_ids'] = $permintaan->permintaanDetail()->pluck('id')->all();
 
         try {
-            $layanan->catat($permintaan, $data, $request->user());
+            $layanan->catatSpesimen($permintaan, $data, $request->user());
         } catch (DataTerkunciException $e) {
             return back()->with('galat', $e->getMessage());
         }

@@ -87,7 +87,7 @@ test('penanda perempuan memakai rentang perempuan dan snapshot rujukannya', func
     ]);
     Pasien::whereKey($permintaan->kunjungan->pasien_id)->update(['jenis_kelamin' => 'P']);
 
-    $spesimen = app(SpesimenService::class)->catat($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
     app(SpesimenService::class)->tautkan($detail, $spesimen);
 
     $hasil = app(LabService::class)->simpanHasil($detail, [
@@ -137,7 +137,7 @@ test('simpanHasil snapshot dan penanda; ditolak jika spesimen belum diterima', f
     $param = $lab->parameterLab()->first();
 
     // link specimen not received
-    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, [
         'kode_spesimen' => 'X',
         'nama_spesimen' => 'X',
         'status' => 'diambil',
@@ -150,7 +150,7 @@ test('simpanHasil snapshot dan penanda; ditolak jika spesimen belum diterima', f
     ], $user))->toThrow(InvalidArgumentException::class);
 
     // set received
-    app(SpesimenService::class)->ubahStatus($spesimen, 'diterima', $user);
+    app(SpesimenService::class)->ubahStatus($spesimen, 'diterima', null, $user);
 
     $hasil = app(LabService::class)->simpanHasil($detail, [
         'parameter_lab_id' => $param->id,
@@ -180,7 +180,7 @@ test('spesimen ditolak wajib catatan; event spesimen terpancar', function () {
 
     Event::fake([SpesimenDiambil::class]);
 
-    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, [
         'kode_spesimen' => 'X',
         'nama_spesimen' => 'X',
     ], $user);
@@ -197,7 +197,7 @@ test('catat spesimen dengan detail_ids menautkan detail sebelum event', function
 
     Event::fake([SpesimenDiambil::class]);
 
-    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, [
         'kode_spesimen' => 'X',
         'nama_spesimen' => 'X',
         'detail_ids' => [$detail->id],
@@ -218,7 +218,7 @@ test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', fun
     app(LabService::class)->mulaiProses($permintaan, $user);
 
     // create specimen received
-    $spesimen = app(SpesimenService::class)->catat($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
     app(SpesimenService::class)->tautkan($detail, $spesimen);
 
     // no hasil yet
@@ -250,7 +250,7 @@ test('kunci tanpa hasil ditolak; setelah kunci terkunci; event lab dikunci', fun
 
 function tautkanSpesimenDiterimaSmoke(Permintaan $permintaan, PermintaanDetail $detail, User $user): void
 {
-    $spesimen = app(SpesimenService::class)->catat($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
     app(SpesimenService::class)->tautkan($detail, $spesimen);
 }
 
@@ -301,13 +301,13 @@ test('SpesimenDiambil terpancar saat status berubah menjadi diambil', function (
 
     Event::fake([SpesimenDiambil::class]);
 
-    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, [
         'kode_spesimen' => '119297000',
         'nama_spesimen' => 'Blood specimen',
         'status' => 'menunggu_diambil',
     ], $user);
 
-    app(SpesimenService::class)->ubahStatus($spesimen, 'diambil', $user);
+    app(SpesimenService::class)->ubahStatus($spesimen, 'diambil', null, $user);
 
     Event::assertDispatchedTimes(SpesimenDiambil::class, 2);
 });
@@ -316,14 +316,14 @@ test('status dan tautan spesimen ditolak setelah hasil lab dikunci', function ()
     [$permintaan, $user] = setupPermintaanLabSmoke();
     $detail = $permintaan->permintaanDetail()->first();
 
-    $spesimen = app(SpesimenService::class)->catat($permintaan, [
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, [
         'kode_spesimen' => '119297000',
         'nama_spesimen' => 'Blood specimen',
     ], $user);
 
     $permintaan->update(['dikunci' => true]);
 
-    expect(fn () => app(SpesimenService::class)->ubahStatus($spesimen, 'diambil', $user))
+    expect(fn () => app(SpesimenService::class)->ubahStatus($spesimen, 'diambil', null, $user))
         ->toThrow(DataTerkunciException::class)
         ->and(fn () => app(SpesimenService::class)->tautkan($detail, $spesimen))
         ->toThrow(DataTerkunciException::class);

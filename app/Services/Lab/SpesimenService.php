@@ -13,33 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 class SpesimenService
 {
-    public function catatPengambilan($sumber, $data = [], ?User $oleh = null): Spesimen
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function catatSpesimen(Permintaan $permintaan, array $data = [], ?User $oleh = null): Spesimen
     {
-        return $this->catatSpesimen($sumber, $data, $oleh);
-    }
-
-    public function catat($sumber, $data = [], ?User $oleh = null): Spesimen
-    {
-        return $this->catatSpesimen($sumber, $data, $oleh);
-    }
-
-    public function catatSpesimen($sumber, $data = [], ?User $oleh = null): Spesimen
-    {
-        if ($data instanceof User) {
-            $oleh = $data;
-            $data = [];
-        }
-        if (is_string($data)) {
-            $data = ['kode_spesimen' => $data];
-        }
-        if (! is_array($data)) {
-            $data = [];
-        }
-
-        $permintaan = $sumber instanceof Permintaan
-            ? $sumber
-            : Permintaan::findOrFail((int) $sumber);
-
         return DB::transaction(function () use ($permintaan, $data, $oleh) {
             $terkunci = Permintaan::whereKey($permintaan->id)->lockForUpdate()->firstOrFail();
 
@@ -93,45 +71,14 @@ class SpesimenService
         });
     }
 
-    public function ubahStatus($spesimen, $statusOrCatatan = 'diterima', $catatanOrOleh = null, $oleh = null): Spesimen
+    public function ubahStatus(Spesimen $spesimen, string $status, ?string $catatan = null, ?User $oleh = null): Spesimen
     {
-        // dukungan argumen fleksibel
-        if ($statusOrCatatan instanceof User) {
-            $status = 'diterima';
-            $oleh = $statusOrCatatan;
-            $catatan = null;
-        } elseif (is_string($statusOrCatatan) && in_array($statusOrCatatan, ['menunggu_diambil', 'diambil', 'diterima', 'ditolak'], true)) {
-            $status = $statusOrCatatan;
-            if ($catatanOrOleh instanceof User) {
-                $oleh = $catatanOrOleh;
-                $catatan = null;
-            } else {
-                $catatan = $catatanOrOleh;
-                // $oleh tetap
-                if ($oleh === null && $catatanOrOleh instanceof User) {
-                    $oleh = $catatanOrOleh;
-                }
-            }
-        } else {
-            $status = 'diterima';
-            $catatan = $statusOrCatatan;
-            if ($catatanOrOleh instanceof User) {
-                $oleh = $catatanOrOleh;
-            }
+        if (! in_array($status, ['menunggu_diambil', 'diambil', 'diterima', 'ditolak'], true)) {
+            throw new \InvalidArgumentException("Status spesimen tidak dikenal: {$status}.");
         }
 
-        if ($oleh === null && $catatanOrOleh instanceof User) {
-            $oleh = $catatanOrOleh;
-        }
-
-        $spesimenModel = $spesimen instanceof Spesimen
-            ? $spesimen
-            : Spesimen::findOrFail((int) $spesimen);
-
-        $catatan = (isset($catatan) && $catatan !== null) ? (string) $catatan : null;
-
-        return DB::transaction(function () use ($spesimenModel, $status, $catatan, $oleh) {
-            $terkunci = Spesimen::whereKey($spesimenModel->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($spesimen, $status, $catatan, $oleh) {
+            $terkunci = Spesimen::whereKey($spesimen->id)->lockForUpdate()->firstOrFail();
 
             if (Permintaan::whereKey($terkunci->permintaan_id)->value('dikunci')) {
                 throw new DataTerkunciException('Spesimen tidak dapat diubah karena hasil lab sudah dikunci.');
@@ -176,32 +123,16 @@ class SpesimenService
         });
     }
 
-    public function ubahStatusSpesimen($spesimen, $statusOrCatatan = 'diterima', $catatanOrOleh = null, $oleh = null): Spesimen
+    public function tautkan(PermintaanDetail $detail, Spesimen $spesimen, ?User $oleh = null): PermintaanDetail
     {
-        return $this->ubahStatus($spesimen, $statusOrCatatan, $catatanOrOleh, $oleh);
-    }
-
-    public function tautkan($detail, $spesimen, ?User $oleh = null): PermintaanDetail
-    {
-        if ($detail instanceof Spesimen && $spesimen instanceof PermintaanDetail) {
-            [$spesimen, $detail] = [$detail, $spesimen];
-        }
-
-        $detailModel = $detail instanceof PermintaanDetail
-            ? $detail
-            : PermintaanDetail::findOrFail((int) $detail);
-        $spesimenModel = $spesimen instanceof Spesimen
-            ? $spesimen
-            : Spesimen::findOrFail((int) $spesimen);
-
-        return DB::transaction(function () use ($detailModel, $spesimenModel, $oleh) {
-            $terkunci = PermintaanDetail::whereKey($detailModel->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($detail, $spesimen, $oleh) {
+            $terkunci = PermintaanDetail::whereKey($detail->id)->lockForUpdate()->firstOrFail();
 
             if (Permintaan::whereKey($terkunci->permintaan_id)->value('dikunci')) {
                 throw new DataTerkunciException('Spesimen tidak dapat ditautkan karena hasil lab sudah dikunci.');
             }
 
-            $terkunci->update(['spesimen_id' => $spesimenModel->id]);
+            $terkunci->update(['spesimen_id' => $spesimen->id]);
 
             if ($oleh !== null) {
                 LogAktivitas::catat($oleh, 'tautan_spesimen', 'lab_permintaan_detail', $terkunci->id);
@@ -209,20 +140,5 @@ class SpesimenService
 
             return $terkunci->fresh();
         });
-    }
-
-    public function tautkanSpesimen($detail, $spesimen, ?User $oleh = null): PermintaanDetail
-    {
-        return $this->tautkan($detail, $spesimen, $oleh);
-    }
-
-    public function tautkanKeDetail($detail, $spesimen, ?User $oleh = null): PermintaanDetail
-    {
-        return $this->tautkan($detail, $spesimen, $oleh);
-    }
-
-    public function hubungkan($detail, $spesimen, ?User $oleh = null): PermintaanDetail
-    {
-        return $this->tautkan($detail, $spesimen, $oleh);
     }
 }

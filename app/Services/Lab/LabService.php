@@ -82,18 +82,12 @@ class LabService
         });
     }
 
-    public function simpanHasil($sumber, $data = [], ?User $oleh = null): mixed
+    /**
+     * @param  array<string, mixed>  $data
+     * @return Hasil|array<int, Hasil>
+     */
+    public function simpanHasil(PermintaanDetail $detail, array $data, ?User $oleh = null): Hasil|array
     {
-        if ($data instanceof User) {
-            $oleh = $data;
-            $data = [];
-        }
-        if (! is_array($data)) {
-            $data = [];
-        }
-
-        $detail = $this->resolveDetail($sumber, $data);
-
         return DB::transaction(function () use ($detail, $data, $oleh) {
             $terkunciDetail = PermintaanDetail::whereKey($detail->id)->lockForUpdate()->firstOrFail();
             $permintaan = Permintaan::whereKey($terkunciDetail->permintaan_id)->lockForUpdate()->firstOrFail();
@@ -205,22 +199,8 @@ class LabService
         });
     }
 
-    public function kunci($sumber, $arg1 = null, $arg2 = null, $arg3 = null): Permintaan
+    public function kunci(Permintaan $permintaan, ?User $oleh = null, ?Dokter $dokter = null): Permintaan
     {
-        $oleh = null;
-        $dokter = null;
-        foreach ([$arg1, $arg2, $arg3] as $arg) {
-            if ($arg instanceof User) {
-                $oleh = $arg;
-            } elseif ($arg instanceof Dokter) {
-                $dokter = $arg;
-            }
-        }
-
-        $permintaan = $sumber instanceof Permintaan
-            ? $sumber
-            : ($sumber instanceof PermintaanDetail ? $sumber->permintaan : Permintaan::findOrFail((int) $sumber));
-
         return DB::transaction(function () use ($permintaan, $oleh, $dokter) {
             $terkunci = Permintaan::whereKey($permintaan->id)->lockForUpdate()->firstOrFail();
 
@@ -325,30 +305,6 @@ class LabService
         }
 
         return [$parameter->nilai_rujukan_min, $parameter->nilai_rujukan_max];
-    }
-
-    private function resolveDetail($sumber, array $data): PermintaanDetail
-    {
-        if ($sumber instanceof PermintaanDetail) {
-            return $sumber;
-        }
-        if ($sumber instanceof Permintaan) {
-            if (isset($data['permintaan_detail_id'])) {
-                return PermintaanDetail::findOrFail((int) $data['permintaan_detail_id']);
-            }
-            if (isset($data['detail_id'])) {
-                return PermintaanDetail::findOrFail((int) $data['detail_id']);
-            }
-            $details = $sumber->permintaanDetail()->get();
-            if ($details->count() === 1) {
-                return $details->first();
-            }
-            throw new \InvalidArgumentException('Permintaan memiliki lebih dari satu detail; sebutkan detail_id.');
-        }
-        if (is_int($sumber) || (is_string($sumber) && ctype_digit($sumber))) {
-            return PermintaanDetail::findOrFail((int) $sumber);
-        }
-        throw new \InvalidArgumentException('Sumber simpan hasil tidak valid.');
     }
 
     private function ekstrakHasil(PermintaanDetail $detail, array $data): array
