@@ -11,11 +11,13 @@ use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
+use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Erm\Exceptions\DataTerkunciException;
 use App\Services\Erm\PemeriksaanService;
 use App\Services\Erm\RujukanLabService;
 use App\Services\Lab\LabService;
+use App\Services\Lab\NomorLabService;
 use App\Services\Lab\SpesimenService;
 use App\Services\Registrasi\AntreanService;
 use App\Services\Registrasi\KunjunganService;
@@ -65,6 +67,19 @@ function setupPermintaanLabSmoke(): array
 
     return [$permintaan, $user, $lab];
 }
+
+test('NomorLabService berurutan dan reset harian', function () {
+    $layanan = app(NomorLabService::class);
+    $tanggal = now()->format('Ymd');
+
+    expect($layanan->berikut())->toBe("LP-{$tanggal}-0001")
+        ->and($layanan->berikut())->toBe("LP-{$tanggal}-0002");
+
+    Pengaturan::where('kunci', 'no_permintaan_lab_terakhir')
+        ->update(['nilai' => now()->subDay()->format('Ymd').':0042']);
+
+    expect($layanan->berikut())->toBe("LP-{$tanggal}-0001");
+});
 
 test('tentukanPenanda kasus', function () {
     expect(LabService::tentukanPenanda(14, 12, 16))->toBe('normal')

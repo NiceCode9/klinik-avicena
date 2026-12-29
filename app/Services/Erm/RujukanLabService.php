@@ -12,8 +12,8 @@ use App\Models\Master\PemeriksaanLab;
 use App\Models\Master\Poli;
 use App\Models\Registrasi\Antrean;
 use App\Models\Sys\LogAktivitas;
-use App\Models\Sys\Pengaturan;
 use App\Models\User;
+use App\Services\Lab\NomorLabService;
 use App\Services\Registrasi\AntreanService;
 use App\Services\Registrasi\StatusKunjunganService;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +23,7 @@ class RujukanLabService
     public function __construct(
         private StatusKunjunganService $statusKunjungan,
         private AntreanService $antrean,
+        private NomorLabService $nomorLab,
     ) {}
 
     public function buat(Pemeriksaan $pemeriksaan, array $pemeriksaanLabIds, ?string $catatan, User $oleh): RujukanLab
@@ -49,17 +50,7 @@ class RujukanLabService
                 ]);
             }
 
-            // no_permintaan
-            $tanggal = now()->format('Ymd');
-            $penghitung = Pengaturan::firstOrCreate(
-                ['kunci' => 'no_permintaan_lab_terakhir'],
-                ['nilai' => '0', 'keterangan' => 'Nomor permintaan lab terakhir', 'created_at' => now(), 'updated_at' => now()],
-            );
-            $penghitung = Pengaturan::where('kunci', 'no_permintaan_lab_terakhir')->lockForUpdate()->first();
-            [$tanggalTerakhir, $nomorTerakhir] = array_pad(explode(':', (string) $penghitung->nilai, 2), 2, '0');
-            $nomor = $tanggalTerakhir === $tanggal ? ((int) $nomorTerakhir) + 1 : 1;
-            $penghitung->update(['nilai' => "{$tanggal}:{$nomor}"]);
-            $noPermintaan = sprintf('LP-%s-%04d', $tanggal, $nomor);
+            $noPermintaan = $this->nomorLab->berikut();
 
             $permintaan = Permintaan::create([
                 'no_permintaan' => $noPermintaan,
