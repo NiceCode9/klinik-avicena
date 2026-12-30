@@ -45,6 +45,21 @@ test('pencarian NIK menampilkan kedua kelompok pemeriksaan dan dokter', function
         ->assertDontSee('name="nama_lengkap"', false);
 });
 
+test('card lab dan radiologi berbentuk accordion collapse mulai tertutup', function () {
+    siapkanPenunjangMandiriFlow();
+    $pasien = Pasien::factory()->create(['nik' => '3201234567890001', 'nama_lengkap' => 'Siti Aminah']);
+    $user = penggunaDenganIzin(['dasbor', 'pendaftaran.penunjang_mandiri']);
+
+    $this->actingAs($user)
+        ->get(route('penunjang-mandiri.create', ['nik' => '3201234567890001']))
+        ->assertOk()
+        ->assertSee('id="accordion-penunjang"', false)
+        ->assertSee('id="collapse-lab"', false)
+        ->assertSee('id="collapse-radiologi"', false)
+        ->assertSee('data-bs-parent="#accordion-penunjang"', false)
+        ->assertSee('data-bs-toggle="collapse"', false);
+});
+
 test('store gabungan membuat satu kunjungan dengan dua permintaan lalu tampil di indeks', function () {
     [$dokterLab, $dokterRad, $lab, $rad] = siapkanPenunjangMandiriFlow();
     $pasien = Pasien::factory()->create(['nik' => '3201234567890001']);
