@@ -3,11 +3,11 @@
 namespace App\Services\Rad;
 
 use App\Models\Master\Dokter;
-use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Master\Radiologi;
 use App\Models\Rad\Permintaan;
 use App\Models\Rad\PermintaanDetail;
+use App\Models\Registrasi\Kunjungan;
 use App\Models\Sys\LogAktivitas;
 use App\Models\User;
 use App\Services\Registrasi\AntreanService;
@@ -48,78 +48,62 @@ class RadiologiMandiriService
         Dokter::findOrFail($dokterId);
 
         return DB::transaction(function () use ($oleh, $data, $dokterId, $radiologiIds) {
-            $pasien = $this->resolvePasien($data, $oleh);
+            $pasien = $this->pendaftaran->resolvePasien($data, $oleh);
 
             $kunjungan = $this->kunjungan->buatKunjunganRadiologiMandiri($pasien, $oleh);
 
-            $poliRad = Poli::where('kode', 'RAD')->firstOrFail();
-            $antrean = $this->antrean->ambilNomor($poliRad, $kunjungan);
-
             $this->status->pindahkan($kunjungan, 'radiologi', $oleh);
 
-            $masters = [];
-            foreach ($radiologiIds as $id) {
-                $master = Radiologi::whereKey((int) $id)->where('aktif', true)->first();
-                if ($master === null) {
-                    throw new \InvalidArgumentException('Pemeriksaan radiologi tidak aktif atau tidak ditemukan.');
-                }
-                $masters[] = $master;
-            }
-
-            $noPermintaan = $this->nomorRad->berikut();
-
-            $permintaan = Permintaan::create([
-                'no_permintaan' => $noPermintaan,
-                'kunjungan_id' => $kunjungan->id,
-                'sumber' => 'mandiri',
-                'rujukan_radiologi_id' => null,
-                'dokter_id' => $dokterId,
-                'petugas_id' => $oleh->id,
-                'status' => 'menunggu',
-                'dikunci' => false,
-                'antrean_id' => $antrean->id,
-            ]);
-
-            foreach ($masters as $master) {
-                PermintaanDetail::create([
-                    'permintaan_id' => $permintaan->id,
-                    'radiologi_id' => $master->id,
-                    'tarif' => $master->harga_umum,
-                ]);
-            }
-
-            LogAktivitas::catat($oleh, 'pendaftaran_radiologi_mandiri', 'rad_permintaan', $permintaan->id, [
-                'no_permintaan' => $permintaan->no_permintaan,
-            ]);
-
-            return $permintaan->fresh();
+            return $this->buatPermintaanPadaKunjungan($kunjungan, $dokterId, $radiologiIds, $oleh);
         });
     }
 
     /**
-     * @param  array<string, mixed>  $data
+     * Buat permintaan radiologi mandiri pada kunjungan yang sudah ada.
+     * Wajib dipanggil dari dalam transaksi pemanggil.
+     *
+     * @param  array<int, int|string>  $radiologiIds
      */
-    private function resolvePasien(array $data, User $oleh): Pasien
+    public function buatPermintaanPadaKunjungan(Kunjungan $kunjungan, int $dokterId, array $radiologiIds, User $oleh): Permintaan
     {
-        if (isset($data['pasien']) && $data['pasien'] instanceof Pasien) {
-            return $data['pasien'];
-        }
-        if (isset($data['pasien_id'])) {
-            return Pasien::findOrFail((int) $data['pasien_id']);
-        }
+        $poliRad = Poli::where('kode', 'RAD')->firstOrFail();
+        $antrean = $this->antrean->ambilNomor($poliRad, $kunjungan);
 
-        $nik = trim((string) ($data['nik'] ?? ''));
-        if ($nik !== '') {
-            $found = $this->pendaftaran->cariByNik($nik);
-            if ($found !== null) {
-                return $found;
+        $masters = [];
+        foreach ($radiologiIds as $id) {
+            $master = Radiologi::whereKey((int) $id)->where('aktif', true)->first();
+            if ($master === null) {
+                throw new \InvalidArgumentException('Pemeriksaan radiologi tidak aktif atau tidak ditemukan.');
             }
+            $masters[] = $master;
         }
 
-        if (isset($data['nama_lengkap'])) {
-            return $this->pendaftaran->daftarkanPasienBaru($data, $oleh);
+        $noPermintaan = $this->nomorRad->berikut();
+
+        $permintaan = Permintaan::create([
+            'no_permintaan' => $noPermintaan,
+            'kunjungan_id' => $kunjungan->id,
+            'sumber' => 'mandiri',
+            'rujukan_radiologi_id' => null,
+            'dokter_id' => $dokterId,
+            'petugas_id' => $oleh->id,
+            'status' => 'menunggu',
+            'dikunci' => false,
+            'antrean_id' => $antrean->id,
+        ]);
+
+        foreach ($masters as $master) {
+            PermintaanDetail::create([
+                'permintaan_id' => $permintaan->id,
+                'radiologi_id' => $master->id,
+                'tarif' => $master->harga_umum,
+            ]);
         }
 
-        throw new \InvalidArgumentException('Data pasien tidak lengkap.');
+        LogAktivitas::catat($oleh, 'pendaftaran_radiologi_mandiri', 'rad_permintaan', $permintaan->id, [
+            'no_permintaan' => $permintaan->no_permintaan,
+        ]);
+
+        return $permintaan->fresh();
     }
 }

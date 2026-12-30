@@ -50,6 +50,17 @@ class StatusKunjunganService
             'selesai' => [],
             'batal' => [],
         ],
+        'penunjang_mandiri' => [
+            'terdaftar' => ['lab', 'radiologi', 'batal'],
+            'ttv' => [],
+            'menunggu' => [],
+            'diperiksa' => [],
+            'lab' => ['radiologi', 'selesai', 'batal'],
+            'radiologi' => ['lab', 'selesai', 'batal'],
+            'farmasi' => [],
+            'selesai' => [],
+            'batal' => [],
+        ],
         'apotek_umum' => [
             'terdaftar' => ['farmasi', 'batal'],
             'ttv' => [],
@@ -195,6 +206,28 @@ class StatusKunjunganService
             $radiologi = $this->tagihan($kunjungan, 'radiologi');
             if ($radiologi !== null && $radiologi->status !== 'batal' && ! $this->tagihan->lunas($radiologi)) {
                 return 'radiologi';
+            }
+
+            return 'selesai';
+        }
+
+        if ($kunjungan->jenis_kunjungan === 'penunjang_mandiri' && in_array($kunjungan->status, ['lab', 'radiologi'], true)) {
+            if ($this->adaPermintaanRadiologiBelumTerkunci($kunjungan)) {
+                return 'radiologi';
+            }
+
+            $radiologi = $this->tagihan($kunjungan, 'radiologi');
+            if ($radiologi !== null && $radiologi->status !== 'batal' && ! $this->tagihan->lunas($radiologi)) {
+                return 'radiologi';
+            }
+
+            if ($this->adaPermintaanBelumTerkunci($kunjungan)) {
+                return 'lab';
+            }
+
+            $lab = $this->tagihan($kunjungan, 'lab');
+            if ($lab !== null && $lab->status !== 'batal' && ! $this->tagihan->lunas($lab)) {
+                return 'lab';
             }
 
             return 'selesai';

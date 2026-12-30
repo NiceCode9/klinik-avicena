@@ -25,6 +25,33 @@ class PendaftaranService
     /**
      * @param  array<string, mixed>  $data
      */
+    public function resolvePasien(array $data, User $oleh): Pasien
+    {
+        if (isset($data['pasien']) && $data['pasien'] instanceof Pasien) {
+            return $data['pasien'];
+        }
+        if (isset($data['pasien_id']) && $data['pasien_id'] !== '') {
+            return Pasien::findOrFail((int) $data['pasien_id']);
+        }
+
+        $nik = trim((string) ($data['nik'] ?? ''));
+        if ($nik !== '') {
+            $found = $this->cariByNik($nik);
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        if (isset($data['nama_lengkap'])) {
+            return $this->daftarkanPasienBaru($data, $oleh);
+        }
+
+        throw new \InvalidArgumentException('Data pasien tidak lengkap.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public function daftarkanPasienBaru(array $data, User $oleh): Pasien
     {
         $nik = $this->nikValid((string) ($data['nik'] ?? ''));
