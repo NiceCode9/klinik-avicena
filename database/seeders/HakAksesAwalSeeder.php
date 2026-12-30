@@ -49,8 +49,7 @@ class HakAksesAwalSeeder extends Seeder
                 'dasbor' => 'L',
                 'pendaftaran.pasien' => 'LT',          // boleh mendaftarkan pasien baru, tidak boleh ubah identitas
                 'pendaftaran.antrean' => 'L',
-                'pendaftaran.lab_mandiri' => 'LT',
-                'pendaftaran.radiologi_mandiri' => 'LT',
+                'pendaftaran.penunjang_mandiri' => 'LT',
                 'lab.antrean' => 'LU',
                 'lab.hasil' => 'LTU',
                 'master.pemeriksaan_lab' => 'L',

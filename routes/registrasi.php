@@ -8,6 +8,7 @@ use App\Http\Controllers\Master\LabKasirController;
 use App\Http\Controllers\Master\LabMandiriController;
 use App\Http\Controllers\Master\PasienController;
 use App\Http\Controllers\Master\PemeriksaanController;
+use App\Http\Controllers\Master\PenunjangMandiriController;
 use App\Http\Controllers\Master\RadiologiAntreanController;
 use App\Http\Controllers\Master\RadiologiHasilController;
 use App\Http\Controllers\Master\RadiologiMandiriController;
@@ -87,6 +88,10 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::get('radiologi-mandiri/create', [RadiologiMandiriController::class, 'create'])->name('radiologi-mandiri.create');
     Route::post('radiologi-mandiri', [RadiologiMandiriController::class, 'store'])->name('radiologi-mandiri.store');
     Route::get('radiologi-mandiri/dokter', [RadiologiMandiriController::class, 'dokter'])->name('radiologi-mandiri.dokter');
+
+    Route::get('penunjang-mandiri', [PenunjangMandiriController::class, 'index'])->name('penunjang-mandiri.index');
+    Route::get('penunjang-mandiri/create', [PenunjangMandiriController::class, 'create'])->name('penunjang-mandiri.create');
+    Route::post('penunjang-mandiri', [PenunjangMandiriController::class, 'store'])->name('penunjang-mandiri.store');
 
     Route::get('lab-antrean', [LabAntreanController::class, 'index'])->name('lab-antrean.index');
     Route::post('lab-antrean/{permintaan}/mulai', [LabAntreanController::class, 'mulai'])->name('lab-antrean.mulai');

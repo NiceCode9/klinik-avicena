@@ -14,8 +14,7 @@ return [
         ['kode' => 'pendaftaran.kunjungan',   'nama' => 'Kunjungan & Antrean',     'rute' => 'kunjungan.index'],
         ['kode' => 'pendaftaran.antrean',     'nama' => 'Antrean per Poli',        'rute' => 'antrean.index'],
         ['kode' => 'pendaftaran.ttv',         'nama' => 'Pemeriksaan TTV',         'rute' => 'ttv.index'],
-        ['kode' => 'pendaftaran.lab_mandiri', 'nama' => 'Pendaftaran Lab Mandiri', 'rute' => 'lab-mandiri.index'],
-        ['kode' => 'pendaftaran.radiologi_mandiri', 'nama' => 'Pendaftaran Radiologi Mandiri', 'rute' => 'radiologi-mandiri.index'],
+        ['kode' => 'pendaftaran.penunjang_mandiri', 'nama' => 'Pendaftaran Penunjang Mandiri', 'rute' => 'penunjang-mandiri.index'],
     ]],
 
     ['kode' => 'erm', 'nama' => 'Poli & Rekam Medis', 'ikon' => 'bi-clipboard2-pulse', 'anak' => [
