@@ -66,7 +66,10 @@ class RujukanRadiologiService
             ]);
 
             foreach ($radiologiIds as $id) {
-                $master = Radiologi::findOrFail($id);
+                $master = Radiologi::whereKey((int) $id)->where('aktif', true)->first();
+                if ($master === null) {
+                    throw new \InvalidArgumentException('Pemeriksaan radiologi tidak aktif atau tidak ditemukan.');
+                }
                 PermintaanDetail::create([
                     'permintaan_id' => $permintaan->id,
                     'radiologi_id' => $id,

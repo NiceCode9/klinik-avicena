@@ -29,7 +29,7 @@ class SimpanRadiologiMandiriRequest extends FormRequest
             'nama_wali' => ['nullable', 'string', 'max:150'],
             'dokter_id' => ['required', 'integer', 'exists:mtr_dokter,id'],
             'radiologi_ids' => ['required', 'array', 'min:1'],
-            'radiologi_ids.*' => ['integer', 'exists:mtr_radiologi,id'],
+            'radiologi_ids.*' => ['distinct', 'integer', 'exists:mtr_radiologi,id'],
         ];
     }
 

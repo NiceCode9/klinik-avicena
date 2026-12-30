@@ -60,11 +60,13 @@
                         <div class="d-flex align-items-center gap-2 mb-1">
                             <a href="{{ route('radiologi-hasil.lampiran.download', [$permintaan, $detail, $lampiran]) }}">{{ $lampiran->nama_asli }}</a>
                             @unless ($permintaan->dikunci)
-                                <form method="post" action="{{ route('radiologi-hasil.lampiran.destroy', [$permintaan, $detail, $lampiran]) }}" class="d-inline" onsubmit="return confirm('Hapus lampiran ini?')">
-                                    @csrf
-                                    @method('delete')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
-                                </form>
+                                @izin('rad.hasil', 'tambah')
+                                    <form method="post" action="{{ route('radiologi-hasil.lampiran.destroy', [$permintaan, $detail, $lampiran]) }}" class="d-inline" onsubmit="return confirm('Hapus lampiran ini?')">
+                                        @csrf
+                                        @method('delete')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                                    </form>
+                                @endizin
                             @endunless
                         </div>
                     @empty
@@ -94,7 +96,7 @@
                         <label class="form-label" for="dokter_id">Dokter Radiologi (wajib) *</label>
                         <select name="dokter_id" id="dokter_id" class="form-select" required>
                             <option value="">-- pilih dokter --</option>
-                            @foreach (\App\Models\Master\Dokter::where('aktif', true)->orderBy('nama')->get() as $d)
+                            @foreach ($dokterList as $d)
                                 <option value="{{ $d->id }}" @selected($permintaan->dokter_id === $d->id)>{{ $d->nama }}</option>
                             @endforeach
                         </select>

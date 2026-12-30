@@ -47,7 +47,9 @@ class RadiologiAntreanController extends Controller implements HasMiddleware
             ->paginate(20)
             ->withQueryString();
 
-        return view('rad.antrean.index', compact('permintaan', 'tanggal', 'q'));
+        $dokterList = Dokter::where('aktif', true)->orderBy('nama')->get();
+
+        return view('rad.antrean.index', compact('permintaan', 'tanggal', 'q', 'dokterList'));
     }
 
     public function mulai(Permintaan $permintaan, Request $request, RadiologiService $layanan): RedirectResponse

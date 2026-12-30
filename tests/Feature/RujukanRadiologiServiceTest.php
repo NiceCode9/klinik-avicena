@@ -87,6 +87,16 @@ test('rujukan tidak dapat dibuat bila pemeriksaan terkunci', function () {
         ->and(RujukanRadiologi::count())->toBe(0);
 });
 
+test('buat dengan radiologi nonaktif ditolak tanpa tersimpan', function () {
+    [$pemeriksaan, $user] = setupPemeriksaanForRujukanRadiologi();
+    $radNonaktif = MasterRadiologi::create(['kode' => 'RAD99', 'nama' => 'Nonaktif', 'harga_umum' => 10000, 'aktif' => false]);
+
+    expect(fn () => app(RujukanRadiologiService::class)->buat($pemeriksaan, [$radNonaktif->id], null, $user))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(RujukanRadiologi::count())->toBe(0)
+        ->and(Permintaan::count())->toBe(0);
+});
+
 test('batalkan sukses lalu ditolak bila diulang', function () {
     [$pemeriksaan, $user] = setupPemeriksaanForRujukanRadiologi();
     $rad = MasterRadiologi::create(['kode' => 'RAD01', 'nama' => 'Thorax PA', 'harga_umum' => 85000, 'aktif' => true]);

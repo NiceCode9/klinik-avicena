@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Tagihan;
 use App\Models\Master\Dokter;
+use App\Models\Master\MetodeBayar;
 use App\Models\Master\Pasien;
 use App\Models\Master\Poli;
 use App\Models\Master\Radiologi as MasterRadiologi;
@@ -153,6 +155,46 @@ test('kunci sukses membuat tagihan radiologi dari tarif snapshot dan menolak uba
     $detail = $permintaan->permintaanDetail()->first();
     expect(fn () => app(RadiologiService::class)->simpanHasil($detail, ['temuan' => 'X', 'kesimpulan' => 'Y'], $user))
         ->toThrow(DataTerkunciException::class);
+});
+
+test('kunci ditolak bila permintaan tidak punya detail', function () {
+    [, $user, , , $dokterRad] = setupPermintaanRadiologiSmoke();
+    $kosong = Permintaan::factory()->create(['status' => 'diproses', 'dokter_id' => $dokterRad->id]);
+
+    expect(fn () => app(RadiologiService::class)->kunci($kosong, $user, $dokterRad))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($kosong->fresh()->dikunci)->toBeFalse();
+});
+
+test('kunci kedua tetap bisa setelah pembayaran parsial tagihan pertama', function () {
+    [$permintaan, $user, $rad1, , $dokterRad] = setupPermintaanRadiologiSmoke();
+    app(RadiologiService::class)->mulaiProses($permintaan, $user);
+    isiHasilLengkapRadiologi($permintaan, $user);
+    app(RadiologiService::class)->kunci($permintaan, $user, $dokterRad);
+    $tagihan = Tagihan::where('kunjungan_id', $permintaan->kunjungan_id)->where('jenis', 'radiologi')->firstOrFail();
+
+    $metode = MetodeBayar::firstOrCreate(['nama' => 'Tunai'], ['aktif' => true]);
+    Pembayaran::create([
+        'tagihan_id' => $tagihan->id,
+        'metode_bayar_id' => $metode->id,
+        'shift_id' => null,
+        'kasir_id' => $user->id,
+        'jumlah_bayar' => '50000',
+        'kembalian' => '0',
+        'dibayar_pada' => now(),
+    ]);
+
+    $pemeriksaan = $permintaan->kunjungan->pemeriksaan()->firstOrFail();
+    app(RujukanRadiologiService::class)->buat($pemeriksaan, [$rad1->id], null, $user);
+    $permintaan2 = Permintaan::where('kunjungan_id', $permintaan->kunjungan_id)->latest('id')->firstOrFail();
+
+    app(RadiologiService::class)->mulaiProses($permintaan2, $user);
+    isiHasilLengkapRadiologi($permintaan2, $user);
+    $locked2 = app(RadiologiService::class)->kunci($permintaan2, $user, $dokterRad);
+
+    expect($locked2->dikunci)->toBeTrue()
+        ->and($tagihan->fresh()->tagihanDetail()->count())->toBe(3)
+        ->and((string) $tagihan->fresh()->total)->toBe('320000.00');
 });
 
 test('cetak sebelum kunci 403 dan sesudah kunci 200 berisi kesimpulan', function () {

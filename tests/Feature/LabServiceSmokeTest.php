@@ -2,11 +2,13 @@
 
 use App\Events\LabDikunci;
 use App\Events\SpesimenDiambil;
+use App\Models\Billing\Pembayaran;
 use App\Models\Billing\Tagihan;
 use App\Models\Lab\Hasil;
 use App\Models\Lab\Permintaan;
 use App\Models\Lab\PermintaanDetail;
 use App\Models\Master\Dokter;
+use App\Models\Master\MetodeBayar;
 use App\Models\Master\ParameterLab;
 use App\Models\Master\Pasien;
 use App\Models\Master\PemeriksaanLab;
@@ -360,6 +362,46 @@ test('mulaiProses ditolak untuk permintaan batal', function () {
     expect(fn () => app(LabService::class)->mulaiProses($permintaan, $user))
         ->toThrow(InvalidArgumentException::class)
         ->and($permintaan->fresh()->status)->toBe('batal');
+});
+
+test('kunci lab kedua tetap bisa setelah pembayaran parsial tagihan pertama', function () {
+    [$permintaan, $user, $lab] = setupPermintaanLabSmoke();
+    $dokter = Dokter::firstOrFail();
+    $permintaan->update(['dokter_id' => $dokter->id]);
+    app(LabService::class)->mulaiProses($permintaan, $user);
+    $detail = $permintaan->permintaanDetail()->first();
+    $param = $lab->parameterLab()->first();
+    $spesimen = app(SpesimenService::class)->catatSpesimen($permintaan, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
+    app(SpesimenService::class)->tautkan($detail, $spesimen);
+    app(LabService::class)->simpanHasil($detail, ['parameter_lab_id' => $param->id, 'nilai' => '14'], $user);
+    app(LabService::class)->kunci($permintaan, $user);
+
+    $tagihan = Tagihan::where('kunjungan_id', $permintaan->kunjungan_id)->where('jenis', 'lab')->firstOrFail();
+    $metode = MetodeBayar::firstOrCreate(['nama' => 'Tunai'], ['aktif' => true]);
+    Pembayaran::create([
+        'tagihan_id' => $tagihan->id,
+        'metode_bayar_id' => $metode->id,
+        'shift_id' => null,
+        'kasir_id' => $user->id,
+        'jumlah_bayar' => '10000',
+        'kembalian' => '0',
+        'dibayar_pada' => now(),
+    ]);
+
+    $pemeriksaan = $permintaan->kunjungan->pemeriksaan()->firstOrFail();
+    app(RujukanLabService::class)->buat($pemeriksaan, [$lab->id], null, $user);
+    $permintaan2 = Permintaan::where('kunjungan_id', $permintaan->kunjungan_id)->latest('id')->firstOrFail();
+    $permintaan2->update(['dokter_id' => $dokter->id]);
+    app(LabService::class)->mulaiProses($permintaan2, $user);
+    $detail2 = $permintaan2->permintaanDetail()->first();
+    $spesimen2 = app(SpesimenService::class)->catatSpesimen($permintaan2, ['kode_spesimen' => 'X', 'nama_spesimen' => 'X', 'status' => 'diterima'], $user);
+    app(SpesimenService::class)->tautkan($detail2, $spesimen2);
+    app(LabService::class)->simpanHasil($detail2, ['parameter_lab_id' => $param->id, 'nilai' => '14'], $user);
+
+    $locked2 = app(LabService::class)->kunci($permintaan2, $user);
+
+    expect($locked2->dikunci)->toBeTrue()
+        ->and($tagihan->fresh()->tagihanDetail()->count())->toBe(2);
 });
 
 test('SpesimenDiambil terpancar saat status berubah menjadi diambil', function () {

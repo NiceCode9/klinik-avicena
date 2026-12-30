@@ -39,6 +39,20 @@ test('pencarian NIK pasien terdaftar menampilkan pilihan dokter tanpa form pasie
         ->assertDontSee('name="nama_lengkap"', false);
 });
 
+test('radiologi_ids duplikat ditolak validasi', function () {
+    [$dokter, $rad] = siapkanRadiologiMandiri();
+    $pasien = Pasien::factory()->create(['nik' => '3201234567890001']);
+    $user = penggunaDenganIzin(['dasbor', 'pendaftaran.radiologi_mandiri']);
+
+    $this->actingAs($user)
+        ->post(route('radiologi-mandiri.store'), [
+            'pasien_id' => $pasien->id,
+            'dokter_id' => $dokter->id,
+            'radiologi_ids' => [$rad->id, $rad->id],
+        ])
+        ->assertSessionHasErrors();
+});
+
 test('pasien terdaftar hasil pencarian NIK langsung dibuatkan permintaan radiologi', function () {
     [$dokter, $rad] = siapkanRadiologiMandiri();
     $pasien = Pasien::factory()->create(['nik' => '3201234567890001']);

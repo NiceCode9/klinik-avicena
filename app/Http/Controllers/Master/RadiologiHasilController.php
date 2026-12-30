@@ -42,8 +42,9 @@ class RadiologiHasilController extends Controller implements HasMiddleware
     public function edit(Permintaan $permintaan): View
     {
         $permintaan->load(['kunjungan.pasien', 'dokter', 'permintaanDetail.radiologi', 'permintaanDetail.hasil', 'permintaanDetail.lampiran']);
+        $dokterList = Dokter::where('aktif', true)->orderBy('nama')->get();
 
-        return view('rad.hasil.edit', compact('permintaan'));
+        return view('rad.hasil.edit', compact('permintaan', 'dokterList'));
     }
 
     public function update(Request $request, Permintaan $permintaan, RadiologiService $layanan): RedirectResponse
@@ -61,8 +62,12 @@ class RadiologiHasilController extends Controller implements HasMiddleware
 
         try {
             $layanan->simpanHasilPermintaan($permintaan, (array) $request->input('hasil', []), $request->user());
-        } catch (\Throwable $e) {
+        } catch (DataTerkunciException|\InvalidArgumentException $e) {
             return redirect()->route('radiologi-hasil.edit', $permintaan)->with('galat', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('radiologi-hasil.edit', $permintaan)->with('galat', 'Terjadi kesalahan saat menyimpan hasil. Coba lagi.');
         }
 
         return redirect()->route('radiologi-hasil.edit', $permintaan)->with('sukses', 'Hasil disimpan.');
@@ -76,8 +81,12 @@ class RadiologiHasilController extends Controller implements HasMiddleware
 
         try {
             $layanan->kunci($permintaan, $request->user(), $request->filled('dokter_id') ? Dokter::findOrFail((int) $request->input('dokter_id')) : null);
-        } catch (\Throwable $e) {
+        } catch (DataTerkunciException|\InvalidArgumentException $e) {
             return redirect()->route('radiologi-hasil.edit', $permintaan)->with('galat', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('radiologi-hasil.edit', $permintaan)->with('galat', 'Terjadi kesalahan saat mengunci hasil. Coba lagi.');
         }
 
         return redirect()->route('radiologi-hasil.index')->with('sukses', 'Hasil dikunci.');

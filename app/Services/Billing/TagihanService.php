@@ -118,8 +118,8 @@ class TagihanService
             }
 
             $tagihan = $this->tagihan($terkunci, 'lab');
-            // shortcut: permintaan lab baru setelah tagihan lab lunas ditolak; dukung tagihan tambahan bila alur itu dibutuhkan.
-            $this->pastikanBelumLunas($tagihan);
+            // Permintaan baru setelah tagihan lunas ditolak; pembayaran parsial tetap boleh menambah baris baru.
+            $this->pastikanBisaDisusunUlang($tagihan);
 
             foreach ($detail as $baris) {
                 $this->simpanDetail($tagihan, [
@@ -172,7 +172,7 @@ class TagihanService
             }
 
             $tagihan = $this->tagihan($terkunci, 'radiologi');
-            $this->pastikanBelumLunas($tagihan);
+            $this->pastikanBisaDisusunUlang($tagihan);
 
             foreach ($detail as $baris) {
                 $this->simpanDetail($tagihan, [
@@ -426,6 +426,21 @@ class TagihanService
         $total = bcsub($subtotal, (string) $tagihan->diskon, 2);
 
         $tagihan->update(['subtotal' => $subtotal, 'total' => $total]);
+    }
+
+    /**
+     * Penyusunan ulang lab/radiologi: boleh menambah baris baru walau sudah
+     * ada pembayaran parsial; hanya status final yang menolak.
+     */
+    private function pastikanBisaDisusunUlang(Tagihan $tagihan): void
+    {
+        if ($tagihan->status === 'batal') {
+            throw new DataTerkunciException('Tagihan yang sudah dibatalkan tidak dapat disusun ulang.');
+        }
+
+        if ($tagihan->status === 'lunas') {
+            throw new DataTerkunciException('Tagihan yang sudah lunas tidak dapat disusun ulang.');
+        }
     }
 
     private function pastikanBelumLunas(Tagihan $tagihan): void

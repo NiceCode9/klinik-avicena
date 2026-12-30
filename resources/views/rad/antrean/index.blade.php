@@ -62,7 +62,7 @@
                                     @csrf
                                     <select name="dokter_id" class="form-select form-select-sm">
                                         <option value="">-- dokter --</option>
-                                        @foreach (\App\Models\Master\Dokter::where('aktif', true)->orderBy('nama')->get() as $d)
+                                        @foreach ($dokterList as $d)
                                             <option value="{{ $d->id }}" @selected($p->dokter_id === $d->id)>{{ $d->nama }}</option>
                                         @endforeach
                                     </select>
