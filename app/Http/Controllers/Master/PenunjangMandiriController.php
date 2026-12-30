@@ -86,9 +86,12 @@ class PenunjangMandiriController extends Controller implements HasMiddleware
     {
         $poliIds = Poli::where('kode', $kodePoli)->pluck('id');
 
-        return Dokter::where('aktif', true)
-            ->orderByRaw('CASE WHEN poli_id IN (?) THEN 0 ELSE 1 END', [$poliIds])
-            ->orderBy('nama')
-            ->get();
+        $query = Dokter::where('aktif', true);
+
+        if ($poliIds->isNotEmpty()) {
+            $query->orderByRaw('CASE WHEN poli_id IN (?) THEN 0 ELSE 1 END', [$poliIds]);
+        }
+
+        return $query->orderBy('nama')->get();
     }
 }

@@ -70,6 +70,23 @@ test('store gabungan membuat satu kunjungan dengan dua permintaan lalu tampil di
         ->assertSee($kunjungan->permintaanRadiologi()->firstOrFail()->no_permintaan);
 });
 
+test('halaman create penunjang tetap tampil bila poli LAB/RAD belum ada', function () {
+    $user = penggunaDenganIzin(['dasbor', 'pendaftaran.penunjang_mandiri']);
+
+    $this->actingAs($user)
+        ->get(route('penunjang-mandiri.create'))
+        ->assertOk();
+});
+
+test('endpoint dokter lab dan radiologi tetap menjawab bila poli belum ada', function () {
+    buatMenu('pendaftaran.lab_mandiri', 'lab-mandiri.index', 'Pendaftaran Lab Mandiri');
+    buatMenu('pendaftaran.radiologi_mandiri', 'radiologi-mandiri.index', 'Pendaftaran Radiologi Mandiri');
+    $user = penggunaDenganIzin(['dasbor', 'pendaftaran.lab_mandiri', 'pendaftaran.radiologi_mandiri']);
+
+    $this->actingAs($user)->get(route('lab-mandiri.dokter'))->assertOk();
+    $this->actingAs($user)->get(route('radiologi-mandiri.dokter'))->assertOk();
+});
+
 test('store tanpa pemeriksaan apa pun ditolak validasi', function () {
     [$dokterLab, $dokterRad] = siapkanPenunjangMandiriFlow();
     $pasien = Pasien::factory()->create();

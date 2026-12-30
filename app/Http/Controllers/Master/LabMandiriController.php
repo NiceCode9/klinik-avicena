@@ -81,10 +81,13 @@ class LabMandiriController extends Controller implements HasMiddleware
     {
         $poliLabIds = Poli::where('kode', 'LAB')->pluck('id');
 
-        $dokter = Dokter::where('aktif', true)
-            ->orderByRaw('CASE WHEN poli_id IN (?) THEN 0 ELSE 1 END', [$poliLabIds])
-            ->orderBy('nama')
-            ->get(['id', 'nama', 'poli_id']);
+        $query = Dokter::where('aktif', true);
+
+        if ($poliLabIds->isNotEmpty()) {
+            $query->orderByRaw('CASE WHEN poli_id IN (?) THEN 0 ELSE 1 END', [$poliLabIds]);
+        }
+
+        $dokter = $query->orderBy('nama')->get(['id', 'nama', 'poli_id']);
 
         return response()->json($dokter);
     }

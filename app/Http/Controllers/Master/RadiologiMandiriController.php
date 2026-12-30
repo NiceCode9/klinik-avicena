@@ -81,10 +81,13 @@ class RadiologiMandiriController extends Controller implements HasMiddleware
     {
         $poliRadIds = Poli::where('kode', 'RAD')->pluck('id');
 
-        $dokter = Dokter::where('aktif', true)
-            ->orderByRaw('CASE WHEN poli_id IN (?) THEN 0 ELSE 1 END', [$poliRadIds])
-            ->orderBy('nama')
-            ->get(['id', 'nama', 'poli_id']);
+        $query = Dokter::where('aktif', true);
+
+        if ($poliRadIds->isNotEmpty()) {
+            $query->orderByRaw('CASE WHEN poli_id IN (?) THEN 0 ELSE 1 END', [$poliRadIds]);
+        }
+
+        $dokter = $query->orderBy('nama')->get(['id', 'nama', 'poli_id']);
 
         return response()->json($dokter);
     }
