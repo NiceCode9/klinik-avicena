@@ -60,6 +60,8 @@
                                     {{ $parameter->satuan ?? '-' }}
                                     @if ($parameter->satuan_ucum)
                                         <div class="small text-muted">UCUM: {{ $parameter->satuan_ucum }}</div>
+                                    @elseif ($parameter->jenis_nilai === 'numerik')
+                                        <div class="small text-muted">UCUM belum</div>
                                     @endif
                                 </td>
                                 <td>{{ $parameter->jenis_nilai }}</td>

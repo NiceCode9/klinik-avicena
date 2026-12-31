@@ -18,12 +18,23 @@
             @endizin
         </div>
         <div class="card-body p-0">
-            <table class="table table-hover align-middle mb-0">
+            <form method="get" class="row g-2 px-3 pt-3">
+                <div class="col-md-6">
+                    <input type="search" name="q" value="{{ $q }}" class="form-control"
+                        placeholder="Cari kode, nama, atau bidang">
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-outline-secondary">Cari</button>
+                </div>
+            </form>
+
+            <table class="table table-hover align-middle mb-0 mt-3">
                 <thead class="table-light">
                     <tr>
                         <th class="text-center" style="width:60px">No</th>
                         <th style="width:120px">Kode</th>
                         <th>Nama</th>
+                        <th style="width:150px">Bidang</th>
                         <th class="text-center" style="width:100px">Parameter</th>
                         <th class="text-end" style="width:130px">Tarif</th>
                         <th style="width:110px">Status</th>
@@ -37,22 +48,26 @@
                             <td><code>{{ $pemeriksaan->kode }}</code></td>
                             <td>
                                 {{ $pemeriksaan->nama }}
-                                @if ($pemeriksaan->kode_loinc || $pemeriksaan->kode_spesimen)
-                                    <div class="small text-muted">
-                                        @if ($pemeriksaan->kode_loinc)
-                                            LOINC {{ $pemeriksaan->kode_loinc }}
-                                        @endif
-                                        @if ($pemeriksaan->kode_loinc && $pemeriksaan->kode_spesimen)
-                                            |
-                                        @endif
-                                        @if ($pemeriksaan->kode_spesimen)
-                                            Spesimen {{ $pemeriksaan->kode_spesimen }}
-                                        @endif
-                                    </div>
+                                <div class="small text-muted">
+                                    @if ($pemeriksaan->kode_loinc)
+                                        LOINC {{ $pemeriksaan->kode_loinc }}
+                                    @else
+                                        LOINC belum
+                                    @endif
+                                    @if ($pemeriksaan->kode_spesimen)
+                                        | Spesimen {{ $pemeriksaan->kode_spesimen }}
+                                    @endif
+                                </div>
+                            </td>
+                            <td>{{ $pemeriksaan->bidang ?? '-' }}</td>
+                            <td class="text-center">{{ $pemeriksaan->parameter_lab_count }}</td>
+                            <td class="text-end">
+                                @if ((float) $pemeriksaan->tarif === 0.0)
+                                    <span class="text-muted">Belum</span>
+                                @else
+                                    {{ number_format($pemeriksaan->tarif, 0, ',', '.') }}
                                 @endif
                             </td>
-                            <td class="text-center">{{ $pemeriksaan->parameter_lab_count }}</td>
-                            <td class="text-end">{{ number_format($pemeriksaan->tarif, 0, ',', '.') }}</td>
                             <td>
                                 @if ($pemeriksaan->aktif)
                                     <span class="badge text-bg-success">Aktif</span>
@@ -77,7 +92,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-3">Belum ada data pemeriksaan lab.</td>
+                            <td colspan="8" class="text-center text-muted py-3">Belum ada data pemeriksaan lab.</td>
                         </tr>
                     @endforelse
                 </tbody>
