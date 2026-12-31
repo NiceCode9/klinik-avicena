@@ -8,6 +8,7 @@ use App\Models\Master\ParameterLab;
 use App\Models\Master\PemeriksaanLab;
 use App\Services\Master\PemeriksaanLabService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
@@ -24,11 +25,24 @@ class PemeriksaanLabController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        return view('master.pemeriksaan_lab.index', [
-            'data' => PemeriksaanLab::withCount('parameterLab')->orderBy('kode')->paginate(10),
-        ]);
+        $q = trim((string) $request->query('q', ''));
+
+        $data = PemeriksaanLab::query()
+            ->withCount('parameterLab')
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($sub) use ($q) {
+                    $sub->where('kode', 'like', "%{$q}%")
+                        ->orWhere('nama', 'like', "%{$q}%")
+                        ->orWhere('bidang', 'like', "%{$q}%");
+                });
+            })
+            ->orderBy('kode')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('master.pemeriksaan_lab.index', compact('data', 'q'));
     }
 
     public function create(): View

@@ -1,0 +1,66 @@
+bagian;kunci;nama;bidang_atau_panel;satuan_saat_ini;diisi_oleh_lab;catatan
+tarif_panel;CALCIUM;Calcium;ELEKTROLIT;Rp0;;
+tarif_panel;CHLORIDA;Chlorida;ELEKTROLIT;Rp0;;
+tarif_panel;KALIUM;Kalium;ELEKTROLIT;Rp0;;
+tarif_panel;NATRIUM;Natrium;ELEKTROLIT;Rp0;;
+tarif_panel;T3;T3;ENDOKRINOLOGI / HORMON;Rp0;;
+tarif_panel;T4;T4;ENDOKRINOLOGI / HORMON;Rp0;;
+tarif_panel;TF-3-FREE-T-3;TF-3 ( Free T-3 );ENDOKRINOLOGI / HORMON;Rp0;;
+tarif_panel;SERUM-CREATININ;Serum Creatinin;FAAL GINJAL;Rp0;;Acuan: Paket Fungsi ginjal Rp120.000 (3 komponen)
+tarif_panel;UREUM-BUN;Ureum (BUN);FAAL GINJAL;Rp0;;Acuan: Paket Fungsi ginjal Rp120.000 (3 komponen)
+tarif_panel;URIC-ACID;Uric Acid;FAAL GINJAL;Rp0;;Acuan: Paket Fungsi ginjal Rp120.000 (3 komponen)
+tarif_panel;GLUCOSA-2-JAM-PP;Glucosa 2 Jam PP;GULA DARAH;Rp0;;
+tarif_panel;EOSINOFIL;Eosinofil;HEMATOLOGI;Rp0;;
+tarif_panel;GOL-DARAH-ABO;Gol. Darah ABO;HEMATOLOGI;Rp0;;
+tarif_panel;HAPUSAN-DARAH;Hapusan Darah;HEMATOLOGI;Rp0;;
+tarif_panel;HB;HB;HEMATOLOGI;Rp0;;
+tarif_panel;KPTT;KPTT;HEMATOLOGI;Rp0;;
+tarif_panel;PPT;PPT;HEMATOLOGI;Rp0;;
+tarif_panel;WAKTU-PEMBEKUAN-CT;Waktu Pembekuan (CT);HEMATOLOGI;Rp0;;
+tarif_panel;WAKTU-PENDARAHAN-BT;Waktu Pendarahan (BT);HEMATOLOGI;Rp0;;
+tarif_panel;HBS-AG;Hbs Ag;IMUNO SEROLOGI;Rp0;;
+tarif_panel;IGM-SALMONELLA-TUBEX-TF;IGM SALMONELLA (Tubex TF);IMUNO SEROLOGI;Rp0;;
+tarif_panel;CHOLESTEROL-HDL;Cholesterol HDL;LEMAK;Rp0;;Acuan: Paket Lemak lengkap Rp160.000 (5 komponen)
+tarif_panel;CHOLESTEROL-LDL;Cholesterol LDL;LEMAK;Rp0;;Acuan: Paket Lemak lengkap Rp160.000 (5 komponen)
+tarif_panel;CHOLESTEROL-TOTAL;Cholesterol Total;LEMAK;Rp0;;Acuan: Paket Lemak lengkap Rp160.000 (5 komponen)
+tarif_panel;LIPID-TOTAL;Lipid Total;LEMAK;Rp0;;Acuan: Paket Lemak lengkap Rp160.000 (5 komponen)
+tarif_panel;TRIGLISERIDA;Trigliserida;LEMAK;Rp0;;Acuan: Paket Lemak lengkap Rp160.000 (5 komponen)
+tarif_panel;M-C-A;M.C.A.;PENANDA TUMOR;Rp0;;
+tarif_panel;ALBUMIN;Albumin;TEST FUNGSI HATI;Rp0;;Acuan: Paket Fungsi liver Rp80.000 (7 komponen)
+tarif_panel;BILLIRUBIN-TOTAL;Billirubin Total;TEST FUNGSI HATI;Rp0;;Acuan: Paket Fungsi liver Rp80.000 (7 komponen)
+tarif_panel;GAMMA-GT;Gamma GT;TEST FUNGSI HATI;Rp0;;Acuan: Paket Fungsi liver Rp80.000 (7 komponen)
+tarif_panel;GLOBULIN;Globulin;TEST FUNGSI HATI;Rp0;;Acuan: Paket Fungsi liver Rp80.000 (7 komponen)
+tarif_panel;PROTEIN-TOTAL;Protein Total;TEST FUNGSI HATI;Rp0;;Acuan: Paket Fungsi liver Rp80.000 (7 komponen)
+tarif_panel;SGOT;SGOT;TEST FUNGSI HATI;Rp0;;Acuan: Paket Fungsi liver Rp80.000 (7 komponen)
+tarif_panel;SGPT;SGPT;TEST FUNGSI HATI;Rp0;;Acuan: Paket Fungsi liver Rp80.000 (7 komponen)
+loinc_panel;GOL-DARAH-ABO;Gol. Darah ABO;HEMATOLOGI;;;Isi kode LOINC dari master terminologi lokal / picker UI
+loinc_panel;WAKTU-PENDARAHAN-BT;Waktu Pendarahan (BT);HEMATOLOGI;;;Kandidat lokal: 3178-1 (Duke) / 3179-9 (Ivy) - pilih sesuai metode lab
+loinc_panel;FAECES-LENGKAP;Faeces Lengkap;FAECES;;;Isi kode LOINC dari master terminologi lokal / picker UI
+loinc_panel;WIDAL;WIDAL;IMUNO SEROLOGI;;;Kandidat lokal: X099312
+loinc_parameter;Eritrosit;Eritrosit;Faeces Lengkap;;;jenis: kualitatif
+loinc_parameter;Lain- Lain - Sisa Serat Otot Polos;Lain- Lain - Sisa Serat Otot Polos;Faeces Lengkap;;;jenis: kualitatif
+loinc_parameter;Lipid Total;Lipid Total;Lipid Total;mg/dL;;jenis: numerik
+loinc_parameter;Makroskopis - Bau;Makroskopis - Bau;Faeces Lengkap;;;jenis: kualitatif
+loinc_parameter;Mikroskopis - Epithel;Mikroskopis - Epithel;Faeces Lengkap;/lpk;;jenis: numerik
+loinc_parameter;Sisa Makanan - Amorph;Sisa Makanan - Amorph;Faeces Lengkap;;;jenis: kualitatif
+loinc_parameter;Sisa Makanan - Kista;Sisa Makanan - Kista;Faeces Lengkap;;;jenis: kualitatif
+loinc_parameter;Sisa Makanan - Kristal;Sisa Makanan - Kristal;Faeces Lengkap;;;jenis: kualitatif
+loinc_parameter;Sisa Makanan - Telur;Sisa Makanan - Telur;Faeces Lengkap;;;jenis: kualitatif
+loinc_parameter;Waktu Pendarahan (BT);Waktu Pendarahan (BT);Waktu Pendarahan (BT);;;jenis: kualitatif
+loinc_parameter;WIDAL - Paratypi A;WIDAL - Paratypi A;WIDAL;;;jenis: kualitatif
+loinc_parameter;WIDAL - Paratypi B;WIDAL - Paratypi B;WIDAL;;;jenis: kualitatif
+loinc_parameter;WIDAL - Typi H;WIDAL - Typi H;WIDAL;;;jenis: kualitatif
+loinc_parameter;WIDAL - Typi O;WIDAL - Typi O;WIDAL;;;jenis: kualitatif
+ucum_parameter;Lekosit;Lekosit;Faeces Lengkap;mg/dL;;Satuan saat ini janggal untuk lekosit - lab periksa definisi parameternya
+ucum_parameter;Mikroskopis - Epithel;Mikroskopis - Epithel;Faeces Lengkap;/lpk;;
+ucum_parameter;Mikroskopis - Eritrosit;Mikroskopis - Eritrosit;Faeces Lengkap;/lpb;;
+ucum_parameter;Mikroskopis - Leukosit;Mikroskopis - Leukosit;Faeces Lengkap;/lpb;;
+panel_baru;URIN-LENGKAP;Urin Lengkap;URINALISA;Rp0 (di daftar harga Rp45.000);;Panel belum ada di master - lab definisikan parameter pada baris berikut
+parameter_baru;;Isi nama parameter 1;Urin Lengkap;;;
+parameter_baru;;Isi nama parameter 2;Urin Lengkap;;;
+parameter_baru;;Isi nama parameter 3;Urin Lengkap;;;
+parameter_baru;;Isi nama parameter 4;Urin Lengkap;;;
+parameter_baru;;Isi nama parameter 5;Urin Lengkap;;;
+parameter_baru;;Isi nama parameter 6;Urin Lengkap;;;
+parameter_baru;;Isi nama parameter 7;Urin Lengkap;;;
+parameter_baru;;Isi nama parameter 8;Urin Lengkap;;;
