@@ -37,7 +37,7 @@
                             <div data-logo-placeholder class="border d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 96px; height: 96px">
                                 <span class="text-muted small">Logo</span>
                             </div>
-                            <span class="fs-4 fw-bold">{{ config('app.name') }}</span>
+                            <span class="fs-4 fw-bold">{{ config('app.name', 'SIM Klinik Avicena') }}</span>
                         </div>
                     </td>
                     <td class="align-middle">
