@@ -66,8 +66,8 @@
                 </div>
                 <div class="card-body">
                     <p class="mb-0">
-                        Ini adalah halaman dashboard AdminLTE 4. Silakan ubah isi
-                        <code>resources/views/dashboard.blade.php</code> untuk mulai membangun aplikasi.
+                        Selamat datang di {{ config('app.name', 'SIM Klinik Avicena') }}.
+                        Silakan pilih menu di sidebar untuk memulai pekerjaan Anda.
                     </p>
                 </div>
             </div>

@@ -35,7 +35,7 @@
     @endphp
 
     <div class="kop">
-        <h1>{{ config('app.name', 'Klinik Avicena') }}</h1>
+        <h1>{{ config('app.name', 'SIM Klinik Avicena') }}</h1>
         <p>Kwitansi Pembayaran</p>
     </div>
 
