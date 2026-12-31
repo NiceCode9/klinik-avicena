@@ -17,7 +17,8 @@ use Illuminate\Database\Seeder;
  * php artisan db:seed --class=PenggunaUjiSeeder
  *
  * Hanya untuk lokal/testing; diblokir di production.
- * Akun: <peran>.uji / password, kecuali dokter: dokter.ghofir (dr. Ghofir asli).
+ * Akun: <peran>.uji / password, kecuali dokter: dokter.ghofir (dr. Ghofir asli)
+ * dan staf bernama asli dari klinik (username = nama kecil, mis. ayu, yuyun).
  */
 class PenggunaUjiSeeder extends Seeder
 {
@@ -77,12 +78,19 @@ class PenggunaUjiSeeder extends Seeder
         $akun = [
             'admin.uji' => ['peran' => 'admin', 'nama' => 'Administrator Uji', 'dokter' => null, 'nakes' => null],
             'resepsionis.uji' => ['peran' => 'resepsionis', 'nama' => 'Resepsionis Uji', 'dokter' => null, 'nakes' => null],
-            'perawat.uji' => ['peran' => 'perawat', 'nama' => 'Perawat Uji', 'dokter' => null, 'nakes' => 'perawat'],
             'dokter.ghofir' => ['peran' => 'dokter', 'nama' => $dokter->nama, 'dokter' => $dokter->id, 'nakes' => null],
-            'petugas_lab.uji' => ['peran' => 'petugas_lab', 'nama' => 'Petugas Lab Uji', 'dokter' => null, 'nakes' => 'petugas_lab'],
-            'apoteker.uji' => ['peran' => 'apoteker', 'nama' => 'Apoteker Uji', 'dokter' => null, 'nakes' => 'apoteker'],
             'kasir.uji' => ['peran' => 'kasir', 'nama' => 'Kasir Uji', 'dokter' => null, 'nakes' => null],
         ];
+
+        foreach ([
+            'perawat' => ['neni', 'eva', 'dian', 'lilip'],
+            'petugas_lab' => ['ayu', 'dwi', 'mia', 'laila'],
+            'apoteker' => ['yuyun', 'ira', 'eka', 'titus', 'anis'],
+        ] as $peranStaf => $daftarNama) {
+            foreach ($daftarNama as $namaStaf) {
+                $akun[$namaStaf] = ['peran' => $peranStaf, 'nama' => ucfirst($namaStaf), 'dokter' => null, 'nakes' => $peranStaf];
+            }
+        }
 
         $baris = [];
 
@@ -112,12 +120,7 @@ class PenggunaUjiSeeder extends Seeder
 
     private function tautkanNakes(User $user, string $jenis): void
     {
-        $nakes = Nakes::where('pengguna_id', $user->id)->first()
-            ?? Nakes::where('jenis', $jenis)
-                ->whereNull('pengguna_id')
-                ->whereNotNull('ihs_practitioner_id')
-                ->first()
-            ?? new Nakes;
+        $nakes = Nakes::where('pengguna_id', $user->id)->first() ?? new Nakes;
 
         $nakes->fill([
             'nama' => $nakes->nama ?: $user->nama,

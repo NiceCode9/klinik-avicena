@@ -16,10 +16,20 @@ test('seeder membuat akun untuk setiap peran', function () {
     $akun = [
         'admin.uji' => 'admin',
         'resepsionis.uji' => 'resepsionis',
-        'perawat.uji' => 'perawat',
+        'neni' => 'perawat',
+        'eva' => 'perawat',
+        'dian' => 'perawat',
+        'lilip' => 'perawat',
         'dokter.ghofir' => 'dokter',
-        'petugas_lab.uji' => 'petugas_lab',
-        'apoteker.uji' => 'apoteker',
+        'ayu' => 'petugas_lab',
+        'dwi' => 'petugas_lab',
+        'mia' => 'petugas_lab',
+        'laila' => 'petugas_lab',
+        'yuyun' => 'apoteker',
+        'ira' => 'apoteker',
+        'eka' => 'apoteker',
+        'titus' => 'apoteker',
+        'anis' => 'apoteker',
         'kasir.uji' => 'kasir',
     ];
 
@@ -42,13 +52,19 @@ test('seeder membuat akun untuk setiap peran', function () {
         ->and($dokterAsli->ihs_practitioner_id)->toBe('10018679438')
         ->and($dokterAsli->poli->kode)->toBe('INT');
 
-    foreach (['perawat.uji' => 'perawat', 'petugas_lab.uji' => 'petugas_lab', 'apoteker.uji' => 'apoteker'] as $username => $jenis) {
+    foreach (['neni' => 'perawat', 'eva' => 'perawat', 'dian' => 'perawat', 'lilip' => 'perawat', 'ayu' => 'petugas_lab', 'dwi' => 'petugas_lab', 'mia' => 'petugas_lab', 'laila' => 'petugas_lab', 'yuyun' => 'apoteker', 'ira' => 'apoteker', 'eka' => 'apoteker', 'titus' => 'apoteker', 'anis' => 'apoteker'] as $username => $jenis) {
         $user = User::where('username', $username)->first();
 
         expect($user->nakes)->not->toBeNull()
             ->and($user->nakes->jenis)->toBe($jenis)
+            ->and($user->nakes->nama)->toBe(ucfirst($username))
             ->and($user->nakes->pengguna_id)->toBe($user->id);
     }
+
+    $ayu = User::where('username', 'ayu')->first();
+    expect(IzinService::boleh($ayu, 'rad.antrean', 'lihat'))->toBeTrue()
+        ->and(IzinService::boleh($ayu, 'rad.hasil', 'tambah'))->toBeTrue()
+        ->and(IzinService::boleh($ayu, 'master.radiologi', 'lihat'))->toBeTrue();
 
     $kasir = User::where('username', 'kasir.uji')->first();
     expect(IzinService::boleh($kasir, 'dasbor'))->toBeTrue()
@@ -60,7 +76,7 @@ test('seeder akun uji idempoten', function () {
     $this->seed(PenggunaUjiSeeder::class);
     $this->seed(PenggunaUjiSeeder::class);
 
-    expect(User::count())->toBe(7)
+    expect(User::count())->toBe(17)
         ->and(Dokter::count())->toBe(1)
-        ->and(Nakes::count())->toBe(3);
+        ->and(Nakes::count())->toBe(13);
 });
