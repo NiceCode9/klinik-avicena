@@ -17,7 +17,7 @@ use Illuminate\Database\Seeder;
  * php artisan db:seed --class=PenggunaUjiSeeder
  *
  * Hanya untuk lokal/testing; diblokir di production.
- * Akun: <peran>.uji / password
+ * Akun: <peran>.uji / password, kecuali dokter: dokter.ghofir (dr. Ghofir asli).
  */
 class PenggunaUjiSeeder extends Seeder
 {
@@ -63,22 +63,22 @@ class PenggunaUjiSeeder extends Seeder
             ['nama' => 'Poli Umum', 'aktif' => true],
         );
 
-        $dokter = Dokter::whereNotNull('ihs_practitioner_id')->first()
-            ?? Dokter::firstOrCreate(
-                ['nama' => 'dr. Uji Coba'],
-                [
-                    'spesialisasi' => 'Umum',
-                    'poli_id' => $poli->id,
-                    'tarif_konsultasi' => 0,
-                    'aktif' => true,
-                ],
-            );
+        $dokter = Dokter::firstOrCreate(
+            ['ihs_practitioner_id' => '10018679438'],
+            [
+                'nama' => 'dr. Abdul Ghofir, Sp. PD., M. MR',
+                'spesialisasi' => 'Penyakit Dalam',
+                'poli_id' => $poli->id,
+                'tarif_konsultasi' => 0,
+                'aktif' => true,
+            ],
+        );
 
         $akun = [
             'admin.uji' => ['peran' => 'admin', 'nama' => 'Administrator Uji', 'dokter' => null, 'nakes' => null],
             'resepsionis.uji' => ['peran' => 'resepsionis', 'nama' => 'Resepsionis Uji', 'dokter' => null, 'nakes' => null],
             'perawat.uji' => ['peran' => 'perawat', 'nama' => 'Perawat Uji', 'dokter' => null, 'nakes' => 'perawat'],
-            'dokter.uji' => ['peran' => 'dokter', 'nama' => $dokter->nama, 'dokter' => $dokter->id, 'nakes' => null],
+            'dokter.ghofir' => ['peran' => 'dokter', 'nama' => $dokter->nama, 'dokter' => $dokter->id, 'nakes' => null],
             'petugas_lab.uji' => ['peran' => 'petugas_lab', 'nama' => 'Petugas Lab Uji', 'dokter' => null, 'nakes' => 'petugas_lab'],
             'apoteker.uji' => ['peran' => 'apoteker', 'nama' => 'Apoteker Uji', 'dokter' => null, 'nakes' => 'apoteker'],
             'kasir.uji' => ['peran' => 'kasir', 'nama' => 'Kasir Uji', 'dokter' => null, 'nakes' => null],
