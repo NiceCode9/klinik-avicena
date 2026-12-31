@@ -2,8 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Master\Dokter;
-use App\Models\Master\Nakes;
 use App\Models\Master\Pasien;
 use App\Services\NikHasher;
 use Illuminate\Database\Seeder;
@@ -12,34 +10,27 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Data dummy resmi SATUSEHAT untuk environment sandbox.
- * Jalankan manual: php artisan db:seed --class=SatuSehatDummySeeder
- * Jangan dijalankan di production.
+ * Data dummy resmi SATUSEHAT untuk environment sandbox/testing klinik.
+ * Hanya pasien dummy yang dimuat; practitioner dummy tidak dibuat
+ * (dokter/nakes asli dibuat oleh PenggunaUjiSeeder/PenggunaProduksiSeeder).
+ * Jalankan manual: php artisan db:seed --class=SatuSehatDummySeeder --force
+ * Boleh dijalankan di server production untuk testing klinik, tetapi pasien
+ * RM-DUMMY-* wajib dihapus sebelum sinkronisasi SATUSEHAT production
+ * diaktifkan agar data dummy tidak terkirim sebagai pasien sungguhan.
  */
 class SatuSehatDummySeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->environment('production')) {
-            $this->command?->error('SatuSehatDummySeeder tidak boleh dijalankan di production.');
-
-            return;
-        }
-
         $pasien = $this->bacaCsv(base_path('docs/csvdata/satusehat-dummy-patient.csv'));
-        $praktisi = $this->bacaCsv(base_path('docs/csvdata/satusehat-dummy-practitioner.csv'));
 
-        DB::transaction(function () use ($pasien, $praktisi) {
+        DB::transaction(function () use ($pasien) {
             foreach ($pasien as $index => $baris) {
                 $this->simpanPasien($baris, $index + 1);
             }
-
-            foreach ($praktisi as $baris) {
-                $this->simpanPraktisi($baris);
-            }
         });
 
-        $this->command?->info('Data dummy SATUSEHAT dimuat: '.count($pasien).' pasien, '.count($praktisi).' practitioner.');
+        $this->command?->info('Data dummy SATUSEHAT dimuat: '.count($pasien).' pasien.');
     }
 
     /**
@@ -62,57 +53,6 @@ class SatuSehatDummySeeder extends Seeder
         ]);
         $pasien->deleted_at = null;
         $pasien->save();
-    }
-
-    /**
-     * @param  array<string, string>  $baris
-     */
-    private function simpanPraktisi(array $baris): void
-    {
-        $nik = trim($baris['nik']);
-        $hash = NikHasher::hash($nik);
-        $nama = trim($baris['nama']);
-
-        if (str_starts_with($nama, 'apt.')) {
-            $nakes = Nakes::withTrashed()->firstOrNew(['nik_hash' => $hash]);
-            $nakes->fill([
-                'nama' => $nama,
-                'jenis' => 'apoteker',
-                'nik' => $nik,
-                'ihs_practitioner_id' => trim($baris['ihs_number']),
-                'aktif' => true,
-            ]);
-            $nakes->deleted_at = null;
-            $nakes->save();
-
-            return;
-        }
-
-        if (str_contains($nama, 'S.Kep')) {
-            $nakes = Nakes::withTrashed()->firstOrNew(['nik_hash' => $hash]);
-            $nakes->fill([
-                'nama' => $nama,
-                'jenis' => 'perawat',
-                'nik' => $nik,
-                'ihs_practitioner_id' => trim($baris['ihs_number']),
-                'aktif' => true,
-            ]);
-            $nakes->deleted_at = null;
-            $nakes->save();
-
-            return;
-        }
-
-        $dokter = Dokter::withTrashed()->firstOrNew(['nik_hash' => $hash]);
-        $dokter->fill([
-            'nama' => $nama,
-            'nik' => $nik,
-            'ihs_practitioner_id' => trim($baris['ihs_number']),
-            'tarif_konsultasi' => 0,
-            'aktif' => true,
-        ]);
-        $dokter->deleted_at = null;
-        $dokter->save();
     }
 
     private function jenisKelamin(string $gender): string
