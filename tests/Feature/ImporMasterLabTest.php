@@ -153,3 +153,25 @@ test('impor master lab membuat panel parameter bidang dan tarif lalu idempoten',
         unlink($harga);
     }
 });
+
+test('panel dengan nama panjang diimpor dengan kode muat kolom', function () {
+    $header = ['Bidang', 'Nama Pemeriksaan', 'Text Hasil', 'Model Hitung', 'Text Reference', 'Normal Laki', 'Normal Perempuan', 'Umur', 'Urutan', 'Metode'];
+    $layanan = buatXlsxLabUji([
+        'IMUNO' => [
+            ['Laboratorium Klinik Mitra Utama'],
+            [],
+            $header,
+            ['IMUNO SEROLOGI', 'IGM SALMONELLA (Tubex TF)', 'IGM SALMONELLA (Tubex TF)', 'Text', '', '', '', '0 - 99999 @Bulan', '1', ''],
+            ['IMUNO SEROLOGI', 'IGM SALMONELLA (Tubex TF)', '    Hasil', 'Text', '', '', '', '0 - 99999 @Bulan', '2', ''],
+        ],
+    ]);
+
+    try {
+        $this->artisan('lab:impor-master', ['layanan' => $layanan, 'harga' => null])->assertSuccessful();
+
+        $panel = PemeriksaanLab::where('nama', 'IGM SALMONELLA (Tubex TF)')->firstOrFail();
+        expect($panel->kode)->toBe('IGM-SALMONELLA-TUBEX-TF');
+    } finally {
+        unlink($layanan);
+    }
+});

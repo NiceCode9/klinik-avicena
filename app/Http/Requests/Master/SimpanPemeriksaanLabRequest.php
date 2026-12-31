@@ -35,7 +35,7 @@ class SimpanPemeriksaanLabRequest extends FormRequest
             'kode' => [
                 'required',
                 'string',
-                'max:20',
+                'max:30',
                 Rule::unique('mtr_pemeriksaan_lab', 'kode')->ignore($this->route('pemeriksaanLab')),
             ],
             'nama' => ['required', 'string', 'max:150'],
