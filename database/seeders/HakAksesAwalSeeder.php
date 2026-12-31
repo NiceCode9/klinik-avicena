@@ -59,7 +59,6 @@ class HakAksesAwalSeeder extends Seeder
                 'rad.antrean' => 'LU',
                 'rad.hasil' => 'LTU',
                 'lab.kasir' => 'LTU',
-                'lab.shift' => 'LTU',
             ],
             'apoteker' => [
                 'dasbor' => 'L',
@@ -75,8 +74,6 @@ class HakAksesAwalSeeder extends Seeder
                 'apotek.retur_pasien' => 'LTU',
                 'apotek.opname' => 'LTU',
                 'apotek.kasir' => 'LTU',
-                'apotek.shift' => 'LTU',
-                'apotek.setoran_dokter' => 'LTU',
                 'master.obat' => 'LTU',
                 'master.racikan' => 'LTU',
                 'master.supplier' => 'LTU',

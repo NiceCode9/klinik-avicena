@@ -134,8 +134,6 @@ class PenggunaUjiSeeder extends Seeder
             'dasbor' => 'L',
             'apotek.kasir' => 'LTU',
             'lab.kasir' => 'LTU',
-            'apotek.shift' => 'L',
-            'lab.shift' => 'L',
         ];
 
         foreach ($hak as $kode => $huruf) {

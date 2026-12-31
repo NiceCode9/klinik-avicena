@@ -5,13 +5,11 @@ use App\Http\Controllers\Master\KunjunganController;
 use App\Http\Controllers\Master\LabAntreanController;
 use App\Http\Controllers\Master\LabHasilController;
 use App\Http\Controllers\Master\LabKasirController;
-use App\Http\Controllers\Master\LabMandiriController;
 use App\Http\Controllers\Master\PasienController;
 use App\Http\Controllers\Master\PemeriksaanController;
 use App\Http\Controllers\Master\PenunjangMandiriController;
 use App\Http\Controllers\Master\RadiologiAntreanController;
 use App\Http\Controllers\Master\RadiologiHasilController;
-use App\Http\Controllers\Master\RadiologiMandiriController;
 use App\Http\Controllers\Master\ResepController;
 use App\Http\Controllers\Master\RiwayatKunjunganController;
 use App\Http\Controllers\Master\RujukanLabController;
@@ -78,16 +76,6 @@ Route::middleware('auth')->prefix('pendaftaran')->group(function () {
     Route::post('rujukan-radiologi', [RujukanRadiologiController::class, 'store'])->name('rujukan-radiologi.store');
     Route::get('pemeriksaan/{pemeriksaan}/pratinjau-radiologi', [RujukanRadiologiController::class, 'pratinjau'])->name('rujukan-radiologi.pratinjau');
     Route::post('rujukan-radiologi/{rujukanRadiologi}/batal', [RujukanRadiologiController::class, 'batalkan'])->name('rujukan-radiologi.batalkan');
-
-    Route::get('lab-mandiri', [LabMandiriController::class, 'index'])->name('lab-mandiri.index');
-    Route::get('lab-mandiri/create', [LabMandiriController::class, 'create'])->name('lab-mandiri.create');
-    Route::post('lab-mandiri', [LabMandiriController::class, 'store'])->name('lab-mandiri.store');
-    Route::get('lab-mandiri/dokter', [LabMandiriController::class, 'dokter'])->name('lab-mandiri.dokter');
-
-    Route::get('radiologi-mandiri', [RadiologiMandiriController::class, 'index'])->name('radiologi-mandiri.index');
-    Route::get('radiologi-mandiri/create', [RadiologiMandiriController::class, 'create'])->name('radiologi-mandiri.create');
-    Route::post('radiologi-mandiri', [RadiologiMandiriController::class, 'store'])->name('radiologi-mandiri.store');
-    Route::get('radiologi-mandiri/dokter', [RadiologiMandiriController::class, 'dokter'])->name('radiologi-mandiri.dokter');
 
     Route::get('penunjang-mandiri', [PenunjangMandiriController::class, 'index'])->name('penunjang-mandiri.index');
     Route::get('penunjang-mandiri/create', [PenunjangMandiriController::class, 'create'])->name('penunjang-mandiri.create');

@@ -29,7 +29,6 @@ return [
         ['kode' => 'lab.hasil',   'nama' => 'Hasil Lab',   'rute' => 'lab-hasil.index'],
         ['kode' => 'lab.spesimen',  'nama' => 'Pengambilan Spesimen', 'rute' => 'spesimen.index'],
         ['kode' => 'lab.kasir',     'nama' => 'Kasir Lab',            'rute' => 'lab-kasir.index'],
-        ['kode' => 'lab.shift',     'nama' => 'Shift Kasir',          'rute' => 'lab-shift.index'],
     ]],
 
     ['kode' => 'rad', 'nama' => 'Radiologi', 'ikon' => 'bi-camera', 'anak' => [
@@ -44,8 +43,6 @@ return [
         ['kode' => 'apotek.retur_pasien',   'nama' => 'Retur dari Pasien',      'rute' => 'retur-pasien.index'],
         ['kode' => 'apotek.opname',         'nama' => 'Stock Opname',           'rute' => 'opname.index'],
         ['kode' => 'apotek.kasir',          'nama' => 'Kasir Apotek',           'rute' => 'apotek-kasir.index'],
-        ['kode' => 'apotek.shift',          'nama' => 'Shift Kasir',            'rute' => 'apotek-shift.index'],
-        ['kode' => 'apotek.setoran_dokter', 'nama' => 'Setoran Dokter',         'rute' => 'apotek-setoran-dokter.index'],
     ]],
 
     ['kode' => 'pembelian', 'nama' => 'Pembelian', 'ikon' => 'bi-cart3', 'anak' => [
@@ -92,6 +89,5 @@ return [
         ['kode' => 'sistem.peran',      'nama' => 'Peran',         'rute' => 'peran.index'],
         ['kode' => 'sistem.hak_akses',  'nama' => 'Hak Akses',     'rute' => 'hak-akses.index'],
         ['kode' => 'sistem.pengaturan', 'nama' => 'Pengaturan',    'rute' => 'pengaturan.index'],
-        ['kode' => 'sistem.log',        'nama' => 'Log Aktivitas', 'rute' => 'log-aktivitas.index'],
     ]],
 ];
