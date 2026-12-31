@@ -20,7 +20,7 @@ test('halaman login tampil untuk tamu', function () {
 
     $respons = $this->get('/login');
 
-    $respons->assertOk()->assertSee('Username');
+    $respons->assertOk()->assertSee('Nama Pengguna');
 });
 
 test('kredensial salah ditolak', function () {
