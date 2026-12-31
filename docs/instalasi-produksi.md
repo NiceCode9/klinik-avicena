@@ -218,9 +218,14 @@ sudo chmod -R ug+rwx storage bootstrap/cache
 sudo chmod 600 .env
 ```
 
-Jangan menjalankan `PenggunaUjiSeeder` — hanya untuk lokal/testing; seeder itu membuat akun `*.uji` dan kata sandi `password`.
+Jangan menjalankan:
 
-`SatuSehatDummySeeder` hanya memuat pasien dummy resmi (RM-DUMMY-*). Boleh dijalankan di server production untuk testing klinik dengan `--force`, tetapi pasien dummy tersebut **wajib dihapus sebelum sinkronisasi SATUSEHAT production diaktifkan** agar tidak terkirim sebagai pasien sungguhan.
+```text
+SatuSehatDummySeeder
+PenggunaUjiSeeder
+```
+
+Keduanya hanya untuk lokal/testing. `PenggunaUjiSeeder` membuat akun `*.uji` dan kata sandi `password`.
 
 Akun admin awal dari `DataAwalSeeder`:
 
@@ -365,7 +370,7 @@ php artisan queue:restart
 Data master yang perlu dilengkapi sebelum go-live:
 
 - IHS pasien, dokter, nakes, poli, dan lokasi apotek.
-- Dokter klinik diisi manual lewat UI Master → Dokter (karena memakai NIK terenkripsi dan `nik_hash`): tentukan poli dan IHS Practitioner ID. **Tidak dibuatkan seeder khusus** — `SatuSehatDummySeeder` hanya memuat pasien dummy untuk testing dan tidak membuat practitioner.
+- Dokter klinik diisi manual lewat UI Master → Dokter (karena memakai NIK terenkripsi dan `nik_hash`): tentukan poli dan IHS Practitioner ID. **Tidak dibuatkan seeder khusus** — `SatuSehatDummySeeder` hanya untuk sandbox dan tidak boleh dijalankan di production.
 - LOINC panel/parameter, SNOMED spesimen, UCUM (perintah massalnya ada di langkah instalasi di atas; sisanya lewat UI/picker).
 - Mapping lab dari file asli klinik `docs/csvdata/PEMERIKSAAN LAB_RO MITRA.xlsx` dan `docs/csvdata/Daftar_Harga_Laboratorium_Radiologi.xlsx`; CSV turunan lama sudah dihapus. SQL impor database uji: `docs/csvdata/navicat_lab_import.sql`. Parameter dapat dikelola manual lewat menu **Master → Parameter Lab**.
 - Kode service type tiap poli dan cara keluar kunjungan.
@@ -413,7 +418,7 @@ sudo -u klinik bash -c '
 - Firewall: hanya 80/443 dari LAN; SSH dibatasi; MySQL/Redis hanya localhost.
 - SSH key + `fail2ban`; jangan login root.
 - Admin default wajib ganti kata sandi; hapus/nonaktifkan akun uji.
-- Jangan menjalankan `PenggunaUjiSeeder`. Pasien dummy dari `SatuSehatDummySeeder` (RM-DUMMY-*) wajib dihapus sebelum sinkronisasi SATUSEHAT production diaktifkan.
+- Jangan menjalankan `SatuSehatDummySeeder` atau `PenggunaUjiSeeder`.
 - `satusehat.sinkronisasi` sebaiknya hanya admin.
 - Log tidak boleh memuat NIK, hasil lab, SOAP, atau token.
 - Rotasi client secret SATUSEHAT lewat prosedur; simpan hanya di `.env`.
