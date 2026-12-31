@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
 
-    <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Laravel') }}</title>
+    <title>@yield('title', 'Dashboard') · {{ config('app.name', 'SIM Klinik Avicena') }}</title>
 
     {{-- Resolve the color mode before first paint to prevent a theme flash. --}}
     <script>
@@ -149,7 +149,7 @@
             <div class="sidebar-brand">
                 <a href="{{ route('dashboard') }}" class="brand-link">
                     <i class="bi bi-heart-pulse fs-4 me-2"></i>
-                    <span class="brand-text fw-light">{{ config('app.name', 'Laravel') }}</span>
+                    <span class="brand-text fw-light">{{ config('app.name', 'SIM Klinik Avicena') }}</span>
                 </a>
             </div>
 
@@ -235,7 +235,7 @@
         {{-- Footer --}}
         <footer class="app-footer">
             <div class="float-end d-none d-sm-inline">v1.0</div>
-            <strong>Copyright &copy; {{ now()->year }} {{ config('app.name', 'Laravel') }}.</strong>
+            <strong>Copyright &copy; {{ now()->year }} {{ config('app.name', 'SIM Klinik Avicena') }}.</strong>
             All rights reserved.
         </footer>
     </div>
