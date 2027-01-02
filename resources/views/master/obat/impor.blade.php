@@ -54,16 +54,21 @@
                     @enderror
                     <div class="form-text">
                         Kolom wajib: ID Brg (menjadi kode obat), Nama (Unit), dan Satuan.
-                        Kolom opsional: Kategori serta Stock Limit (menjadi stok minimum, dipakai apa adanya).
+                        Kolom opsional: Kategori, Stock Limit (menjadi stok minimum, dipakai apa adanya),
+                        dan Margin (%) — kosongkan bila belum ditentukan; lengkapi di Master Obat sebelum
+                        obat diserahkan.
                         Pemisah koma, titik-koma, atau tab; baris header dan baris kosong dilewati otomatis.
                         Kode atau nama yang sudah ada akan dilewati, tidak ditimpa. Satuan dan kategori baru
-                        dibuatkan otomatis. Obat hasil impor berstatus aktif, golongan bebas, dan margin masih
-                        kosong — lengkapi margin di Master Obat sebelum obat diserahkan. Maksimal 5 MB.
+                        dibuatkan otomatis. Obat hasil impor berstatus aktif dan golongannya bebas.
+                        Maksimal 5 MB.
                     </div>
                 </div>
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-primary">Impor</button>
+                    <a href="{{ route('obat.impor.template') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-download"></i> Unduh Template
+                    </a>
                     <a href="{{ route('obat.index') }}" class="btn btn-secondary">Kembali</a>
                 </div>
             </form>
