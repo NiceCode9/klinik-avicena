@@ -11,6 +11,7 @@ use App\Models\Master\Satuan;
 use App\Services\Master\ObatImporService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
@@ -22,7 +23,7 @@ class ObatController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('izin:master.obat,lihat', only: ['index']),
-            new Middleware('izin:master.obat,tambah', only: ['create', 'store', 'impor', 'simpanImpor']),
+            new Middleware('izin:master.obat,tambah', only: ['create', 'store', 'impor', 'simpanImpor', 'template']),
             new Middleware('izin:master.obat,ubah', only: ['edit', 'update']),
             new Middleware('izin:master.obat,hapus', only: ['destroy']),
         ];
@@ -62,6 +63,16 @@ class ObatController extends Controller implements HasMiddleware
     public function impor(): View
     {
         return view('master.obat.impor');
+    }
+
+    public function template(): Response
+    {
+        $csv = implode(',', ['ID Brg', 'Nama (Unit)', 'Satuan', 'Kategori', 'Stock Limit', 'Margin'])."\n";
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="template-impor-obat.csv"',
+        ]);
     }
 
     public function simpanImpor(ImporObatRequest $request, ObatImporService $layanan): RedirectResponse

@@ -158,3 +158,30 @@ test('impor ulang berkas yang sama melewati semua baris tanpa menduplikasi', fun
     // Kategori dari impor pertama harus terpakai ulang, tidak dibuat dobel.
     expect(KategoriObat::where('nama', 'Obat (Medis)')->count())->toBe(1);
 });
+
+test('impor membaca kolom margin dan melewati margin tidak valid', function () {
+    $berkas = berkasCsvObat("ID Brg,Nama (Unit),Satuan,Kategori,Stock Limit,Margin\n"
+        ."66666666,OBAT BERMARGIN,Tablet,Obat (Medis),100,25\n"
+        ."77777777,OBAT MARGIN SALAH,Tablet,Obat (Medis),100,abc\n"
+        ."88888888,OBAT TANPA MARGIN,Botol,Obat (Medis),0,\n"
+        .'99999998,OBAT MARGIN LEBIH,Botol,Obat (Medis),0,150');
+
+    $ringkasan = app(ObatImporService::class)->impor($berkas, User::factory()->create());
+
+    expect($ringkasan['ditambah'])->toBe(2)
+        ->and($ringkasan['dilewati'])->toBe(2)
+        ->and(Obat::where('kode', '66666666')->firstOrFail()->margin_persen)->toBe('25.00')
+        ->and(Obat::where('kode', '88888888')->firstOrFail()->margin_persen)->toBeNull();
+});
+
+test('template impor obat bisa diunduh pemegang izin tambah saja', function () {
+    $user = penggunaDenganIzin(['dasbor', 'master.obat']);
+
+    $this->actingAs($user)->get(route('obat.impor.template'))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+        ->assertSee('ID Brg,Nama (Unit),Satuan,Kategori,Stock Limit,Margin');
+
+    $hanyaLihat = penggunaHanyaLihat('master.obat');
+    $this->actingAs($hanyaLihat)->get(route('obat.impor.template'))->assertForbidden();
+});
