@@ -35,8 +35,9 @@ class ObatImporService
 
     /**
      * Impor katalog obat dari CSV sistem lama: ID Brg menjadi kode, Stock Limit
-     * menjadi stok minimum apa adanya. Baris berkode/nama yang sudah ada dilewati,
-     * obat baru aktif dengan golongan bebas dan margin kosong (D57).
+     * menjadi stok minimum apa adanya, Margin menjadi margin_persen bila
+     * terisi. Baris berkode/nama yang sudah ada dilewati, obat baru aktif
+     * dengan golongan bebas (D57).
      *
      * @return array{ditambah: int, dilewati: int, rincianDilewati: array<int, array{baris: int, alasan: string}>}
      */
@@ -63,7 +64,7 @@ class ObatImporService
                     'satuan_id' => $satuan->id,
                     'golongan' => 'bebas',
                     'stok_minimum' => $baris['stok_minimum'],
-                    'margin_persen' => null,
+                    'margin_persen' => $baris['margin_persen'],
                     'aktif' => true,
                 ]);
 
@@ -82,7 +83,7 @@ class ObatImporService
     }
 
     /**
-     * @return array{siap: array<int, array{kode: string, nama: string, satuan: string, kategori: ?string, stok_minimum: string}>, dilewati: array<int, array{baris: int, alasan: string}>}
+     * @return array{siap: array<int, array{kode: string, nama: string, satuan: string, kategori: ?string, stok_minimum: string, margin_persen: ?string}>, dilewati: array<int, array{baris: int, alasan: string}>}
      */
     private function bacaBerkas(UploadedFile $berkas): array
     {
@@ -119,6 +120,7 @@ class ObatImporService
             $satuanMentah = trim((string) ($sel[$kolom['satuan']] ?? ''));
             $kategoriMentah = isset($kolom['kategori']) ? $this->normalisasiNama((string) ($sel[$kolom['kategori']] ?? '')) : '';
             $stokMentah = isset($kolom['stok_limit']) ? trim((string) ($sel[$kolom['stok_limit']] ?? '')) : '';
+            $marginMentah = isset($kolom['margin']) ? trim((string) ($sel[$kolom['margin']] ?? '')) : '';
 
             if ($kode === '') {
                 $dilewati[] = ['baris' => $nomor, 'alasan' => 'Kode kosong.'];
@@ -152,6 +154,12 @@ class ObatImporService
 
             if ($stokMentah !== '' && (! is_numeric($stokMentah) || bccomp($stokMentah, '0', 3) < 0)) {
                 $dilewati[] = ['baris' => $nomor, 'alasan' => 'Stock Limit tidak valid.'];
+
+                continue;
+            }
+
+            if ($marginMentah !== '' && (! is_numeric($marginMentah) || bccomp($marginMentah, '0', 3) < 0 || bccomp($marginMentah, '100', 3) > 0)) {
+                $dilewati[] = ['baris' => $nomor, 'alasan' => 'Margin tidak valid.'];
 
                 continue;
             }
@@ -191,6 +199,7 @@ class ObatImporService
                 'satuan' => $this->satuanKanonikal($satuanMentah),
                 'kategori' => $kategoriMentah !== '' ? $kategoriMentah : null,
                 'stok_minimum' => $stokMentah !== '' ? $stokMentah : '0',
+                'margin_persen' => $marginMentah !== '' ? $marginMentah : null,
             ];
         }
 
@@ -213,6 +222,7 @@ class ObatImporService
             'satuan' => ['satuan'],
             'kategori' => ['kategori'],
             'stok_limit' => ['stock limit', 'stok limit', 'stok minimum'],
+            'margin' => ['margin', 'margin (%)', 'margin persen'],
         ];
 
         $kolom = [];
