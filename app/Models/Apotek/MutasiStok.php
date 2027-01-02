@@ -20,6 +20,7 @@ class MutasiStok extends ModelDasar
         'opname_plus' => 'Opname Tambah',
         'opname_minus' => 'Opname Kurang',
         'batal_penerimaan' => 'Pembatalan Penerimaan',
+        'stok_awal' => 'Stok Awal Migrasi',
     ];
 
     protected $table = 'apt_mutasi_stok';

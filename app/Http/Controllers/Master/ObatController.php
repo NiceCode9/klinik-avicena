@@ -67,7 +67,7 @@ class ObatController extends Controller implements HasMiddleware
 
     public function template(): Response
     {
-        $csv = implode(',', ['ID Brg', 'Nama (Unit)', 'Satuan', 'Kategori', 'Stock Limit', 'Margin'])."\n";
+        $csv = implode(',', ['ID Brg', 'Nama (Unit)', 'Satuan', 'Kategori', 'Stock Limit', 'Margin', 'Golongan'])."\n";
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
