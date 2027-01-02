@@ -174,13 +174,29 @@ test('impor membaca kolom margin dan melewati margin tidak valid', function () {
         ->and(Obat::where('kode', '88888888')->firstOrFail()->margin_persen)->toBeNull();
 });
 
+test('impor membaca kolom golongan dan melewati golongan tidak valid', function () {
+    $berkas = berkasCsvObat("ID Brg,Nama (Unit),Satuan,Kategori,Stock Limit,Margin,Golongan\n"
+        ."12121212,OBAT KERAS,Tablet,Obat (Medis),100,20,Keras\n"
+        ."13131313,OBAT NARKO,Tablet,Obat (Medis),100,20,narkotika\n"
+        ."14141414,OBAT TANPA GOLONGAN,Botol,Obat (Medis),0,,\n"
+        .'15151515,OBAT GOLONGAN SALAH,Botol,Obat (Medis),0,10,ajaib');
+
+    $ringkasan = app(ObatImporService::class)->impor($berkas, User::factory()->create());
+
+    expect($ringkasan['ditambah'])->toBe(3)
+        ->and($ringkasan['dilewati'])->toBe(1)
+        ->and(Obat::where('kode', '12121212')->firstOrFail()->golongan)->toBe('keras')
+        ->and(Obat::where('kode', '13131313')->firstOrFail()->golongan)->toBe('narkotika')
+        ->and(Obat::where('kode', '14141414')->firstOrFail()->golongan)->toBe('bebas');
+});
+
 test('template impor obat bisa diunduh pemegang izin tambah saja', function () {
     $user = penggunaDenganIzin(['dasbor', 'master.obat']);
 
     $this->actingAs($user)->get(route('obat.impor.template'))
         ->assertOk()
         ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
-        ->assertSee('ID Brg,Nama (Unit),Satuan,Kategori,Stock Limit,Margin');
+        ->assertSee('ID Brg,Nama (Unit),Satuan,Kategori,Stock Limit,Margin,Golongan');
 
     $hanyaLihat = penggunaHanyaLihat('master.obat');
     $this->actingAs($hanyaLihat)->get(route('obat.impor.template'))->assertForbidden();

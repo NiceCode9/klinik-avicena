@@ -22,6 +22,11 @@
         <div class="card-header">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span>Daftar Stok Obat</span>
+                @izin('apotek.stok', 'tambah')
+                    <a href="{{ route('stok.impor') }}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-upload"></i> Impor Stok Awal
+                    </a>
+                @endizin
                 <form method="get" action="{{ route('stok.index') }}" class="d-flex gap-2">
                     <input type="text" name="cari" value="{{ $cari }}" class="form-control form-control-sm"
                         placeholder="Cari nama obat" style="width:220px">

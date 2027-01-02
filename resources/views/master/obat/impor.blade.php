@@ -55,11 +55,13 @@
                     <div class="form-text">
                         Kolom wajib: ID Brg (menjadi kode obat), Nama (Unit), dan Satuan.
                         Kolom opsional: Kategori, Stock Limit (menjadi stok minimum, dipakai apa adanya),
-                        dan Margin (%) — kosongkan bila belum ditentukan; lengkapi di Master Obat sebelum
-                        obat diserahkan.
+                        Margin (%), dan Golongan (bebas/bebas_terbatas/keras/narkotika/psikotropika;
+                        kosong berarti bebas) — margin dan golongan kosong dapat dilengkapi di Master Obat
+                        sebelum obat diserahkan.
                         Pemisah koma, titik-koma, atau tab; baris header dan baris kosong dilewati otomatis.
                         Kode atau nama yang sudah ada akan dilewati, tidak ditimpa. Satuan dan kategori baru
-                        dibuatkan otomatis. Obat hasil impor berstatus aktif dan golongannya bebas.
+                        dibuatkan otomatis. Obat hasil impor berstatus aktif; golongannya dari kolom
+                        Golongan, kosong berarti bebas.
                         Maksimal 5 MB.
                     </div>
                 </div>

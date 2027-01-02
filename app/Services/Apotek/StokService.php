@@ -9,6 +9,7 @@ use App\Models\Master\Obat;
 use App\Models\Sys\Pengaturan;
 use App\Models\User;
 use App\Services\Apotek\Exceptions\StokTidakCukupException;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,49 @@ class StokService
             ]);
 
             $this->catat($batch, 'penerimaan', $jumlah, $jumlah, $detail, $oleh);
+
+            return $batch;
+        });
+    }
+
+    /**
+     * Batch stok awal migrasi dari sistem lama, tanpa penerimaan.
+     * Mutasi tercatat sebagai stok_awal agar asal batch bisa diaudit.
+     */
+    public function batchAwal(
+        Obat $obat,
+        string $nomorBatch,
+        CarbonInterface $kedaluwarsa,
+        string $qty,
+        string $hargaBeli,
+        ?User $oleh = null,
+    ): StokBatch {
+        $jumlah = $this->angka($qty);
+
+        if (bccomp($jumlah, '0', 3) <= 0) {
+            throw new InvalidArgumentException('Jumlah batch harus lebih dari nol.');
+        }
+
+        if (bccomp($this->angka($hargaBeli), '0', 3) < 0) {
+            throw new InvalidArgumentException('Harga beli tidak boleh negatif.');
+        }
+
+        if ($kedaluwarsa->toDateString() < today()->toDateString()) {
+            throw new InvalidArgumentException('Tanggal kedaluwarsa sudah lampau.');
+        }
+
+        return DB::transaction(function () use ($obat, $nomorBatch, $kedaluwarsa, $jumlah, $hargaBeli, $oleh) {
+            $batch = StokBatch::create([
+                'obat_id' => $obat->id,
+                'penerimaan_detail_id' => null,
+                'nomor_bets' => $nomorBatch,
+                'tanggal_kedaluwarsa' => $kedaluwarsa->toDateString(),
+                'harga_beli' => $hargaBeli,
+                'jumlah_masuk' => $jumlah,
+                'jumlah_sisa' => $jumlah,
+            ]);
+
+            $this->catat($batch, 'stok_awal', $jumlah, $jumlah, $batch, $oleh);
 
             return $batch;
         });
